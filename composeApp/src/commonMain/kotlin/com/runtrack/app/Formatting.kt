@@ -1,0 +1,26 @@
+package com.runtrack.app
+
+import com.runtrack.domain.model.WorkoutType
+
+// Русские подписи живут в UI: домену всё равно, на каком языке его показывают
+internal fun WorkoutType.title(): String = when (this) {
+    WorkoutType.EASY -> "Лёгкая"
+    WorkoutType.LONG -> "Длительная"
+    WorkoutType.INTERVALS -> "Интервалы"
+    WorkoutType.TEMPO -> "Темповая"
+    WorkoutType.RACE -> "Соревнование"
+}
+
+/** 8200 → «8,2 км». String.format есть только на JVM, поэтому считаем вручную. */
+internal fun formatDistance(meters: Int): String {
+    val hundredsOfMeters = (meters + 50) / 100
+    return "${hundredsOfMeters / 10},${hundredsOfMeters % 10} км"
+}
+
+/** 330 → «5:30», 5280 → «1:28:00». */
+internal fun formatDuration(totalSec: Int): String {
+    val hours = totalSec / 3600
+    val minutes = totalSec / 60 % 60
+    val seconds = (totalSec % 60).toString().padStart(2, '0')
+    return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$seconds" else "$minutes:$seconds"
+}
