@@ -1,0 +1,31 @@
+# Gradle и Kotlin
+.gradle/
+.kotlin/
+build/
+*.class
+
+# Android
+local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IntelliJ IDEA / Android Studio
+.idea/
+*.iml
+*.iws
+out/
+
+# Node (появляется при сборке Web)
+node_modules/
+
+# Секреты
+.env
+
+# ОС
+.DS_Store
+Thumbs.db
