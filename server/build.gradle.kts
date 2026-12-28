@@ -23,9 +23,19 @@ dependencies {
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
 
+    // Exposed пишет запросы, Flyway создаёт таблицы, драйвер соединяет их с PostgreSQL
+    implementation(libs.exposed.jdbc)
+    implementation(libs.exposed.kotlin.datetime)
+    implementation(libs.flyway.core)
+    implementation(libs.postgresql)
+    // Поддержка PostgreSQL во Flyway: в коде не вызывается, нужна только при запуске
+    runtimeOnly(libs.flyway.database.postgresql)
+
     testImplementation(libs.kotlin.test)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.mock)
+    // Поднимает для тестов отдельный PostgreSQL в Docker и удаляет его после них
+    testImplementation(libs.testcontainers.postgresql)
 }
 
 tasks.test {
