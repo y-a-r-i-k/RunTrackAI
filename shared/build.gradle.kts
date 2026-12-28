@@ -38,10 +38,15 @@ kotlin {
             // поэтому тип должен быть виден и серверу, и клиентам
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
+            // api: клиенты сами создают HttpClient, потому что движок у каждой платформы свой
+            api(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }
