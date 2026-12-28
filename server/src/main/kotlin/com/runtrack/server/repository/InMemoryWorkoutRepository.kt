@@ -1,16 +1,23 @@
 package com.runtrack.server.repository
 
 import com.runtrack.domain.model.Workout
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Хранит тренировки до перезапуска сервера. */
 class InMemoryWorkoutRepository : WorkoutRepository {
-    // Ktor обрабатывает запросы параллельно, обычная Map могла бы повредиться
-    private val workouts = ConcurrentHashMap<String, Workout>()
+    // Ktor обрабатывает запросы параллельно, поэтому пускаем к данным по одному
+    private val mutex = Mutex()
 
-    override suspend fun findAll(): List<Workout> = workouts.values.sortedByDescending { it.date }
+    // mutableMapOf помнит порядок добавления, он нужен для тренировок за один день
+    private val workouts = mutableMapOf<String, Workout>()
 
-    override suspend fun save(workout: Workout) {
+    // Порядок как в PostgreSQL: сначала новые даты, внутри дня последняя добавленная
+    override suspend fun findAll(): List<Workout> = mutex.withLock {
+        workouts.values.reversed().sortedByDescending { it.date }
+    }
+
+    override suspend fun save(workout: Workout): Unit = mutex.withLock {
         workouts[workout.id] = workout
     }
 }
