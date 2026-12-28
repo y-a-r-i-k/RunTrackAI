@@ -40,8 +40,8 @@ class DiaryController(private val gateway: WorkoutGateway) {
         when (val result = gateway.save(draft)) {
             is GatewayResult.Success -> _state.update { state ->
                 state.copy(
-                    // Сервер тоже отдаёт список от новых к старым
-                    workouts = (state.workouts + result.value).sortedByDescending { it.date },
+                    // Новая идёт первой и среди тренировок того же дня: sortedByDescending не меняет порядок равных
+                    workouts = (listOf(result.value) + state.workouts).sortedByDescending { it.date },
                     text = "",
                     draft = null,
                 )
