@@ -55,6 +55,17 @@ class DiaryControllerTest {
         assertNull(controller.state.value.draft)
     }
 
+    @Test
+    fun newestWorkoutOfTheDayIsFirst() = runTest {
+        listOf("6x200 по 29", "5x400 по 80").forEach { phrase ->
+            controller.onTextChange(phrase)
+            controller.parse()
+            controller.saveDraft()
+        }
+
+        assertEquals(listOf(2000, 1200), controller.state.value.workouts.map { it.distanceMeters })
+    }
+
     /** Сервер в памяти: порт позволяет проверить логику без сети. */
     private class InMemoryGateway : WorkoutGateway, WorkoutParser by FakeWorkoutParser() {
         val saved = mutableListOf<Workout>()
