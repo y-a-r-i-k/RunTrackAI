@@ -6,10 +6,10 @@
 
 - **`shared`**: модели тренировки и маршрута, расчёт дистанции, времени и темпа, интерфейс ИИ-парсера `WorkoutParser`.
 - **`server`**: REST API с хранением в памяти. Разбирает фразы вида «6x200 по 29, отдых 2 мин» по шаблону или через Ollama.
-- **`composeApp`** и **`androidApp`**: общий экран со списком тренировок для Web и Android, пока на примерах данных.
+- **`composeApp`** и **`androidApp`**: общий экран для Web и Android: ввод фразы, проверка разбора, сохранение и список тренировок с сервера.
 - Тесты, `docker-compose.yml` с PostgreSQL и Ollama, сборка на GitHub Actions.
 
-PostgreSQL к серверу, а клиенты к API ещё не подключены.
+PostgreSQL к серверу ещё не подключён: после перезапуска список пуст.
 
 ## Запуск
 
@@ -17,8 +17,8 @@ PostgreSQL к серверу, а клиенты к API ещё не подклю�
 
 ```bash
 ./gradlew :server:run                               # сервер на http://localhost:8080
-./gradlew :composeApp:wasmJsBrowserDevelopmentRun   # Web
-./gradlew :androidApp:installDebug                  # Android
+./gradlew :composeApp:wasmJsBrowserDevelopmentRun   # Web на http://localhost:8081
+./gradlew :androidApp:installDebug                  # Android, эмулятор
 ```
 
 ```bash
@@ -28,5 +28,7 @@ curl -X POST http://localhost:8080/workouts/parse \
   -H "Content-Type: application/json" \
   -d '{"text": "6x200 по 29, отдых 2 мин"}'
 ```
+
+Клиентам нужен запущенный сервер. Если Web открыт по другому адресу, задайте его серверу в `WEB_ORIGIN`.
 
 По умолчанию ИИ не нужен. Чтобы включить Ollama, задайте `AI_PARSER=ollama`, а при необходимости `OLLAMA_URL` и `OLLAMA_MODEL`.

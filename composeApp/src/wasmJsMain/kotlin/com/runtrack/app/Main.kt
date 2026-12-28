@@ -6,5 +6,6 @@ import androidx.compose.ui.window.ComposeViewport
 /** Точка входа Web-клиента: рисует общий экран App() на странице. */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    ComposeViewport { App() }
+    // TODO: при публикации брать адрес из настроек сборки
+    ComposeViewport { App(serverUrl = "http://localhost:8080") }
 }

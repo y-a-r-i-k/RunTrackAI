@@ -1,0 +1,19 @@
+package com.runtrack.diary
+
+import com.runtrack.domain.ai.WorkoutParser
+import com.runtrack.domain.model.Workout
+
+/**
+ * Порт к серверу: всё, что нужно дневнику, без знания о HTTP.
+ * Разбор фразы унаследован от WorkoutParser: для клиента сервер это ещё одна реализация того же порта.
+ */
+interface WorkoutGateway : WorkoutParser {
+    suspend fun loadAll(): GatewayResult<List<Workout>>
+    suspend fun save(workout: Workout): GatewayResult<Workout>
+}
+
+/** Недоступный сервер для клиента обычная ситуация, поэтому это значение, а не исключение. */
+sealed interface GatewayResult<out T> {
+    data class Success<T>(val value: T) : GatewayResult<T>
+    data class Failure(val reason: String) : GatewayResult<Nothing>
+}
