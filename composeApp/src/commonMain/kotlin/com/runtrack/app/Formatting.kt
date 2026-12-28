@@ -1,5 +1,6 @@
 package com.runtrack.app
 
+import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.WorkoutType
 
 // Русские подписи живут в UI: домену всё равно, на каком языке его показывают
@@ -23,4 +24,15 @@ internal fun formatDuration(totalSec: Int): String {
     val minutes = totalSec / 60 % 60
     val seconds = (totalSec % 60).toString().padStart(2, '0')
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$seconds" else "$minutes:$seconds"
+}
+
+/** «6 × 200 м по 0:28–0:29, отдых 2:00». */
+internal fun Segment.describe(): String {
+    val time = if (timeSecMin == timeSecMax) {
+        formatDuration(timeSecMin)
+    } else {
+        "${formatDuration(timeSecMin)}–${formatDuration(timeSecMax)}"
+    }
+    val rest = if (restSec > 0) ", отдых ${formatDuration(restSec)}" else ""
+    return "$reps × $distanceMeters м по $time$rest"
 }

@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -26,6 +27,10 @@ kotlin {
         browser {
             // Тестов UI пока нет, а запуск потребовал бы установленный Chrome
             testTask { enabled = false }
+            // Порт закреплён: 8080 занимает сервер, а в CORS у него разрешён именно этот адрес
+            commonWebpackConfig {
+                devServer = (devServer ?: KotlinWebpackConfig.DevServer()).copy(port = 8081)
+            }
         }
         binaries.executable()
     }
@@ -38,5 +43,8 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
         }
+        // Движок HTTP у каждой платформы свой, Ktor находит его сам
+        androidMain.dependencies { implementation(libs.ktor.client.cio) }
+        wasmJsMain.dependencies { implementation(libs.ktor.client.js) }
     }
 }
