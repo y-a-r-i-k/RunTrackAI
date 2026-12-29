@@ -48,9 +48,10 @@ fun Application.module(
     }
     install(ContentNegotiation) { json() }
     configureErrorHandling()
-    configureInputProtection()
+    configureSecurityHeaders()
     configureAuth(authService)
     routing {
+        limitBodySize()
         healthRoutes()
         authRoutes(authService, secureCookie = webOrigin.startsWith("https://"))
         // Всё, что внутри, доступно только после входа

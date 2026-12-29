@@ -9,6 +9,12 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.install
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -77,6 +83,21 @@ class ApplicationTest {
 
         val notJson = browser.post("/workouts") { setBody("MZ это .exe") }
         assertEquals(HttpStatusCode.UnsupportedMediaType, notJson.status)
+    }
+
+    // На это рассчитывает загрузка файлов: ей нужен свой лимит, больше общего
+    @Test
+    fun routeMayRaiseBodyLimit() = serverTest {
+        routing {
+            route("/big") {
+                install(RequestBodyLimit) { bodyLimit { MAX_BODY_BYTES * 2 } }
+                post { call.respond(HttpStatusCode.OK, call.receive<ByteArray>().size.toString()) }
+            }
+        }
+        suspend fun send(size: Long) = client.post("/big") { setBody(ByteArray(size.toInt())) }.status
+
+        assertEquals(HttpStatusCode.OK, send(MAX_BODY_BYTES * 2))
+        assertEquals(HttpStatusCode.PayloadTooLarge, send(MAX_BODY_BYTES * 2 + 1))
     }
 
     @Test
