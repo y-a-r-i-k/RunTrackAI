@@ -91,6 +91,10 @@ class ApplicationTest {
             // Нулевой символ PostgreSQL хранить не умеет, без проверки был бы ответ 500
             workout(id = "\\u0000"),
             workout(more = ""","isAdmin":true"""),
+            workout(more = ""","plan":{"title":"План","series":[]}"""),
+            workout(more = ""","plan":{"title":"\u0000","series":[{"reps":8,"distanceMeters":200}]}"""),
+            workout(more = ""","plan":{"title":"План","series":[{"reps":0,"distanceMeters":200}]}"""),
+            workout(more = ""","segments":[{"reps":2,"distanceMeters":200,"timeSecMin":29,"timeSecMax":30,"repTimesSec":[29]}]"""),
         )
 
         badBodies.forEach { assertEquals(HttpStatusCode.BadRequest, browser.postJson("/workouts", it).status, it) }

@@ -8,6 +8,11 @@ import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.toWorkout
 import com.runtrack.domain.gpx.unsupportedFormatReason
 import com.runtrack.domain.model.Workout
+import com.runtrack.domain.plan.ResultPhrase
+import com.runtrack.domain.plan.WorkoutPlan
+import com.runtrack.domain.plan.completePhrase
+import com.runtrack.domain.plan.phraseExample
+import com.runtrack.domain.plan.withPlan
 import com.runtrack.network.ParseRequest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,10 +48,37 @@ class DiaryController(
     }
 
     suspend fun parse() = whenIdle {
-        when (val result = gateway.parse(_state.value.text)) {
+        val plan = _state.value.plan
+        val result = if (plan == null) gateway.parse(_state.value.text) else parseResult(_state.value.text, plan)
+        when (result) {
             is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false)) }
             is ParseResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
+    }
+
+    /** Разбирает результат по плану. Парсер о плане не знает, поэтому длину отрезка подставляем до него. */
+    private suspend fun parseResult(text: String, plan: WorkoutPlan): ParseResult =
+        when (val phrase = plan.completePhrase(text)) {
+            is ResultPhrase.Problem -> ParseResult.Failure(phrase.reason)
+            // Дополненная фраза длиннее введённой, а сервер принимает ограниченную
+            is ResultPhrase.Ready -> if (phrase.text.length > ParseRequest.MAX_LENGTH) {
+                ParseResult.Failure("Фраза слишком длинная")
+            } else when (val result = gateway.parse(phrase.text)) {
+                is ParseResult.Success -> result.workout.withPlan(plan, phrase.hasRest)
+                    ?.let { ParseResult.Success(it) }
+                    ?: ParseResult.Failure("В фразе нет отрезков. ${plan.phraseExample()}")
+                is ParseResult.Failure -> result
+            }
+        }
+
+    /** Следующая фраза будет результатом этого плана. */
+    fun startResult(plan: WorkoutPlan) {
+        _state.update { if (it.isBusy) it else it.copy(plan = plan, draft = null, error = null) }
+    }
+
+    fun cancelResult() {
+        // Черновик сравнивали с планом, без плана он уже другой
+        _state.update { if (it.isBusy) it else it.copy(plan = null, draft = null, error = null) }
     }
 
     fun onDraftChange(form: WorkoutForm) {
@@ -73,8 +105,9 @@ class DiaryController(
     }
 
     suspend fun importFile(file: PickedFile) = whenIdle {
-        // Черновик от прошлого файла или фразы убираем, чтобы не принять его за новый
-        _state.update { it.copy(draft = null) }
+        // Черновик от прошлого файла или фразы убираем, чтобы не принять его за новый.
+        // План тоже: в файле только итоги, сравнивать по отрезкам нечего
+        _state.update { it.copy(draft = null, plan = null) }
         when (val result = file.send()) {
             is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false)) }
             is GpxImportResult.Failure -> _state.update { it.copy(error = result.reason) }
@@ -106,6 +139,7 @@ class DiaryController(
                     workouts = state.workouts.withSaved(result.value),
                     // После правки старой тренировки начатая фраза ещё пригодится
                     text = if (form.isSaved) state.text else "",
+                    plan = if (form.isSaved) state.plan else null,
                     draft = null,
                 )
             }
