@@ -40,4 +40,9 @@ class FakeWorkoutParserTest {
         assertIs<ParseResult.Failure>(parser.parse("0x200 по 29"))
         assertIs<ParseResult.Failure>(parser.parse(""))
     }
+
+    @Test
+    fun tooBigNumbersAreFailureNotCrash() = runTest {
+        assertIs<ParseResult.Failure>(FakeWorkoutParser().parse("99x99999 по 29"))
+    }
 }
