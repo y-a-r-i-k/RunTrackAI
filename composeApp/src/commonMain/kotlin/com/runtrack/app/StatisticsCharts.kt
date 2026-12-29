@@ -132,10 +132,12 @@ private fun WeekChart(
 /** Подписывает столько недель, сколько помещается без наложения, начиная с последней. */
 private fun DrawScope.drawDates(plot: Plot, weeks: List<WeekStatistics>, textMeasurer: TextMeasurer, style: TextStyle) {
     val labels = weeks.map { textMeasurer.measure(it.monday.dayAndMonth(), style) }
-    val step = ceil((labels.maxOf { it.size.width } + 8.dp.toPx()) / plot.weekWidth).toInt()
+    val labelWidth = labels.maxOf { it.size.width }
+    // Крайнюю подпись сдвигаем внутрь, иначе она вылезет за край графика. Соседней нужно на столько же больше места
+    val shift = ((labelWidth - plot.weekWidth) / 2).coerceAtLeast(0f)
+    val step = ceil((labelWidth + shift + 8.dp.toPx()) / plot.weekWidth).toInt()
     for (index in weeks.lastIndex downTo 0 step step) {
         val label = labels[index]
-        // Крайнюю подпись сдвигаем внутрь, иначе она вылезет за край графика
         val left = (plot.centerX(index) - label.size.width / 2).coerceAtMost(size.width - label.size.width)
         drawText(label, topLeft = Offset(left, plot.area.bottom + 6.dp.toPx()))
     }
