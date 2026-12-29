@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
+import org.jetbrains.kotlin.gradle.targets.js.webpack.WebpackDevtool
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -30,6 +31,8 @@ kotlin {
             // Порт закреплён: 8080 занимает сервер, а в CORS у него разрешён именно этот адрес
             commonWebpackConfig {
                 devServer = (devServer ?: KotlinWebpackConfig.DevServer()).copy(port = 8081)
+                // По умолчанию отладочная сборка собирает код через eval, а его запрещает защита от XSS в index.html
+                devtool = WebpackDevtool.SOURCE_MAP
             }
         }
         binaries.executable()

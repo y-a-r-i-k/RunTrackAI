@@ -1,12 +1,46 @@
 package com.runtrack.network
 
 import com.runtrack.diary.GatewayResult
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import kotlin.coroutines.cancellation.CancellationException
 
-// Общее для всех адаптеров к серверу: любой сбой превращаем в значение с понятным текстом
+/** Тот же клиент, но сообщает, когда сервер ответил «вы не вошли». */
+fun HttpClient.onUnauthorized(action: () -> Unit): HttpClient = config {
+    HttpResponseValidator {
+        validateResponse { response -> if (response.status == HttpStatusCode.Unauthorized) action() }
+    }
+}
 
-internal fun HttpResponse.toFailure() = GatewayResult.Failure("Сервер ответил ошибкой ${status.value}")
+internal suspend inline fun <reified T> HttpClient.postJson(url: String, body: T): HttpResponse =
+    post(url) {
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }
+
+internal suspend fun HttpResponse.toFailure(): GatewayResult.Failure =
+    if (status == HttpStatusCode.TooManyRequests) {
+        GatewayResult.Failure("Слишком много попыток. Подождите минуту")
+    } else {
+        GatewayResult.Failure(serverReason() ?: "Сервер ответил ошибкой ${status.value}")
+    }
+
+/** Причина словами, если сервер её прислал. */
+private suspend fun HttpResponse.serverReason(): String? =
+    try {
+        body<ErrorResponse>().error
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
 
 internal suspend fun <T> request(block: suspend () -> GatewayResult<T>): GatewayResult<T> =
     try {

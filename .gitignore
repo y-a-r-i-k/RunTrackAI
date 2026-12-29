@@ -29,3 +29,6 @@ node_modules/
 # ОС
 .DS_Store
 Thumbs.db
+
+# Cookie со входом из примеров curl в README
+cookies.txt

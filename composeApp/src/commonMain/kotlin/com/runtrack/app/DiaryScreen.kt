@@ -41,12 +41,16 @@ internal fun DiaryScreen(
     onRefresh: () -> Unit,
     onDraftTypeChange: (WorkoutType) -> Unit,
     onImportGpx: (() -> Unit)?,
+    onSignOut: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("RunTrack AI") },
-                actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+                actions = {
+                    TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") }
+                    TextButton(onClick = onSignOut) { Text("Выйти") }
+                },
             )
         },
     ) { innerPadding ->

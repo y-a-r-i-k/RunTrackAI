@@ -13,11 +13,9 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.ByteArrayContent
-import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 
@@ -73,10 +71,4 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
             is GatewayResult.Failure -> GpxImportResult.Failure(result.reason)
         }
     }
-
-    private suspend inline fun <reified T> HttpClient.postJson(url: String, body: T): HttpResponse =
-        post(url) {
-            contentType(ContentType.Application.Json)
-            setBody(body)
-        }
 }

@@ -90,7 +90,7 @@ private fun LevelFilter(selected: TemplateLevel, onChange: (TemplateLevel) -> Un
 private fun TemplateSummary(template: WorkoutTemplate, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(template.title, style = MaterialTheme.typography.titleMedium)
-        Text(template.description)
+        if (template.description.isNotEmpty()) Text(template.description)
         Text(template.summary(), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -108,7 +108,7 @@ private fun TemplateDetails(template: WorkoutTemplate, onClose: () -> Unit) {
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(template.description)
+                    if (template.description.isNotEmpty()) Text(template.description)
                     Text(template.summary(), style = MaterialTheme.typography.bodySmall)
                 }
             }
