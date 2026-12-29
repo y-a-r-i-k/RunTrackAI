@@ -6,17 +6,19 @@ import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.gpx.rejectionReason
 import com.runtrack.domain.gpx.toWorkout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.network.ParseRequest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 /** Логика экрана дневника. Не знает ни о Compose, ни о HTTP, поэтому проверяется обычными тестами. */
 class DiaryController(
     private val gateway: WorkoutGateway,
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    private val timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
 
     private val _state = MutableStateFlow(DiaryState())
@@ -24,7 +26,7 @@ class DiaryController(
 
     fun onTextChange(text: String) {
         // Черновик относился к старой фразе, показывать его рядом с новой было бы обманом
-        _state.update { it.copy(text = text, draft = null, error = null) }
+        _state.update { it.copy(text = text.take(ParseRequest.MAX_LENGTH), draft = null, error = null) }
     }
 
     fun discardDraft() {

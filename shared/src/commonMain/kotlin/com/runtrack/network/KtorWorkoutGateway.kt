@@ -20,7 +20,6 @@ import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Адаптер порта WorkoutGateway: ходит в REST API нашего сервера. */
 class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : WorkoutGateway {
@@ -63,10 +62,9 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
                 setBody(ByteArrayContent(bytes, ContentType.parse(GPX_CONTENT_TYPE)))
             }
             when (response.status) {
-                // При отказе сервер присылает понятную причину, её и покажем
-                HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity,
-                HttpStatusCode.PayloadTooLarge, HttpStatusCode.UnsupportedMediaType,
-                -> GatewayResult.Success(response.body<GpxImportResult>())
+                // 422 значит «файл не подошёл», причина внутри результата
+                HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity ->
+                    GatewayResult.Success(response.body<GpxImportResult>())
                 else -> response.toFailure()
             }
         }
@@ -80,18 +78,5 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         post(url) {
             contentType(ContentType.Application.Json)
             setBody(body)
-        }
-
-    private fun HttpResponse.toFailure() = GatewayResult.Failure("Сервер ответил ошибкой ${status.value}")
-
-    private suspend fun <T> request(block: suspend () -> GatewayResult<T>): GatewayResult<T> =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            // Отмена корутины не ошибка сети, глотать её нельзя
-            throw e
-        } catch (_: Throwable) {
-            // Throwable, а не Exception: в браузере сбой сети приходит как Error
-            GatewayResult.Failure("Не получилось связаться с сервером")
         }
 }

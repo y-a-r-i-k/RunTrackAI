@@ -21,8 +21,6 @@ class PickedFile(
  */
 fun PickedFile.rejectionReason(): String? = when {
     !name.endsWith(".gpx", ignoreCase = true) -> "Можно загрузить только файл .gpx"
-    sizeBytes > MAX_GPX_BYTES -> GPX_TOO_LARGE
+    sizeBytes > MAX_GPX_BYTES -> "Файл больше 10 МБ"
     else -> null
 }
-
-const val GPX_TOO_LARGE = "Файл больше 10 МБ"

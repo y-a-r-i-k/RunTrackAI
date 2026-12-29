@@ -44,9 +44,9 @@ class KtorWorkoutGatewayTest {
 
     @Test
     fun rejectedGpxKeepsServerReason() = runTest {
-        val gateway = gateway(HttpStatusCode.PayloadTooLarge, """{"type":"failure","reason":"Файл больше 10 МБ"}""")
+        val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":"Не GPX"}""")
 
-        assertEquals(GpxImportResult.Failure("Файл больше 10 МБ"), gateway.importGpx(ByteArray(1)))
+        assertEquals(GpxImportResult.Failure("Не GPX"), gateway.importGpx(ByteArray(1)))
     }
 
     private fun gateway(status: HttpStatusCode, body: String) = KtorWorkoutGateway(
