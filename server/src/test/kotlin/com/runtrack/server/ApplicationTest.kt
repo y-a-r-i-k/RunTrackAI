@@ -1,6 +1,9 @@
 package com.runtrack.server
 
 import com.runtrack.domain.ai.FakeWorkoutParser
+import com.runtrack.domain.gpx.GPX_CONTENT_TYPE
+import com.runtrack.domain.gpx.MAX_GPX_BYTES
+import com.runtrack.server.gpx.gpx
 import com.runtrack.server.repository.InMemoryWorkoutRepository
 import io.ktor.client.request.get
 import io.ktor.client.request.options
@@ -54,6 +57,28 @@ class ApplicationTest {
     }
 
     @Test
+    fun gpxImportReturnsTotalsButSavesNothing() = serverTest {
+        val response = postGpx(gpx().encodeToByteArray())
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertContains(response.bodyAsText(), """"distanceMeters":1001,"durationSec":300""")
+        assertEquals("[]", client.get("/workouts").bodyAsText())
+    }
+
+    @Test
+    fun gpxImportRejectsWrongTypeContentAndSize() = serverTest {
+        val file = gpx().encodeToByteArray()
+        assertEquals(HttpStatusCode.UnsupportedMediaType, postGpx(file, type = "image/png").status)
+        assertEquals(HttpStatusCode.UnsupportedMediaType, client.post("/workouts/import/gpx").status)
+
+        // Переименованный .exe с правильным Content-Type
+        val exe = "MZ".encodeToByteArray() + ByteArray(512)
+        assertEquals(HttpStatusCode.UnprocessableEntity, postGpx(exe).status)
+
+        assertEquals(HttpStatusCode.PayloadTooLarge, postGpx(ByteArray(MAX_GPX_BYTES + 1)).status)
+    }
+
+    @Test
     fun browserMayCallApiOnlyFromWebClient() = serverTest {
         assertEquals(DEFAULT_WEB_ORIGIN, preflight(DEFAULT_WEB_ORIGIN).headers[HttpHeaders.AccessControlAllowOrigin])
         assertEquals(HttpStatusCode.Forbidden, preflight("http://evil.example").status)
@@ -70,6 +95,14 @@ class ApplicationTest {
     private fun serverTest(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application { module(FakeWorkoutParser(), InMemoryWorkoutRepository()) }
         block()
+    }
+
+    private suspend fun ApplicationTestBuilder.postGpx(
+        bytes: ByteArray,
+        type: String = GPX_CONTENT_TYPE,
+    ): HttpResponse = client.post("/workouts/import/gpx") {
+        contentType(ContentType.parse(type))
+        setBody(bytes)
     }
 
     private suspend fun ApplicationTestBuilder.postJson(path: String, json: String): HttpResponse =
