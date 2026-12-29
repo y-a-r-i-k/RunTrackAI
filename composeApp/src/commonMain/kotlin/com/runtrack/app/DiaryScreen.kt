@@ -2,6 +2,7 @@ package com.runtrack.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -23,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.runtrack.diary.DiaryState
 import com.runtrack.domain.model.Workout
+import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.paceSecPerKm
 
 /** Экран дневника: получает готовое состояние и сообщает о действиях пользователя. */
@@ -35,6 +39,8 @@ internal fun DiaryScreen(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onRefresh: () -> Unit,
+    onDraftTypeChange: (WorkoutType) -> Unit,
+    onImportGpx: (() -> Unit)?,
 ) {
     Scaffold(
         topBar = {
@@ -49,12 +55,12 @@ internal fun DiaryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { PhraseInput(state, onTextChange, onParse) }
+            item { PhraseInput(state, onTextChange, onParse, onImportGpx) }
             state.error?.let { error ->
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
             }
             state.draft?.let { draft ->
-                item { DraftCard(draft, isBusy = state.isBusy, onSave = onSave, onDiscard = onDiscard) }
+                item { DraftCard(draft, state.isBusy, onSave, onDiscard, onDraftTypeChange) }
             }
             // При ошибке список может быть пустым просто потому, что не загрузился
             if (state.workouts.isEmpty() && !state.isBusy && state.error == null) {
@@ -68,7 +74,12 @@ internal fun DiaryScreen(
 }
 
 @Composable
-private fun PhraseInput(state: DiaryState, onTextChange: (String) -> Unit, onParse: () -> Unit) {
+private fun PhraseInput(
+    state: DiaryState,
+    onTextChange: (String) -> Unit,
+    onParse: () -> Unit,
+    onImportGpx: (() -> Unit)?,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.text,
@@ -79,20 +90,48 @@ private fun PhraseInput(state: DiaryState, onTextChange: (String) -> Unit, onPar
             label = { Text("Как побегали?") },
             placeholder = { Text("6x200 по 29, отдых 2 мин") },
         )
-        Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text("Разобрать") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text("Разобрать") }
+            if (onImportGpx != null) {
+                OutlinedButton(onClick = onImportGpx, enabled = !state.isBusy) { Text("Загрузить GPX") }
+            }
+        }
     }
 }
 
 @Composable
-private fun DraftCard(draft: Workout, isBusy: Boolean, onSave: () -> Unit, onDiscard: () -> Unit) {
+private fun DraftCard(
+    draft: Workout,
+    isBusy: Boolean,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onTypeChange: (WorkoutType) -> Unit,
+) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Проверьте, всё ли верно", style = MaterialTheme.typography.labelLarge)
             WorkoutInfo(draft)
+            // Без отрезков тренировка приходит из файла, а в нём нет типа
+            if (draft.segments.isEmpty()) TypePicker(draft.type, enabled = !isBusy, onTypeChange)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onSave, enabled = !isBusy) { Text("Сохранить") }
                 TextButton(onClick = onDiscard, enabled = !isBusy) { Text("Отмена") }
             }
+        }
+    }
+}
+
+@Composable
+private fun TypePicker(selected: WorkoutType, enabled: Boolean, onSelect: (WorkoutType) -> Unit) {
+    // FlowRow переносит варианты на новую строку, если экран узкий
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WorkoutType.entries.forEach { type ->
+            FilterChip(
+                selected = type == selected,
+                onClick = { onSelect(type) },
+                enabled = enabled,
+                label = { Text(type.title()) },
+            )
         }
     }
 }
