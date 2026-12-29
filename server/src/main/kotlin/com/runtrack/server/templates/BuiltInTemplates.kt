@@ -7,155 +7,162 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.i18n.Language
+import com.runtrack.server.templates.texts.templateTexts
 
 private const val MINUTE = 60
-
-private val warmUpWalk = TemplateStep("Быстрая ходьба", 5 * MINUTE, SECONDS, hint = "Разминка: идите бодро, но дышите свободно")
-private val coolDownWalk = TemplateStep("Спокойная ходьба", 5 * MINUTE, SECONDS, hint = "Дайте пульсу опуститься")
-private val warmUpJog = TemplateStep("Лёгкий бег", 10 * MINUTE, SECONDS, hint = "Разминка: темп, при котором можно говорить фразами")
-private val coolDownJog = TemplateStep("Очень лёгкий бег", 10 * MINUTE, SECONDS, hint = "Заминка: не останавливайтесь резко")
 
 /**
  * Готовые шаблоны. Лежат в коде, а не в базе: они одинаковы для всех, меняются вместе с версией сервера
  * и доступны даже без PostgreSQL. В базе хранятся только собственные шаблоны бегунов.
  *
+ * Здесь план и числа, а слова на каждом языке в templates/texts.
+ *
  * «Бег и ходьба» повторяет недели 1, 2 и 5 программы NHS Couch to 5K:
  * https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/couch-to-5k-running-plan
  */
-val builtInTemplates: List<WorkoutTemplate> = listOf(
-    WorkoutTemplate(
-        id = "warm-up-easy",
-        title = "Разминка перед лёгким бегом",
-        description = "Короткая подготовка мышц и суставов. Подходит перед любой спокойной пробежкой.",
-        category = TemplateCategory.WARM_UP,
-        level = TemplateLevel.ANY,
-        steps = listOf(
-            TemplateStep("Быстрая ходьба", 3 * MINUTE, SECONDS),
-            TemplateStep("Вращения стопой", 30, SECONDS, reps = 2, hint = "По одному подходу на каждую ногу"),
-            TemplateStep("Махи ногой вперёд и назад", 30, SECONDS, reps = 2, hint = "Держитесь за опору, по подходу на каждую ногу"),
-            TemplateStep("Очень лёгкий бег", 2 * MINUTE, SECONDS, hint = "Плавно переходите к пробежке"),
+fun builtInTemplates(language: Language): List<WorkoutTemplate> {
+    val texts = language.templateTexts
+    val warmUpWalk = TemplateStep(texts.briskWalk, 5 * MINUTE, SECONDS, hint = texts.warmUpWalkHint)
+    val coolDownWalk = TemplateStep(texts.relaxedWalk, 5 * MINUTE, SECONDS, hint = texts.coolDownWalkHint)
+    val warmUpJog = TemplateStep(texts.easyRun, 10 * MINUTE, SECONDS, hint = texts.warmUpRunHint)
+    val coolDownJog = TemplateStep(texts.veryEasyRun, 10 * MINUTE, SECONDS, hint = texts.coolDownRunHint)
+
+    return listOf(
+        WorkoutTemplate(
+            id = "warm-up-easy",
+            title = texts.warmUpEasy.title,
+            description = texts.warmUpEasy.description,
+            category = TemplateCategory.WARM_UP,
+            level = TemplateLevel.ANY,
+            steps = listOf(
+                TemplateStep(texts.briskWalk, 3 * MINUTE, SECONDS),
+                TemplateStep(texts.ankleCircles, 30, SECONDS, reps = 2, hint = texts.setPerLegHint),
+                TemplateStep(texts.legSwings, 30, SECONDS, reps = 2, hint = texts.holdSupportHint),
+                TemplateStep(texts.veryEasyRun, 2 * MINUTE, SECONDS, hint = texts.startRunHint),
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "warm-up-speed",
-        title = "Разминка перед быстрой тренировкой",
-        description = "Перед интервалами и темповым бегом: разогрев, упражнения и короткие ускорения.",
-        category = TemplateCategory.WARM_UP,
-        level = TemplateLevel.INTERMEDIATE,
-        steps = listOf(
-            warmUpJog,
-            TemplateStep("Махи ногой вперёд и назад", 10, TIMES, reps = 2, hint = "По подходу на каждую ногу"),
-            TemplateStep("Бег с высоким подниманием бедра", 30, METERS, reps = 2, restSec = 30),
-            TemplateStep("Бег с захлёстом голени", 30, METERS, reps = 2, restSec = 30),
-            TemplateStep("Ускорения", 80, METERS, reps = 4, restSec = 60, hint = "Быстро, но свободно, не в полную силу"),
+        WorkoutTemplate(
+            id = "warm-up-speed",
+            title = texts.warmUpSpeed.title,
+            description = texts.warmUpSpeed.description,
+            category = TemplateCategory.WARM_UP,
+            level = TemplateLevel.INTERMEDIATE,
+            steps = listOf(
+                warmUpJog,
+                TemplateStep(texts.legSwings, 10, TIMES, reps = 2, hint = texts.setPerLegHint),
+                TemplateStep(texts.highKnees, 30, METERS, reps = 2, restSec = 30),
+                TemplateStep(texts.buttKicks, 30, METERS, reps = 2, restSec = 30),
+                TemplateStep(texts.strides, 80, METERS, reps = 4, restSec = 60, hint = texts.stridesHint),
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "cool-down",
-        title = "Заминка после бега",
-        description = "Помогает плавно закончить тренировку и расслабить мышцы.",
-        category = TemplateCategory.COOL_DOWN,
-        level = TemplateLevel.ANY,
-        steps = listOf(
-            coolDownWalk,
-            TemplateStep("Растяжка икр", 30, SECONDS, reps = 2, hint = "По подходу на каждую ногу, без боли и рывков"),
-            TemplateStep("Растяжка передней поверхности бедра", 30, SECONDS, reps = 2, hint = "Пятку к ягодице, держитесь за опору"),
-            TemplateStep("Растяжка задней поверхности бедра", 30, SECONDS, reps = 2, hint = "Нога вперёд на пятку, наклон с прямой спиной"),
+        WorkoutTemplate(
+            id = "cool-down",
+            title = texts.coolDown.title,
+            description = texts.coolDown.description,
+            category = TemplateCategory.COOL_DOWN,
+            level = TemplateLevel.ANY,
+            steps = listOf(
+                coolDownWalk,
+                TemplateStep(texts.calfStretch, 30, SECONDS, reps = 2, hint = texts.calfStretchHint),
+                TemplateStep(texts.quadStretch, 30, SECONDS, reps = 2, hint = texts.quadStretchHint),
+                TemplateStep(texts.hamstringStretch, 30, SECONDS, reps = 2, hint = texts.hamstringStretchHint),
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "run-walk-1",
-        title = "Бег и ходьба, ступень 1",
-        description = "Для тех, кто раньше не бегал. Три раза в неделю с днём отдыха между занятиями.",
-        category = TemplateCategory.RUN_WALK,
-        level = TemplateLevel.BEGINNER,
-        steps = listOf(
-            warmUpWalk,
-            TemplateStep("Лёгкий бег", MINUTE, SECONDS, reps = 8, restSec = 90, hint = "Во время отдыха идите шагом"),
-            coolDownWalk,
+        WorkoutTemplate(
+            id = "run-walk-1",
+            title = texts.runWalk1.title,
+            description = texts.runWalk1.description,
+            category = TemplateCategory.RUN_WALK,
+            level = TemplateLevel.BEGINNER,
+            steps = listOf(
+                warmUpWalk,
+                TemplateStep(texts.easyRun, MINUTE, SECONDS, reps = 8, restSec = 90, hint = texts.walkDuringRestHint),
+                coolDownWalk,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "run-walk-2",
-        title = "Бег и ходьба, ступень 2",
-        description = "Переходите сюда, когда первая ступень даётся легко.",
-        category = TemplateCategory.RUN_WALK,
-        level = TemplateLevel.BEGINNER,
-        steps = listOf(
-            warmUpWalk,
-            TemplateStep("Лёгкий бег", 90, SECONDS, reps = 6, restSec = 2 * MINUTE, hint = "Во время отдыха идите шагом"),
-            coolDownWalk,
+        WorkoutTemplate(
+            id = "run-walk-2",
+            title = texts.runWalk2.title,
+            description = texts.runWalk2.description,
+            category = TemplateCategory.RUN_WALK,
+            level = TemplateLevel.BEGINNER,
+            steps = listOf(
+                warmUpWalk,
+                TemplateStep(texts.easyRun, 90, SECONDS, reps = 6, restSec = 2 * MINUTE, hint = texts.walkDuringRestHint),
+                coolDownWalk,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "run-walk-3",
-        title = "Бег и ходьба, ступень 3",
-        description = "Отрезки уже по 5 минут. Если тяжело, вернитесь на ступень назад, это нормально.",
-        category = TemplateCategory.RUN_WALK,
-        level = TemplateLevel.BEGINNER,
-        steps = listOf(
-            warmUpWalk,
-            TemplateStep("Лёгкий бег", 5 * MINUTE, SECONDS, reps = 3, restSec = 3 * MINUTE, hint = "Во время отдыха идите шагом"),
-            coolDownWalk,
+        WorkoutTemplate(
+            id = "run-walk-3",
+            title = texts.runWalk3.title,
+            description = texts.runWalk3.description,
+            category = TemplateCategory.RUN_WALK,
+            level = TemplateLevel.BEGINNER,
+            steps = listOf(
+                warmUpWalk,
+                TemplateStep(texts.easyRun, 5 * MINUTE, SECONDS, reps = 3, restSec = 3 * MINUTE, hint = texts.walkDuringRestHint),
+                coolDownWalk,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "easy-20",
-        title = "Лёгкий бег 20 минут",
-        description = "Первая пробежка без остановок. Главное не темп, а спокойное дыхание.",
-        category = TemplateCategory.EASY_RUN,
-        level = TemplateLevel.BEGINNER,
-        steps = listOf(
-            warmUpWalk,
-            TemplateStep("Лёгкий бег", 20 * MINUTE, SECONDS, hint = "Темп, при котором можно говорить фразами"),
-            coolDownWalk,
+        WorkoutTemplate(
+            id = "easy-20",
+            title = texts.easy20.title,
+            description = texts.easy20.description,
+            category = TemplateCategory.EASY_RUN,
+            level = TemplateLevel.BEGINNER,
+            steps = listOf(
+                warmUpWalk,
+                TemplateStep(texts.easyRun, 20 * MINUTE, SECONDS, hint = texts.talkingPaceHint),
+                coolDownWalk,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "easy-40",
-        title = "Лёгкий бег 40 минут",
-        description = "Развивает выносливость. Таких тренировок в неделе должно быть больше всего.",
-        category = TemplateCategory.EASY_RUN,
-        level = TemplateLevel.INTERMEDIATE,
-        steps = listOf(
-            TemplateStep("Лёгкий бег", 40 * MINUTE, SECONDS, hint = "Темп, при котором можно говорить фразами"),
-            coolDownWalk,
+        WorkoutTemplate(
+            id = "easy-40",
+            title = texts.easy40.title,
+            description = texts.easy40.description,
+            category = TemplateCategory.EASY_RUN,
+            level = TemplateLevel.INTERMEDIATE,
+            steps = listOf(
+                TemplateStep(texts.easyRun, 40 * MINUTE, SECONDS, hint = texts.talkingPaceHint),
+                coolDownWalk,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "intervals-200",
-        title = "Интервалы 8 × 200 м",
-        description = "Короткие быстрые отрезки: скорость и техника.",
-        category = TemplateCategory.INTERVALS,
-        level = TemplateLevel.INTERMEDIATE,
-        steps = listOf(
-            warmUpJog,
-            TemplateStep("Быстрый бег", 200, METERS, reps = 8, restSec = 90, hint = "Ровно: последний отрезок не медленнее первого"),
-            coolDownJog,
+        WorkoutTemplate(
+            id = "intervals-200",
+            title = texts.intervals200.title,
+            description = texts.intervals200.description,
+            category = TemplateCategory.INTERVALS,
+            level = TemplateLevel.INTERMEDIATE,
+            steps = listOf(
+                warmUpJog,
+                TemplateStep(texts.fastRun, 200, METERS, reps = 8, restSec = 90, hint = texts.evenPaceHint),
+                coolDownJog,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "tempo-20",
-        title = "Темповый бег 20 минут",
-        description = "Учит долго держать высокий темп.",
-        category = TemplateCategory.TEMPO,
-        level = TemplateLevel.ADVANCED,
-        steps = listOf(
-            warmUpJog,
-            TemplateStep("Темповый бег", 20 * MINUTE, SECONDS, hint = "Тяжело, но ровно: можете сказать пару слов, но не фразу"),
-            coolDownJog,
+        WorkoutTemplate(
+            id = "tempo-20",
+            title = texts.tempo20.title,
+            description = texts.tempo20.description,
+            category = TemplateCategory.TEMPO,
+            level = TemplateLevel.ADVANCED,
+            steps = listOf(
+                warmUpJog,
+                TemplateStep(texts.tempoRun, 20 * MINUTE, SECONDS, hint = texts.tempoHint),
+                coolDownJog,
+            ),
         ),
-    ),
-    WorkoutTemplate(
-        id = "intervals-1000",
-        title = "Интервалы 5 × 1000 м",
-        description = "Длинные отрезки для подготовки к 5 и 10 км. Не чаще раза в неделю.",
-        category = TemplateCategory.INTERVALS,
-        level = TemplateLevel.ADVANCED,
-        steps = listOf(
-            warmUpJog,
-            TemplateStep("Быстрый бег", 1000, METERS, reps = 5, restSec = 3 * MINUTE, hint = "Примерно в темпе соревнования на 5 км"),
-            coolDownJog,
+        WorkoutTemplate(
+            id = "intervals-1000",
+            title = texts.intervals1000.title,
+            description = texts.intervals1000.description,
+            category = TemplateCategory.INTERVALS,
+            level = TemplateLevel.ADVANCED,
+            steps = listOf(
+                warmUpJog,
+                TemplateStep(texts.fastRun, 1000, METERS, reps = 5, restSec = 3 * MINUTE, hint = texts.race5kPaceHint),
+                coolDownJog,
+            ),
         ),
-    ),
-)
+    )
+}
