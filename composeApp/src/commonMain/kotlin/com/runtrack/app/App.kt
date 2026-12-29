@@ -78,12 +78,15 @@ private fun SignedInContent(
     val templatesState by templates.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
+    var section by rememberSaveable { mutableStateOf(Section.DIARY) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
     LaunchedEffect(templates) { templates.refresh() }
 
     MainScreen(
+        section = section,
+        onSectionChange = { section = it },
         diary = {
             DiaryScreen(
                 state = state,
@@ -98,6 +101,7 @@ private fun SignedInContent(
                 onImportGpx = pickGpxFile?.let { pick ->
                     { scope.launch { pick()?.let { controller.importFile(it) } } }
                 },
+                onCancelResult = controller::cancelResult,
                 onRefresh = { scope.launch { controller.refresh() } },
                 onSignOut = onSignOut,
             )
@@ -134,6 +138,11 @@ private fun SignedInContent(
                     onCreate = templates::startNew,
                     onEdit = templates::startEdit,
                     onCopy = templates::startCopy,
+                    // Результат вводят там же, где и любую тренировку, поэтому сразу открываем дневник
+                    onRecord = { plan ->
+                        controller.startResult(plan)
+                        section = Section.DIARY
+                    },
                     onDelete = { scope.launch { templates.delete() } },
                 )
             }
