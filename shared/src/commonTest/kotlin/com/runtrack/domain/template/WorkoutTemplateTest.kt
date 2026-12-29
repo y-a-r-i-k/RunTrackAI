@@ -39,6 +39,7 @@ class WorkoutTemplateTest {
 
     @Test
     fun rejectsDangerousOrHugeInput() {
+        assertFailsWith<IllegalArgumentException> { template.copy(id = "<script>") }
         assertFailsWith<IllegalArgumentException> { template.copy(title = " ") }
         assertFailsWith<IllegalArgumentException> { template.copy(title = "а".repeat(101)) }
         assertFailsWith<IllegalArgumentException> { template.copy(title = "Бег\u0000") }
