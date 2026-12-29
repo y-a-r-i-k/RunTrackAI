@@ -3,6 +3,7 @@ package com.runtrack.server
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.model.Workout
+import com.runtrack.network.ParseRequest
 import com.runtrack.server.repository.WorkoutRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -15,9 +16,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class HealthResponse(val status: String)
-
-@Serializable
-data class ParseRequest(val text: String)
 
 fun Route.healthRoutes() {
     get("/health") { call.respond(HealthResponse("ok")) }

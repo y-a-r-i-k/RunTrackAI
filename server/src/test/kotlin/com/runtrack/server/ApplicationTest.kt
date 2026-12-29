@@ -3,11 +3,14 @@ package com.runtrack.server
 import com.runtrack.domain.ai.FakeWorkoutParser
 import com.runtrack.server.repository.InMemoryWorkoutRepository
 import io.ktor.client.request.get
+import io.ktor.client.request.options
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -49,6 +52,20 @@ class ApplicationTest {
         val negativeDistance = """{"id":"1","date":"2026-12-20","type":"EASY","distanceMeters":-5,"durationSec":1500}"""
         assertEquals(HttpStatusCode.BadRequest, postJson("/workouts", negativeDistance).status)
     }
+
+    @Test
+    fun browserMayCallApiOnlyFromWebClient() = serverTest {
+        assertEquals(DEFAULT_WEB_ORIGIN, preflight(DEFAULT_WEB_ORIGIN).headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(HttpStatusCode.Forbidden, preflight("http://evil.example").status)
+    }
+
+    /** Перед POST с JSON браузер сам спрашивает у сервера разрешение запросом OPTIONS. */
+    private suspend fun ApplicationTestBuilder.preflight(origin: String): HttpResponse =
+        client.options("/workouts") {
+            header(HttpHeaders.Origin, origin)
+            header(HttpHeaders.AccessControlRequestMethod, "POST")
+            header(HttpHeaders.AccessControlRequestHeaders, "content-type")
+        }
 
     private fun serverTest(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application { module(FakeWorkoutParser(), InMemoryWorkoutRepository()) }

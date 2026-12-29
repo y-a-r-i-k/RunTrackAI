@@ -1,57 +1,38 @@
 package com.runtrack.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.runtrack.demo.sampleWorkouts
-import com.runtrack.domain.model.Workout
-import com.runtrack.domain.model.paceSecPerKm
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.runtrack.diary.DiaryController
+import com.runtrack.network.KtorWorkoutGateway
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.launch
 
-/** Общий экран для Android и Web. TODO(январь): брать тренировки с сервера, а не из демо-данных. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экран о них не знает.
+ * Адрес сервера приходит снаружи: из браузера и из эмулятора он выглядит по-разному.
+ */
 @Composable
-fun App() {
+fun App(serverUrl: String) {
+    val controller = remember(serverUrl) { DiaryController(KtorWorkoutGateway(serverUrl, HttpClient())) }
+    val state by controller.state.collectAsState()
+    // Запросы живут не дольше экрана: закрыли экран, и они отменились
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(controller) { controller.refresh() }
+
     MaterialTheme {
-        Scaffold(topBar = { TopAppBar(title = { Text("RunTrack AI") }) }) { innerPadding ->
-            WorkoutList(sampleWorkouts, Modifier.padding(innerPadding))
-        }
-    }
-}
-
-@Composable
-private fun WorkoutList(workouts: List<Workout>, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(workouts, key = { it.id }) { WorkoutCard(it) }
-    }
-}
-
-@Composable
-private fun WorkoutCard(workout: Workout) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(workout.type.title(), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "${formatDistance(workout.distanceMeters)} · ${formatDuration(workout.durationSec)} · " +
-                    "${formatDuration(workout.paceSecPerKm)} мин/км",
-            )
-            Text(workout.date.toString(), style = MaterialTheme.typography.bodySmall)
-        }
+        DiaryScreen(
+            state = state,
+            onTextChange = controller::onTextChange,
+            onParse = { scope.launch { controller.parse() } },
+            onSave = { scope.launch { controller.saveDraft() } },
+            onDiscard = controller::discardDraft,
+            onRefresh = { scope.launch { controller.refresh() } },
+        )
     }
 }
