@@ -167,18 +167,20 @@ private fun ExplainableText(
     textAlign: TextAlign? = null,
     onClick: (() -> Unit)?,
 ) {
-    if (onClick == null) {
-        Text(text, modifier, style = style, textAlign = textAlign)
+    val clickable = if (onClick == null) {
+        Modifier
     } else {
-        Text(
-            text,
-            // Отступ внутри нажимаемой области, чтобы в число было легко попасть пальцем
-            modifier.clickable(onClickLabel = "Показать расчёт", role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
-            style = style,
-            textAlign = textAlign,
-            textDecoration = TextDecoration.Underline,
-        )
+        Modifier.clickable(onClickLabel = "Показать расчёт", role = Role.Button, onClick = onClick)
     }
+    Text(
+        text,
+        // Отступ внутри нажимаемой области, чтобы в число было легко попасть пальцем.
+        // У обычного текста он такой же: иначе график прыгал бы при переходе на неделю без тренировок
+        modifier.then(clickable).padding(vertical = 8.dp),
+        style = style,
+        textAlign = textAlign,
+        textDecoration = if (onClick == null) null else TextDecoration.Underline,
+    )
 }
 
 @Composable
