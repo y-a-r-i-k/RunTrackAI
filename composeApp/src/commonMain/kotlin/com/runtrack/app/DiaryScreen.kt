@@ -104,7 +104,7 @@ private fun PlanHeader(plan: WorkoutPlan, isBusy: Boolean, onCancel: () -> Unit)
         Text("Результат по плану: ${plan.title}", style = MaterialTheme.typography.titleMedium)
         plan.series.forEach { Text(it.describe()) }
         Text(
-            "Чтобы увидеть, где просел темп, перечислите время каждого отрезка через запятую. " +
+            "${plan.phraseExample()}. Чтобы увидеть, где просел темп, перечислите время каждого отрезка через запятую. " +
                 "Если не назвать отдых, возьмём его из плана.",
             style = MaterialTheme.typography.bodySmall,
         )
