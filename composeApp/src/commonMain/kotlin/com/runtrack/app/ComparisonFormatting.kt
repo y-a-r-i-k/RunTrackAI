@@ -3,14 +3,15 @@ package com.runtrack.app
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.WorkoutComparison
+import com.runtrack.domain.statistics.series
 import kotlin.math.absoluteValue
 
 /** «Лёгкая, 10,0 км» или «Интервалы, 6 × 200 м, отдых 2:00». */
 internal fun Workout.comparisonTitle(): String {
     if (segments.isEmpty()) return "${type.title()}, ${formatDistance(distanceMeters)}"
-    val series = segments.joinToString(" + ") { segment ->
-        val rest = if (segment.restSec > 0) ", отдых ${formatDuration(segment.restSec)}" else ""
-        "${segment.reps} × ${segment.distanceMeters} м$rest"
+    val series = series().joinToString(" + ") {
+        val rest = if (it.restSec > 0) ", отдых ${formatDuration(it.restSec)}" else ""
+        "${it.reps} × ${it.distanceMeters} м$rest"
     }
     return "${type.title()}, $series"
 }

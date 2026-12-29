@@ -84,6 +84,37 @@ class WorkoutComparisonTest {
     }
 
     @Test
+    fun joinsSameRepsRecordedInParts() {
+        val result = compare(
+            intervals("2026-12-01", Segment(6, 200, 30, 30, restSec = 120)),
+            intervals("2026-12-29", Segment(4, 200, 29, 29, restSec = 120), Segment(2, 200, 32, 32, restSec = 120)),
+        ).single()
+
+        assertEquals(listOf(Series(6, 200, 120)), result.now.series())
+        assertEquals(Change.SAME, result.speed)
+    }
+
+    @Test
+    fun keepsOrderOfDifferentReps() {
+        val pyramid = arrayOf(Segment(2, 200, 30, 30), Segment(1, 400, 70, 70), Segment(2, 200, 30, 30))
+
+        assertEquals(3, intervals("2026-12-29", *pyramid).series().size)
+        assertTrue(compare(intervals("2026-12-01", pyramid[0], pyramid[2], pyramid[1]), intervals("2026-12-29", *pyramid)).isEmpty())
+    }
+
+    @Test
+    fun usesExactTimeOfEveryRep() {
+        // Середина диапазона 26–34 дала бы 30, а на деле пять повторов из шести были по 26
+        val result = compare(
+            intervals("2026-12-01", Segment(6, 200, 30, 30)),
+            intervals("2026-12-29", Segment(6, 200, 26, 34, repTimesSec = listOf(26, 26, 26, 26, 26, 34))),
+        ).single()
+
+        assertEquals(164, result.now.runningSec)
+        assertEquals(Change.BETTER, result.speed)
+    }
+
+    @Test
     fun doesNotCompareDifferentIntervals() {
         val base = intervals("2026-12-29", Segment(6, 200, 30, 30, restSec = 120))
 

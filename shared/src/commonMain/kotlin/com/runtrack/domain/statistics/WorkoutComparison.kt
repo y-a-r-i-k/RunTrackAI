@@ -1,6 +1,5 @@
 package com.runtrack.domain.statistics
 
-import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.runningSec
@@ -83,10 +82,20 @@ fun compareWorkouts(workouts: List<Workout>, today: LocalDate): List<WorkoutComp
 private fun Workout.isComparable(): Boolean = segments.isNotEmpty() || type != WorkoutType.INTERVALS
 
 private fun Workout.isSameAs(other: Workout): Boolean = when {
-    segments.isNotEmpty() || other.segments.isNotEmpty() -> segments.map { it.shape() } == other.segments.map { it.shape() }
+    segments.isNotEmpty() || other.segments.isNotEmpty() -> series() == other.series()
     else -> type == other.type &&
         abs(distanceMeters - other.distanceMeters) * 100L <= other.distanceMeters.toLong() * DISTANCE_TOLERANCE_PERCENT
 }
 
-/** Время сюда не входит: оно и есть результат. А отдых входит: с коротким та же серия труднее. */
-private fun Segment.shape(): List<Int> = listOf(reps, distanceMeters, restSec)
+/** Что было задано, без времени: время и есть результат. А отдых важен: с коротким та же серия труднее. */
+data class Series(val reps: Int, val distanceMeters: Int, val restSec: Int)
+
+/** Соседние одинаковые отрезки складываем: «4 по 29 и 2 по 32» это та же серия 6×200, что и «6 по 30». */
+fun Workout.series(): List<Series> = segments.fold(emptyList()) { series, segment ->
+    val last = series.lastOrNull()
+    if (last != null && last.distanceMeters == segment.distanceMeters && last.restSec == segment.restSec) {
+        series.dropLast(1) + last.copy(reps = last.reps + segment.reps)
+    } else {
+        series + Series(segment.reps, segment.distanceMeters, segment.restSec)
+    }
+}
