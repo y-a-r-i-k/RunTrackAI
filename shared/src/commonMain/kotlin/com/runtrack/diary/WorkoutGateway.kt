@@ -11,7 +11,9 @@ import com.runtrack.domain.model.Workout
  */
 interface WorkoutGateway : WorkoutParser {
     suspend fun loadAll(): GatewayResult<List<Workout>>
+    /** Создаёт тренировку, а если такой id уже есть, заменяет её. */
     suspend fun save(workout: Workout): GatewayResult<Workout>
+    suspend fun delete(id: String): GatewayResult<Unit>
 
     /** Проверяет и разбирает файл, но ничего не сохраняет. */
     suspend fun importTrack(format: TrackFormat, bytes: ByteArray): GpxImportResult

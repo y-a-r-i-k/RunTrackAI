@@ -12,6 +12,15 @@ internal fun WorkoutType.title(): String = when (this) {
     WorkoutType.RACE -> "Соревнование"
 }
 
+/** Шкала из модели: 1 тяжело, 5 легко. */
+internal fun feelingTitle(feeling: Int): String = when (feeling) {
+    1 -> "Очень тяжело"
+    2 -> "Тяжело"
+    3 -> "Нормально"
+    4 -> "Легко"
+    else -> "Очень легко"
+}
+
 /** 8200 → «8,2 км». String.format есть только на JVM, поэтому считаем вручную. */
 internal fun formatDistance(meters: Int): String = formatDistance(meters.toLong())
 

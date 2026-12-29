@@ -30,8 +30,8 @@ class DiaryControllerTest {
         assertEquals(emptyList(), gateway.saved)
 
         controller.saveDraft()
-        assertEquals(DiaryState(workouts = listOf(draft)), controller.state.value)
-        assertEquals(listOf(draft), gateway.saved)
+        assertEquals(DiaryState(workouts = listOf(draft.source)), controller.state.value)
+        assertEquals(listOf(draft.source), gateway.saved)
     }
 
     @Test
@@ -77,10 +77,10 @@ class DiaryControllerTest {
     @Test
     fun importedRunIsSavedWithChosenType() = runTest {
         controller.importFile(PickedFile("Run.GPX", sizeBytes = 3) { ByteArray(3) })
-        assertEquals(5000, assertNotNull(controller.state.value.draft).distanceMeters)
+        assertEquals(5000, assertNotNull(controller.state.value.draft).source.distanceMeters)
         assertEquals(emptyList(), gateway.saved)
 
-        controller.onDraftTypeChange(WorkoutType.TEMPO)
+        controller.changeDraft { it.copy(type = WorkoutType.TEMPO) }
         controller.saveDraft()
         assertEquals(WorkoutType.TEMPO, gateway.saved.single().type)
     }
@@ -112,6 +112,73 @@ class DiaryControllerTest {
         assertEquals(false, controller.state.value.isBusy)
     }
 
+    @Test
+    fun editedWorkoutKeepsIdAndPlace() = runTest {
+        saveThreeWorkouts()
+        val (newest, middle, oldest) = controller.state.value.workouts
+
+        controller.onTextChange("недописанная фраза")
+        controller.edit(middle)
+        controller.changeDraft { it.copy(feeling = 1, distance = "7,5") }
+        controller.saveDraft()
+
+        val corrected = middle.copy(feeling = 1, distanceMeters = 7_500)
+        assertEquals(listOf(newest, corrected, oldest), controller.state.value.workouts)
+        assertEquals(corrected, gateway.saved.last())
+        assertEquals("недописанная фраза", controller.state.value.text)
+
+        // Новая дата переносит тренировку по списку
+        controller.edit(corrected)
+        controller.changeDraft { it.copy(date = "01.01.2020") }
+        controller.saveDraft()
+        assertEquals(listOf(newest.id, oldest.id, middle.id), controller.state.value.workouts.map { it.id })
+    }
+
+    @Test
+    fun invalidFormIsNotSent() = runTest {
+        controller.onTextChange("10 км за 55 минут")
+        controller.parse()
+        controller.changeDraft { it.copy(duration = "5:") }
+        controller.saveDraft()
+
+        assertEquals(emptyList(), gateway.saved)
+        assertNotNull(controller.state.value.draft)
+    }
+
+    @Test
+    fun deletedWorkoutDisappearsTogetherWithItsForm() = runTest {
+        saveThreeWorkouts()
+        val (first, second, third) = controller.state.value.workouts
+
+        controller.edit(second)
+        controller.delete(first)
+        assertEquals(second, controller.state.value.draft?.source)
+
+        controller.delete(second)
+        assertEquals(listOf(third), controller.state.value.workouts)
+        assertNull(controller.state.value.draft)
+    }
+
+    @Test
+    fun failedDeleteKeepsWorkout() = runTest {
+        saveThreeWorkouts()
+        val before = controller.state.value.workouts
+        gateway.isOnline = false
+        controller.delete(before.first())
+
+        assertEquals(before, controller.state.value.workouts)
+        assertNotNull(controller.state.value.error)
+    }
+
+    private suspend fun saveThreeWorkouts() = listOf("5 км за 30:00", "6 км за 36:00", "7 км за 42:00").forEach {
+        controller.onTextChange(it)
+        controller.parse()
+        controller.saveDraft()
+    }
+
+    private fun DiaryController.changeDraft(change: (WorkoutForm) -> WorkoutForm) =
+        onDraftChange(change(assertNotNull(state.value.draft)))
+
     /** Сервер в памяти: порт позволяет проверить логику без сети. */
     private class InMemoryGateway : WorkoutGateway, WorkoutParser by FakeWorkoutParser() {
         val saved = mutableListOf<Workout>()
@@ -132,5 +199,8 @@ class DiaryControllerTest {
             saved += workout
             return GatewayResult.Success(workout)
         }
+
+        override suspend fun delete(id: String): GatewayResult<Unit> =
+            if (isOnline) GatewayResult.Success(Unit) else GatewayResult.Failure("нет сети")
     }
 }

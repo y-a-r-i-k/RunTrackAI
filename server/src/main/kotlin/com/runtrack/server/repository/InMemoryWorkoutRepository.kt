@@ -25,5 +25,11 @@ class InMemoryWorkoutRepository : WorkoutRepository {
         true
     }
 
+    override suspend fun delete(owner: UserId, id: String): Boolean = mutex.withLock {
+        if (workouts[id]?.owner != owner) return@withLock false
+        workouts.remove(id)
+        true
+    }
+
     private class OwnedWorkout(val owner: UserId, val workout: Workout)
 }

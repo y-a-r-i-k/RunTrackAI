@@ -9,4 +9,7 @@ interface WorkoutRepository {
 
     /** false, если тренировка с таким id уже есть у другого пользователя. Её мы не трогаем. */
     suspend fun save(owner: UserId, workout: Workout): Boolean
+
+    /** false, если у этого владельца такой тренировки нет. */
+    suspend fun delete(owner: UserId, id: String): Boolean
 }

@@ -90,7 +90,9 @@ private fun SignedInContent(
                 onParse = { scope.launch { controller.parse() } },
                 onSave = { scope.launch { controller.saveDraft() } },
                 onDiscard = controller::discardDraft,
-                onDraftTypeChange = controller::onDraftTypeChange,
+                onDraftChange = controller::onDraftChange,
+                onEdit = controller::edit,
+                onDelete = { scope.launch { controller.delete(it) } },
                 // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
                 onImportGpx = pickGpxFile?.let { pick ->
                     { scope.launch { pick()?.let { controller.importFile(it) } } }

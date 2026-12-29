@@ -6,8 +6,8 @@ import com.runtrack.domain.model.Workout
 data class DiaryState(
     val workouts: List<Workout> = emptyList(),
     val text: String = "",
-    /** Разобранная, но ещё не сохранённая тренировка. null, если проверять нечего. */
-    val draft: Workout? = null,
+    /** Тренировка, которую сейчас проверяют или правят. null, если такой нет. */
+    val draft: WorkoutForm? = null,
     val error: String? = null,
     /** Идёт запрос: кнопки выключены, чтобы двойное нажатие не отправило его дважды. */
     val isBusy: Boolean = false,

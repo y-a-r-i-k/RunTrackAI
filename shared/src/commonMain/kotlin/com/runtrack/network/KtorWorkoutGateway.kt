@@ -10,6 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -36,6 +37,16 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
     override suspend fun save(workout: Workout): GatewayResult<Workout> = request {
         val response = client.postJson("$baseUrl/workouts", workout)
         if (response.status.isSuccess()) GatewayResult.Success(response.body()) else response.toFailure()
+    }
+
+    override suspend fun delete(id: String): GatewayResult<Unit> = request {
+        val response = client.delete("$baseUrl/workouts/$id")
+        // 404 значит, что её уже нет, например удалили на другом устройстве. Именно этого мы и хотели
+        if (response.status.isSuccess() || response.status == HttpStatusCode.NotFound) {
+            GatewayResult.Success(Unit)
+        } else {
+            response.toFailure()
+        }
     }
 
     override suspend fun parse(text: String): ParseResult {
