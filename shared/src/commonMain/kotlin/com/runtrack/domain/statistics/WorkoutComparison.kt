@@ -3,6 +3,7 @@ package com.runtrack.domain.statistics
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.model.runningSec
 import com.runtrack.domain.model.totalDistanceMeters
 import kotlin.math.abs
 import kotlinx.datetime.LocalDate
@@ -48,7 +49,7 @@ data class WorkoutComparison(
 
 /** Время самого бега. У серий без отдыха: по нему видно, стали ли быстрее отрезки. */
 val Workout.runningSec: Int
-    get() = if (segments.isEmpty()) durationSec else segments.sumOf { it.reps * (it.timeSecMin + it.timeSecMax) / 2 }
+    get() = if (segments.isEmpty()) durationSec else segments.sumOf { it.runningSec() }
 
 /** Дистанция, к которой относится [runningSec]. */
 val Workout.runningMeters: Int

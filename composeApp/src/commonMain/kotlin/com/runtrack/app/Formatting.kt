@@ -31,7 +31,9 @@ internal fun formatDistance(meters: Long): String {
 }
 
 /** 330 → «5:30», 5280 → «1:28:00». */
-internal fun formatDuration(totalSec: Int): String {
+internal fun formatDuration(totalSec: Int): String = formatDuration(totalSec.toLong())
+
+internal fun formatDuration(totalSec: Long): String {
     val hours = totalSec / 3600
     val minutes = totalSec / 60 % 60
     val seconds = (totalSec % 60).toString().padStart(2, '0')

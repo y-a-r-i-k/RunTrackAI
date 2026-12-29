@@ -21,7 +21,7 @@ data class WorkoutForm(
     val type: WorkoutType = source.type,
     val feeling: Int? = source.feeling,
     val date: String = formatDate(source.date),
-    val distance: String = formatKilometers(source.distanceMeters),
+    val distance: String = formatKilometers(source.distanceMeters.toLong()),
     val duration: String = formatClock(source.durationSec),
 ) {
     /** У серий дистанцию и время считает код по отрезкам. Правка вручную разошлась бы с ними. */
@@ -60,7 +60,7 @@ fun formatDate(date: LocalDate): String =
     "${date.day.twoDigits()}.${date.month.number.twoDigits()}.${date.year.toString().padStart(4, '0')}"
 
 /** 10500 → «10,5». Метры не округляем, иначе простое открытие формы меняло бы дистанцию. */
-internal fun formatKilometers(meters: Int): String {
+fun formatKilometers(meters: Long): String {
     val fraction = (meters % 1000).toString().padStart(3, '0').trimEnd('0')
     return if (fraction.isEmpty()) "${meters / 1000}" else "${meters / 1000},$fraction"
 }
