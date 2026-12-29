@@ -10,10 +10,13 @@ val Workout.paceSecPerKm: Int
 /** Общая дистанция всех серий. */
 fun List<Segment>.totalDistanceMeters(): Int = sumOf { it.reps * it.distanceMeters }
 
-/** Оценка общего времени: середина диапазона на каждый отрезок плюс отдых между отрезками. */
+/** Время бега без отдыха. Если время каждого повтора неизвестно, берём середину диапазона. */
+fun Segment.runningSec(): Int =
+    if (repTimesSec.isNotEmpty()) repTimesSec.sum() else reps * (timeSecMin + timeSecMax) / 2
+
+/** Оценка общего времени: бег плюс отдых между отрезками. */
 fun List<Segment>.totalDurationSec(): Int = sumOf { segment ->
-    val runningSec = segment.reps * (segment.timeSecMin + segment.timeSecMax) / 2
     // После последнего отрезка отдых уже не часть тренировки
     val restSec = (segment.reps - 1) * segment.restSec
-    runningSec + restSec
+    segment.runningSec() + restSec
 }

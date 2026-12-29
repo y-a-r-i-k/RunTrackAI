@@ -94,4 +94,4 @@ fun WorkoutTemplate.totalDurationSec(): Int? =
     }
 
 // Управляющие символы невидимы на экране, а нулевой символ PostgreSQL вообще не принимает
-private fun String.isCleanText(): Boolean = none { it.isISOControl() && it != '\n' }
+internal fun String.isCleanText(): Boolean = none { it.isISOControl() && it != '\n' }

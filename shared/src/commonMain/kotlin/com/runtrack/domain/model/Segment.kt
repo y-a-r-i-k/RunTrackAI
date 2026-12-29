@@ -15,6 +15,8 @@ data class Segment(
     val timeSecMin: Int,
     val timeSecMax: Int,
     val restSec: Int = 0,
+    /** Время каждого повтора по порядку. Пусто, если бегун назвал только общее «по 30». */
+    val repTimesSec: List<Int> = emptyList(),
 ) {
     init {
         // Верхние границы отсекают мусор и не дают суммам в WorkoutMetrics переполнить Int
@@ -23,5 +25,10 @@ data class Segment(
         require(timeSecMin in 1..timeSecMax) { "Неверный диапазон времени отрезка" }
         require(timeSecMax <= SECONDS_PER_DAY) { "Отрезок не может длиться больше суток" }
         require(restSec in 0..SECONDS_PER_DAY) { "Отдых должен быть от 0 секунд до суток" }
+        // Иначе диапазон говорил бы одно, а времена повторов другое
+        require(repTimesSec.isEmpty() || repTimesSec.size == reps) { "Время нужно указать для каждого повтора" }
+        require(repTimesSec.isEmpty() || (repTimesSec.min() == timeSecMin && repTimesSec.max() == timeSecMax)) {
+            "Время повторов не совпадает с диапазоном"
+        }
     }
 }
