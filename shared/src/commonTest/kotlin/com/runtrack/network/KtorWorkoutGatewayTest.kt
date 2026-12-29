@@ -3,6 +3,7 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.TrackFormat
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -39,14 +40,14 @@ class KtorWorkoutGatewayTest {
         val offline = KtorWorkoutGateway("http://test", HttpClient(MockEngine { error("нет сети") }))
         assertIs<GatewayResult.Failure>(offline.loadAll())
         assertIs<ParseResult.Failure>(offline.parse("6x200 по 29"))
-        assertIs<GpxImportResult.Failure>(offline.importGpx(ByteArray(1)))
+        assertIs<GpxImportResult.Failure>(offline.importTrack(TrackFormat.GPX, ByteArray(1)))
     }
 
     @Test
     fun rejectedGpxKeepsServerReason() = runTest {
         val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":"Не GPX"}""")
 
-        assertEquals(GpxImportResult.Failure("Не GPX"), gateway.importGpx(ByteArray(1)))
+        assertEquals(GpxImportResult.Failure("Не GPX"), gateway.importTrack(TrackFormat.GPX, ByteArray(1)))
     }
 
     private fun gateway(status: HttpStatusCode, body: String) = KtorWorkoutGateway(

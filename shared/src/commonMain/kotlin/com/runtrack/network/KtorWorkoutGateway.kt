@@ -3,8 +3,8 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.diary.WorkoutGateway
 import com.runtrack.domain.ai.ParseResult
-import com.runtrack.domain.gpx.GPX_CONTENT_TYPE
 import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -54,10 +54,10 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         }
     }
 
-    override suspend fun importGpx(bytes: ByteArray): GpxImportResult {
+    override suspend fun importTrack(format: TrackFormat, bytes: ByteArray): GpxImportResult {
         val result = request {
-            val response = client.post("$baseUrl/workouts/import/gpx") {
-                setBody(ByteArrayContent(bytes, ContentType.parse(GPX_CONTENT_TYPE)))
+            val response = client.post("$baseUrl/workouts/import/${format.extension}") {
+                setBody(ByteArrayContent(bytes, ContentType.parse(format.contentType)))
             }
             when (response.status) {
                 // 422 значит «файл не подошёл», причина внутри результата

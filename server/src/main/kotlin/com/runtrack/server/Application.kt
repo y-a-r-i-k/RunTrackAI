@@ -1,10 +1,12 @@
 package com.runtrack.server
 
 import com.runtrack.domain.ai.WorkoutParser
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.server.ai.createWorkoutParser
 import com.runtrack.server.auth.AuthService
 import com.runtrack.server.auth.authRoutes
 import com.runtrack.server.auth.configureAuth
+import com.runtrack.server.gpx.importFormats
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
 import com.runtrack.server.templates.templateRoutes
@@ -25,8 +27,9 @@ fun main() {
     val parser = createWorkoutParser(System.getenv())
     val webOrigin = System.getenv("WEB_ORIGIN") ?: DEFAULT_WEB_ORIGIN
     val storage = createStorage(System.getenv())
+    val importFormats = importFormats(System.getenv())
 
-    embeddedServer(Netty, port = port) { module(parser, storage, webOrigin) }.start(wait = true)
+    embeddedServer(Netty, port = port) { module(parser, storage, webOrigin, importFormats = importFormats) }.start(wait = true)
 }
 
 /** Адрес Web-клиента при локальном запуске. */
@@ -38,6 +41,7 @@ fun Application.module(
     storage: Storage,
     webOrigin: String = DEFAULT_WEB_ORIGIN,
     authService: AuthService = AuthService(storage.accounts),
+    importFormats: Set<TrackFormat> = setOf(TrackFormat.GPX),
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
@@ -57,7 +61,7 @@ fun Application.module(
         authRoutes(authService, secureCookie = webOrigin.startsWith("https://"))
         // Всё, что внутри, доступно только после входа
         authenticate {
-            workoutRoutes(parser, storage.workouts)
+            workoutRoutes(parser, storage.workouts, importFormats)
             templateRoutes(storage.templates)
         }
     }

@@ -1,7 +1,7 @@
 package com.runtrack.server
 
-import com.runtrack.domain.gpx.GPX_CONTENT_TYPE
 import com.runtrack.domain.gpx.MAX_GPX_BYTES
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.server.gpx.gpx
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -128,7 +128,12 @@ class ApplicationTest {
     fun gpxImportRejectsWrongTypeContentAndSize() = serverTest {
         val browser = signedInBrowser()
         val file = gpx().encodeToByteArray()
-        assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, type = "image/png").status)
+        listOf("image/png", "application/x-msdownload", "application/zip", "text/xml", "application/octet-stream")
+            .forEach { assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, type = it).status, it) }
+        // Адреса для других форматов тоже закрыты, даже если внутри настоящий GPX
+        listOf("png", "exe", "fit", "zip").forEach {
+            assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, format = it).status, it)
+        }
         assertEquals(HttpStatusCode.UnsupportedMediaType, browser.post("/workouts/import/gpx").status)
 
         // Переименованный .exe с правильным Content-Type
@@ -161,8 +166,9 @@ class ApplicationTest {
 
     private suspend fun HttpClient.postGpx(
         bytes: ByteArray,
-        type: String = GPX_CONTENT_TYPE,
-    ): HttpResponse = post("/workouts/import/gpx") {
+        type: String = TrackFormat.GPX.contentType,
+        format: String = "gpx",
+    ): HttpResponse = post("/workouts/import/$format") {
         contentType(ContentType.parse(type))
         setBody(bytes)
     }

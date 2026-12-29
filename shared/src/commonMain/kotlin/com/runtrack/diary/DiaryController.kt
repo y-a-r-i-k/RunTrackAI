@@ -2,9 +2,11 @@ package com.runtrack.diary
 
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.PickedFile
-import com.runtrack.domain.gpx.rejectionReason
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.toWorkout
+import com.runtrack.domain.gpx.unsupportedFormatReason
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.network.ParseRequest
 import kotlin.coroutines.cancellation.CancellationException
@@ -52,7 +54,7 @@ class DiaryController(
         _state.update { it.copy(draft = it.draft?.copy(type = type)) }
     }
 
-    suspend fun importGpx(file: PickedFile) = whenIdle {
+    suspend fun importFile(file: PickedFile) = whenIdle {
         // Черновик от прошлого файла или фразы убираем, чтобы не принять его за новый
         _state.update { it.copy(draft = null) }
         when (val result = file.send()) {
@@ -62,7 +64,10 @@ class DiaryController(
     }
 
     private suspend fun PickedFile.send(): GpxImportResult {
-        rejectionReason()?.let { return GpxImportResult.Failure(it) }
+        // Быстрый отказ до отправки. Это только удобство: переименованный файл сюда пройдёт,
+        // поэтому содержимое проверяет сервер
+        val format = TrackFormat.fromFileName(name) ?: return GpxImportResult.Failure(unsupportedFormatReason())
+        if (sizeBytes > MAX_GPX_BYTES) return GpxImportResult.Failure("Файл больше 10 МБ")
         val bytes = try {
             readBytes()
         } catch (e: CancellationException) {
@@ -71,7 +76,7 @@ class DiaryController(
             // Файл могли удалить или перенести между выбором и чтением
             return GpxImportResult.Failure("Не получилось прочитать файл")
         }
-        return gateway.importGpx(bytes)
+        return gateway.importTrack(format, bytes)
     }
 
     suspend fun saveDraft() = whenIdle {

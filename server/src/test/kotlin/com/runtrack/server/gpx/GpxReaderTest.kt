@@ -2,13 +2,16 @@ package com.runtrack.server.gpx
 
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.ImportedRun
+import com.runtrack.domain.gpx.TrackFormat
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -35,30 +38,81 @@ class GpxReaderTest {
         assertEquals(import(gpx()), import(gpx(beforeTrack = extra, insidePoint = heartRate)))
     }
 
+    /** Файлы переименованы в .gpx, поэтому сервер судит о них только по содержимому. */
     @Test
     fun rejectsOtherFileTypes() {
-        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13)
-        val exe = "MZ".encodeToByteArray() + ByteArray(512)
+        val signatures = mapOf(
+            "png" to "89504E470D0A1A0A", "jpg" to "FFD8FFE000104A464946", "gif" to "474946383961",
+            "webp" to "524946460000000057454250", "bmp" to "424D", "ico" to "00000100",
+            "exe" to "4D5A9000", "elf" to "7F454C46", "macho" to "CFFAEDFE", "class" to "CAFEBABE", "wasm" to "0061736D",
+            "pdf" to "255044462D312E37", "doc" to "D0CF11E0A1B11AE1", "sqlite" to "53514C69746520666F726D61742033",
+            "rar" to "526172211A07", "7z" to "377ABCAF271C", "gz" to "1F8B08", "bz2" to "425A68", "xz" to "FD377A585A00",
+            "mp3" to "494433", "mp4" to "0000001866747970", "ogg" to "4F676753", "fit" to "0E10D907000000002E464954",
+        ).mapValues { (_, hex) -> hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray() + ByteArray(256) }
+
+        // docx, xlsx, apk и jar это тоже zip
         val zip = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use {
                 it.putNextEntry(ZipEntry("run.gpx"))
                 it.write(gpx().encodeToByteArray())
             }
         }.toByteArray()
-        val files = mapOf(
-            "png" to png,
-            "exe" to exe,
-            "zip" to zip,
-            "пустой" to ByteArray(0),
-            "html" to "<html><script>alert(1)</script></html>".encodeToByteArray(),
-            "svg" to """<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>""".encodeToByteArray(),
-            "только имя gpx" to "<gpx/>".encodeToByteArray(),
+        val texts = mapOf(
+            "пустой" to "",
+            "txt" to "просто текст",
+            "json" to """{"type":"gpx"}""",
+            "csv" to "lat,lon,time",
+            "sh" to "#!/bin/sh\nrm -rf /",
+            "bat" to "@echo off",
+            "js" to "alert(1)",
+            "html" to "<html><script>alert(1)</script></html>",
+            "svg" to """<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>""",
+            "kml" to """<kml xmlns="http://www.opengis.net/kml/2.2"/>""",
+            "tcx" to """<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"/>""",
+            "gpx без пространства имён" to "<gpx/>",
+            "gpx с чужим пространством имён" to gpx().replace("http://www.topografix.com/GPX/1/1", "urn:other"),
+            "оборванный gpx" to gpx().dropLast(20),
+        ).mapValues { it.value.encodeToByteArray() }
+        val exe = signatures.getValue("exe")
+        val glued = mapOf(
             "exe после gpx" to gpx().encodeToByteArray() + exe,
             "gpx после exe" to exe + gpx().encodeToByteArray(),
-            "оборванный" to gpx().dropLast(20).encodeToByteArray(),
         )
 
-        files.forEach { (name, bytes) -> assertIs<GpxImportResult.Failure>(importGpx(bytes), name) }
+        (signatures + texts + glued + ("zip" to zip)).forEach { (name, bytes) ->
+            assertIs<GpxImportResult.Failure>(importGpx(bytes), name)
+        }
+    }
+
+    /** Все форматы в мире не перечислить, поэтому проверяем и случайные байты. Зерно постоянное: тест повторяем. */
+    @Test
+    fun randomBytesAreRejectedWithoutCrash() {
+        val random = Random(42)
+        repeat(1_000) { attempt ->
+            assertIs<GpxImportResult.Failure>(importGpx(random.nextBytes(random.nextInt(1, 2_000))), "Файл $attempt")
+        }
+    }
+
+    /** Портим настоящий файл: разбор обязан ответить успехом или отказом, но не упасть. */
+    @Test
+    fun damagedGpxNeverCrashes() {
+        val random = Random(42)
+        val original = gpx().encodeToByteArray()
+        repeat(1_000) {
+            val damaged = original.copyOf()
+            repeat(3) { damaged[random.nextInt(damaged.size)] = random.nextInt().toByte() }
+            importGpx(damaged)
+        }
+    }
+
+    @Test
+    fun settingChoosesOnlyFromFormatsWeCanCheck() {
+        assertEquals(setOf(TrackFormat.GPX), importFormats(emptyMap()))
+        assertEquals(setOf(TrackFormat.GPX), importFormats(mapOf("IMPORT_FORMATS" to " GPX, ")))
+        assertEquals(emptySet(), importFormats(mapOf("IMPORT_FORMATS" to "")))
+        listOf("exe", "gpx,png", "*", ".gpx").forEach {
+            assertFailsWith<IllegalStateException>(it) { importFormats(mapOf("IMPORT_FORMATS" to it)) }
+        }
     }
 
     @Test

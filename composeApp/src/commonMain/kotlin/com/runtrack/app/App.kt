@@ -88,7 +88,7 @@ private fun SignedInContent(
                 onDraftTypeChange = controller::onDraftTypeChange,
                 // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
                 onImportGpx = pickGpxFile?.let { pick ->
-                    { scope.launch { pick()?.let { controller.importGpx(it) } } }
+                    { scope.launch { pick()?.let { controller.importFile(it) } } }
                 },
                 onRefresh = { scope.launch { controller.refresh() } },
                 onSignOut = onSignOut,

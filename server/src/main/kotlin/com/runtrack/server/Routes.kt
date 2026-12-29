@@ -2,17 +2,19 @@ package com.runtrack.server
 
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.ai.WorkoutParser
-import com.runtrack.domain.gpx.GPX_CONTENT_TYPE
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.MAX_GPX_BYTES
+import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.domain.gpx.unsupportedFormatReason
 import com.runtrack.domain.model.Workout
 import com.runtrack.network.ErrorResponse
 import com.runtrack.network.ParseRequest
 import com.runtrack.server.auth.userId
-import com.runtrack.server.gpx.importGpx
+import com.runtrack.server.gpx.importTrack
 import com.runtrack.server.repository.WorkoutRepository
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.request.contentType
@@ -34,7 +36,7 @@ fun Route.healthRoutes() {
 }
 
 /** Подключается внутри authenticate { }: каждый работает только со своими тренировками. */
-fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository) {
+fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, importFormats: Set<TrackFormat>) {
     route("/workouts") {
         get { call.respond(repository.findAll(call.userId())) }
 
@@ -58,24 +60,25 @@ fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository) {
             call.respond<ParseResult>(status, result)
         }
 
-        gpxImportRoute()
+        importRoute(importFormats)
     }
 }
 
 // Тоже только разбирает: итоги бегун проверяет и сохраняет обычным POST /workouts
-private fun Route.gpxImportRoute() {
-    route("/import/gpx") {
+private fun Route.importRoute(formats: Set<TrackFormat>) {
+    route("/import/{format}") {
         // Запись долгой пробежки не помещается в общий лимит. При превышении плагин сам прервёт чтение
         install(RequestBodyLimit) { bodyLimit { MAX_GPX_BYTES.toLong() } }
 
         post {
-            if (!call.request.contentType().match(ContentType.parse(GPX_CONTENT_TYPE))) {
-                call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse("Можно загрузить только файл .gpx"))
+            val format = call.importFormat(formats)
+            if (format == null) {
+                call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse(unsupportedFormatReason(formats)))
                 return@post
             }
             val bytes = call.receive<ByteArray>()
             // Разбор большого файла занимает процессор, поэтому уводим его с потоков, принимающих запросы
-            val result = withContext(Dispatchers.Default) { importGpx(bytes) }
+            val result = withContext(Dispatchers.Default) { importTrack(format, bytes) }
             val status = when (result) {
                 is GpxImportResult.Success -> HttpStatusCode.OK
                 is GpxImportResult.Failure -> HttpStatusCode.UnprocessableEntity
@@ -84,3 +87,9 @@ private fun Route.gpxImportRoute() {
         }
     }
 }
+
+/** null, если формат не включён или Content-Type ему не соответствует. */
+private fun ApplicationCall.importFormat(enabled: Set<TrackFormat>): TrackFormat? =
+    parameters["format"]
+        ?.let { TrackFormat.fromExtension(it) }
+        ?.takeIf { it in enabled && request.contentType().match(ContentType.parse(it.contentType)) }

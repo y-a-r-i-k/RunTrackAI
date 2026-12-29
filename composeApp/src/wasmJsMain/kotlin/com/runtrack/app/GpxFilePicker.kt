@@ -4,6 +4,7 @@
 package com.runtrack.app
 
 import com.runtrack.domain.gpx.PickedFile
+import com.runtrack.domain.gpx.TrackFormat
 import kotlin.coroutines.resume
 import kotlin.js.Promise
 import kotlinx.browser.document
@@ -17,7 +18,7 @@ import org.w3c.files.File
 
 /** Открывает окно выбора файла в браузере. Возвращает null, если пользователь его закрыл. */
 internal suspend fun pickGpxFile(): PickedFile? {
-    val file = pickFile(accept = ".gpx") ?: return null
+    val file = pickFile(accept = TrackFormat.entries.joinToString(",") { ".${it.extension}" }) ?: return null
     return PickedFile(
         name = file.name,
         sizeBytes = file.size.toDouble().toLong(),

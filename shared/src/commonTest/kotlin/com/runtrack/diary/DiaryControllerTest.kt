@@ -6,6 +6,7 @@ import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.ImportedRun
 import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.PickedFile
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import kotlin.test.Test
@@ -75,7 +76,7 @@ class DiaryControllerTest {
 
     @Test
     fun importedRunIsSavedWithChosenType() = runTest {
-        controller.importGpx(PickedFile("Run.GPX", sizeBytes = 3) { ByteArray(3) })
+        controller.importFile(PickedFile("Run.GPX", sizeBytes = 3) { ByteArray(3) })
         assertEquals(5000, assertNotNull(controller.state.value.draft).distanceMeters)
         assertEquals(emptyList(), gateway.saved)
 
@@ -86,14 +87,17 @@ class DiaryControllerTest {
 
     @Test
     fun unsuitableFileIsNotEvenRead() = runTest {
-        listOf(
-            PickedFile("photo.png", sizeBytes = 3) { error("Файл прочитан") },
-            PickedFile("run.gpx.exe", sizeBytes = 3) { error("Файл прочитан") },
-            PickedFile("run.gpx", sizeBytes = MAX_GPX_BYTES + 1L) { error("Файл прочитан") },
-        ).forEach { file ->
-            controller.importGpx(file)
+        val otherNames = listOf(
+            "photo.png", "photo.jpg", "virus.exe", "setup.msi", "run.bat", "script.js", "page.html", "image.svg",
+            "archive.zip", "run.gpx.gz", "app.apk", "report.pdf", "table.xlsx", "track.xml", "track.fit", "track.tcx",
+            "run.gpx.exe", "run.gpx ", "run.gpx.", "rungpx", "gpx", "",
+        )
+        val files = otherNames.map { name -> PickedFile(name, sizeBytes = 3) { error("Файл прочитан") } } +
+            PickedFile("run.gpx", sizeBytes = MAX_GPX_BYTES + 1L) { error("Файл прочитан") }
+        files.forEach { file ->
+            controller.importFile(file)
 
-            assertNull(controller.state.value.draft)
+            assertNull(controller.state.value.draft, file.name)
             // Причина именно в имени или размере, а не в сбое чтения
             assertNotEquals("Не получилось прочитать файл", assertNotNull(controller.state.value.error))
         }
@@ -102,7 +106,7 @@ class DiaryControllerTest {
 
     @Test
     fun unreadableFileShowsReason() = runTest {
-        controller.importGpx(PickedFile("run.gpx", sizeBytes = 3) { error("Файл удалён") })
+        controller.importFile(PickedFile("run.gpx", sizeBytes = 3) { error("Файл удалён") })
 
         assertEquals("Не получилось прочитать файл", controller.state.value.error)
         assertEquals(false, controller.state.value.isBusy)
@@ -114,7 +118,7 @@ class DiaryControllerTest {
         var isOnline = true
         var importedFiles = 0
 
-        override suspend fun importGpx(bytes: ByteArray): GpxImportResult {
+        override suspend fun importTrack(format: TrackFormat, bytes: ByteArray): GpxImportResult {
             importedFiles++
             return GpxImportResult.Success(
                 ImportedRun(Instant.parse("2026-12-20T08:00:00Z"), distanceMeters = 5000, durationSec = 1500),
