@@ -13,7 +13,10 @@ internal fun WorkoutType.title(): String = when (this) {
 }
 
 /** 8200 → «8,2 км». String.format есть только на JVM, поэтому считаем вручную. */
-internal fun formatDistance(meters: Int): String {
+internal fun formatDistance(meters: Int): String = formatDistance(meters.toLong())
+
+/** Сумма за период может не поместиться в Int. */
+internal fun formatDistance(meters: Long): String {
     val hundredsOfMeters = (meters + 50) / 100
     return "${hundredsOfMeters / 10},${hundredsOfMeters % 10} км"
 }

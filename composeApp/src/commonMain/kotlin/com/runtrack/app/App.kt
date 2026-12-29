@@ -8,12 +8,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
 import com.runtrack.domain.gpx.PickedFile
+import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
@@ -72,6 +76,7 @@ private fun SignedInContent(
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client)) }
     val templatesState by templates.state.collectAsState()
+    var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
@@ -92,6 +97,15 @@ private fun SignedInContent(
                 },
                 onRefresh = { scope.launch { controller.refresh() } },
                 onSignOut = onSignOut,
+            )
+        },
+        statistics = {
+            // Отдельный запрос не нужен: статистика считается из тех же тренировок, что и в дневнике
+            StatisticsScreen(
+                state = state,
+                period = period,
+                onPeriodChange = { period = it },
+                onRefresh = { scope.launch { controller.refresh() } },
             )
         },
         templates = {
