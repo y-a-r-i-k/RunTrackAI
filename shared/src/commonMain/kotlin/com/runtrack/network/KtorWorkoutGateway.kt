@@ -17,7 +17,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Адаптер порта WorkoutGateway: ходит в REST API нашего сервера. */
 class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : WorkoutGateway {
@@ -58,18 +57,5 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         post(url) {
             contentType(ContentType.Application.Json)
             setBody(body)
-        }
-
-    private fun HttpResponse.toFailure() = GatewayResult.Failure("Сервер ответил ошибкой ${status.value}")
-
-    private suspend fun <T> request(block: suspend () -> GatewayResult<T>): GatewayResult<T> =
-        try {
-            block()
-        } catch (e: CancellationException) {
-            // Отмена корутины не ошибка сети, глотать её нельзя
-            throw e
-        } catch (_: Throwable) {
-            // Throwable, а не Exception: в браузере сбой сети приходит как Error
-            GatewayResult.Failure("Не получилось связаться с сервером")
         }
 }
