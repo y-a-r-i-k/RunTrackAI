@@ -1,0 +1,79 @@
+package com.runtrack.domain.gpx
+
+import com.runtrack.domain.model.Workout
+import com.runtrack.domain.model.WorkoutType
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Итоги пробежки из файла. Ещё не тренировка: бегун должен их проверить и выбрать тип. */
+@Serializable
+data class ImportedRun(val startedAt: Instant, val distanceMeters: Int, val durationSec: Int)
+
+/** Результат импорта. Неподходящий файл это обычная ситуация, поэтому значение, а не исключение. */
+@Serializable
+sealed interface GpxImportResult {
+    @Serializable
+    @SerialName("success")
+    data class Success(val run: ImportedRun) : GpxImportResult
+
+    @Serializable
+    @SerialName("failure")
+    data class Failure(val reason: String) : GpxImportResult
+}
+
+private val MAX_DURATION = 48.hours
+
+/** Больше за двое суток не пробегал никто. */
+private const val MAX_DISTANCE_METERS = 500_000
+
+/** 2:00 мин/км. Мировой рекорд на 1000 м медленнее, значит это велосипед, машина или сбой GPS. */
+private const val FASTEST_PACE_SEC_PER_KM = 120
+
+/** Раньше GPS не существовало, такая дата в файле заведомо ошибочна. */
+private val GPS_EPOCH = Instant.parse("1980-01-06T00:00:00Z")
+
+/** Считает итоги пробежки. [now] приходит параметром, чтобы тесты не зависели от текущей даты. */
+fun summarizeTrack(segments: List<TrackSegment>, now: Instant = Clock.System.now()): GpxImportResult {
+    val points = segments.flatMap { it.points }
+    if (points.size < 2) return GpxImportResult.Failure("В файле нет записи пробежки")
+    if (points.zipWithNext().any { (previous, next) -> next.time < previous.time }) {
+        return GpxImportResult.Failure("В файле перепутано время точек")
+    }
+
+    val startedAt = points.first().time
+    // Сутки запаса: часы на устройстве могут немного спешить
+    if (startedAt !in GPS_EPOCH..now + 1.days) return GpxImportResult.Failure("В файле неверная дата пробежки")
+
+    val duration = segments.fold(Duration.ZERO) { total, segment -> total + segment.duration }
+    if (duration > MAX_DURATION) return GpxImportResult.Failure("Запись длиннее двух суток")
+
+    val distanceMeters = segments.sumOf { it.distanceMeters }
+    val durationSec = duration.inWholeSeconds.toInt()
+    if (distanceMeters < 1 || durationSec < 1) return GpxImportResult.Failure("В файле нет движения")
+    if (distanceMeters > MAX_DISTANCE_METERS) return GpxImportResult.Failure("Дистанция больше 500 км")
+    if (durationSec * 1000.0 / distanceMeters < FASTEST_PACE_SEC_PER_KM) {
+        return GpxImportResult.Failure("Слишком быстро для бега. Проверьте, что в файле пробежка")
+    }
+    return GpxImportResult.Success(ImportedRun(startedAt, distanceMeters.roundToInt(), durationSec))
+}
+
+/**
+ * Время в GPX записано по Гринвичу, а дата нужна местная: пробежка в час ночи по Москве
+ * иначе попала бы на вчера. Поэтому тренировку собирает клиент, он знает пояс бегуна.
+ */
+fun ImportedRun.toWorkout(timeZone: TimeZone, type: WorkoutType = WorkoutType.EASY): Workout = Workout(
+    id = Uuid.random().toString(),
+    date = startedAt.toLocalDateTime(timeZone).date,
+    type = type,
+    distanceMeters = distanceMeters,
+    durationSec = durationSec,
+)

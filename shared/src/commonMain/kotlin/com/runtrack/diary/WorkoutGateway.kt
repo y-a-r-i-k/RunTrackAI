@@ -1,6 +1,7 @@
 package com.runtrack.diary
 
 import com.runtrack.domain.ai.WorkoutParser
+import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.model.Workout
 
 /**
@@ -10,6 +11,9 @@ import com.runtrack.domain.model.Workout
 interface WorkoutGateway : WorkoutParser {
     suspend fun loadAll(): GatewayResult<List<Workout>>
     suspend fun save(workout: Workout): GatewayResult<Workout>
+
+    /** Проверяет и разбирает файл, но ничего не сохраняет. */
+    suspend fun importGpx(bytes: ByteArray): GpxImportResult
 }
 
 /** Недоступный сервер для клиента обычная ситуация, поэтому это значение, а не исключение. */

@@ -2,6 +2,7 @@ package com.runtrack.network
 
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.ai.ParseResult
+import com.runtrack.domain.gpx.GpxImportResult
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -38,6 +39,14 @@ class KtorWorkoutGatewayTest {
         val offline = KtorWorkoutGateway("http://test", HttpClient(MockEngine { error("нет сети") }))
         assertIs<GatewayResult.Failure>(offline.loadAll())
         assertIs<ParseResult.Failure>(offline.parse("6x200 по 29"))
+        assertIs<GpxImportResult.Failure>(offline.importGpx(ByteArray(1)))
+    }
+
+    @Test
+    fun rejectedGpxKeepsServerReason() = runTest {
+        val gateway = gateway(HttpStatusCode.PayloadTooLarge, """{"type":"failure","reason":"Файл больше 10 МБ"}""")
+
+        assertEquals(GpxImportResult.Failure("Файл больше 10 МБ"), gateway.importGpx(ByteArray(1)))
     }
 
     private fun gateway(status: HttpStatusCode, body: String) = KtorWorkoutGateway(

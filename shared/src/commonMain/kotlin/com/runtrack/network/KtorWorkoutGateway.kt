@@ -3,6 +3,8 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.diary.WorkoutGateway
 import com.runtrack.domain.ai.ParseResult
+import com.runtrack.domain.gpx.GPX_CONTENT_TYPE
+import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.model.Workout
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -14,6 +16,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -51,6 +54,25 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         return when (result) {
             is GatewayResult.Success -> result.value
             is GatewayResult.Failure -> ParseResult.Failure(result.reason)
+        }
+    }
+
+    override suspend fun importGpx(bytes: ByteArray): GpxImportResult {
+        val result = request {
+            val response = client.post("$baseUrl/workouts/import/gpx") {
+                setBody(ByteArrayContent(bytes, ContentType.parse(GPX_CONTENT_TYPE)))
+            }
+            when (response.status) {
+                // При отказе сервер присылает понятную причину, её и покажем
+                HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity,
+                HttpStatusCode.PayloadTooLarge, HttpStatusCode.UnsupportedMediaType,
+                -> GatewayResult.Success(response.body<GpxImportResult>())
+                else -> response.toFailure()
+            }
+        }
+        return when (result) {
+            is GatewayResult.Success -> result.value
+            is GatewayResult.Failure -> GpxImportResult.Failure(result.reason)
         }
     }
 
