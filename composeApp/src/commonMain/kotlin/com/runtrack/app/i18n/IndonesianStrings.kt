@@ -1,0 +1,307 @@
+package com.runtrack.app.i18n
+
+import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.statistics.Change
+import com.runtrack.domain.statistics.StatisticsPeriod
+import com.runtrack.domain.template.StepUnit
+import com.runtrack.domain.template.TemplateCategory
+import com.runtrack.domain.template.TemplateLevel
+import com.runtrack.i18n.Language
+
+internal object IndonesianStrings : Strings {
+    override val language = Language.INDONESIAN
+
+    override val languageLabel = "Bahasa"
+    override val refresh = "Muat ulang"
+    override val back = "Kembali"
+    override val cancel = "Batal"
+    override val save = "Simpan"
+    override val edit = "Ubah"
+    override val delete = "Hapus"
+    override val signOut = "Keluar"
+    override val ok = "Mengerti"
+
+    override val signUpTitle = "Daftar"
+    override val signInTitle = "Masuk"
+    override val email = "Email"
+    override val password = "Kata sandi"
+    override fun passwordHint(min: Int) = "Minimal $min karakter"
+    override val createAccount = "Buat akun"
+    override val signIn = "Masuk"
+    override val haveAccount = "Sudah punya akun? Masuk"
+    override val noAccount = "Belum punya akun? Daftar"
+    override val signOutFailed = "Gagal keluar"
+    override val stillSignedIn = "Anda masih masuk di akun, coba lagi."
+
+    override val diary = "Catatan"
+    override val statistics = "Statistik"
+    override val workouts = "Latihan"
+
+    override val howWasRun = "Bagaimana larinya?"
+    override fun phrasePlaceholder(run: String, series: String) = "$run atau $series"
+    override val parse = "Baca"
+    override val uploadGpx = "Unggah GPX"
+    override val noWorkouts = "Belum ada latihan. Catat yang pertama!"
+    override val editWorkout = "Ubah latihan"
+    override val checkDraft = "Periksa apakah semuanya benar"
+    override val distanceKm = "Jarak, km"
+    override val time = "Waktu"
+    override val date = "Tanggal"
+    override val feeling = "Perasaan"
+    override val deleteWorkoutQuestion = "Hapus latihan ini?"
+    override val workoutCannotBeRestored = "Latihan ini tidak bisa dikembalikan."
+    override fun forExample(value: String) = "Contoh: $value"
+
+    override fun planResult(title: String) = "Hasil untuk rencana: $title"
+    override val planHint =
+        "Untuk melihat di mana pace menurun, tulis waktu setiap pengulangan dipisahkan koma. Jika istirahat tidak disebutkan, kami ambil dari rencana."
+    override val recordWithoutPlan = "Catat tanpa rencana"
+
+    override val kilometers = "km"
+    override val meters = "m"
+    override val minutes = "mnt"
+    override val hours = "jam"
+    override val minutesPerKilometer = "mnt/km"
+
+    override fun distanceInTime(distance: String, time: String) = "$distance dalam $time"
+    override fun seriesInTime(series: String, time: String) = "$series dalam $time"
+    override fun rest(time: String) = "istirahat $time"
+    override fun times(count: Int) = "$count kali"
+    override fun total(time: String) = "total $time"
+
+    override fun workoutType(type: WorkoutType) = when (type) {
+        WorkoutType.EASY -> "Ringan"
+        WorkoutType.LONG -> "Lari jauh"
+        WorkoutType.INTERVALS -> "Interval"
+        WorkoutType.TEMPO -> "Tempo"
+        WorkoutType.RACE -> "Lomba"
+    }
+
+    override fun feelingTitle(feeling: Int) = when (feeling) {
+        1 -> "Sangat berat"
+        2 -> "Berat"
+        3 -> "Biasa"
+        4 -> "Ringan"
+        else -> "Sangat ringan"
+    }
+
+    override fun level(level: TemplateLevel) = when (level) {
+        TemplateLevel.ANY -> "Untuk semua"
+        TemplateLevel.BEGINNER -> "Pemula"
+        TemplateLevel.INTERMEDIATE -> "Menengah"
+        TemplateLevel.ADVANCED -> "Mahir"
+    }
+
+    override fun category(category: TemplateCategory) = when (category) {
+        TemplateCategory.WARM_UP -> "Pemanasan"
+        TemplateCategory.COOL_DOWN -> "Pendinginan"
+        TemplateCategory.RUN_WALK -> "Lari dan jalan"
+        TemplateCategory.EASY_RUN -> "Lari ringan"
+        TemplateCategory.INTERVALS -> "Interval"
+        TemplateCategory.TEMPO -> "Tempo"
+    }
+
+    override fun stepUnit(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Waktu"
+        StepUnit.METERS -> "Jarak"
+        StepUnit.TIMES -> "Jumlah gerakan"
+    }
+
+    override fun stepAmount(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Menit:detik"
+        StepUnit.METERS -> "Meter"
+        StepUnit.TIMES -> "Berapa kali"
+    }
+
+    override val allLevels = "Semua"
+    override val createTemplate = "Buat templat"
+    override val myTemplates = "Milik saya"
+    override val readyTemplates = "Siap pakai"
+    override val deleteTemplateQuestion = "Hapus templat ini?"
+    override val templateCannotBeRestored = "Templat ini tidak bisa dikembalikan."
+    override val recordResult = "Catat hasil"
+    override val duplicate = "Duplikat"
+    override val copyToMine = "Salin ke milik saya"
+
+    override val newTemplate = "Templat baru"
+    override val editTemplate = "Ubah templat"
+    override val leaveQuestion = "Keluar tanpa menyimpan?"
+    override val leaveWarning = "Yang sudah diisi akan hilang."
+    override val leave = "Keluar"
+    override val addStep = "Tambah langkah"
+    override val templateTitle = "Judul"
+    override val templateDescription = "Deskripsi, bila perlu"
+    override val categoryLabel = "Jenis"
+    override val levelLabel = "Tingkat"
+    override fun step(number: Int) = "Langkah $number"
+    override val whatToDo = "Yang dilakukan"
+    override val whatToDoExample = "Lari ringan"
+    override val repsLabel = "Pengulangan"
+    override val restBetweenReps = "Istirahat antar pengulangan, mnt:dtk"
+    override val hintLabel = "Petunjuk, bila perlu"
+    override val moveUp = "Naik"
+    override val moveDown = "Turun"
+    override val removeStep = "Hapus langkah"
+
+    override fun plan(title: String) = "Rencana: $title"
+    override fun beyondPlan(series: String) = "Di luar rencana: $series"
+    override fun byPlan(series: String) = "Direncanakan: $series"
+    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done dari $planned selesai"
+    override fun averageRep(time: String, pace: String) = "Rata-rata $time, pace $pace"
+    override fun paceHeld(usual: String) =
+        "Pace tidak menurun: semua pengulangan dekat dengan waktu biasa $usual atau lebih cepat"
+    override fun paceDropped(reps: List<Int>, usual: String) =
+        "Pace menurun: pengulangan ${reps.joinToString()}. Waktu biasa $usual"
+
+    override fun period(period: StatisticsPeriod) = when (period) {
+        StatisticsPeriod.MONTH -> "4 minggu"
+        StatisticsPeriod.QUARTER -> "12 minggu"
+        StatisticsPeriod.HALF_YEAR -> "26 minggu"
+    }
+
+    override val totals = "Ringkasan"
+    override val thenAndNow = "Dulu dan sekarang"
+    override val noWorkoutsInPeriod =
+        "Tidak ada latihan pada periode ini. Catat lari di catatan, lalu grafik akan muncul di sini."
+    override val volume = "Volume"
+    override val averagePace = "Pace rata-rata"
+    override val pace = "Pace"
+    override val week = "Minggu"
+    override val showCalculation = "Tampilkan perhitungan"
+    override fun workoutsAndTime(count: Int, time: String) = "Latihan: $count, waktu: $time"
+    override val tapNumberHint = "Ketuk angka bergaris bawah untuk melihat rumus dan latihan yang membentuknya."
+    override val volumeByWeek = "Volume mingguan, km"
+    override val paceByWeek = "Pace, mnt/km (lebih tinggi lebih cepat)"
+    override val noData = "tidak ada data"
+
+    override val nothingToCompareYet = "belum ada pembanding"
+    override fun volumeMore(percent: Int) = "$percent% lebih banyak dari sebelumnya"
+    override fun volumeLess(percent: Int) = "$percent% lebih sedikit dari sebelumnya"
+    override val volumeSame = "sama seperti sebelumnya"
+    override fun paceFaster(difference: String) = "$difference lebih cepat dari sebelumnya"
+    override fun paceSlower(difference: String) = "$difference lebih lambat dari sebelumnya"
+    override val paceSame = "sama seperti sebelumnya"
+
+    override val comparisonRules =
+        "Kami membandingkan yang pertama dan yang terakhir sepanjang waktu. Lari yang sama: jenis sama, jarak berbeda paling banyak 5%. Interval yang sama: pengulangan, panjang, dan istirahat sama; waktu dan pace dihitung tanpa istirahat. Cuaca, medan, dan kelelahan juga berpengaruh."
+    override val nothingRepeated =
+        "Belum ada yang bisa dibandingkan. Ulangi lari dengan jarak yang sama atau interval yang sama di hari lain, dan perubahannya akan terlihat di sini."
+    override val earlier = "Dulu"
+    override val between = "Di antaranya"
+    override val now = "Sekarang"
+    override val addFeelingHint = "Isi perasaan di kedua latihan untuk melihat apakah menjadi lebih ringan."
+    override val collapse = "Ciutkan"
+    override fun showAll(count: Int) = "Tampilkan semua: $count"
+    override val paceUnchanged = "Pace sama"
+    override fun paceFasterPerKm(difference: String) = "Pace $difference per kilometer lebih cepat"
+    override fun paceSlowerPerKm(difference: String) = "Pace $difference per kilometer lebih lambat"
+
+    override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
+        Change.BETTER -> when (speed) {
+            Change.BETTER -> "Lebih cepat dan lebih ringan"
+            Change.SAME -> "Lebih ringan pada pace yang sama"
+            Change.WORSE -> "Lebih ringan tetapi lebih lambat"
+        }
+        Change.SAME -> when (speed) {
+            Change.BETTER -> "Lebih cepat dengan perasaan yang sama"
+            Change.SAME -> "Tidak ada perubahan"
+            Change.WORSE -> "Lebih lambat dengan perasaan yang sama"
+        }
+        Change.WORSE -> when (speed) {
+            Change.BETTER -> "Lebih cepat tetapi lebih berat"
+            Change.SAME -> "Lebih berat pada pace yang sama"
+            Change.WORSE -> "Kali ini lebih lambat dan lebih berat"
+        }
+        null -> when (speed) {
+            Change.BETTER -> "Lebih cepat"
+            Change.SAME -> "Pace hampir tidak berubah"
+            Change.WORSE -> "Kali ini lebih lambat"
+        }
+    }
+
+    override val whereFrom = "Dari mana angka ini"
+    override val after = "Sekarang"
+    override val before = "Sebelumnya"
+    override val notInPace = "Tidak dihitung dalam pace"
+    override val notInPaceReason =
+        "Waktunya termasuk istirahat, sehingga pace rata-rata akan tampak lebih lambat dari sebenarnya."
+    override val volumeChange = "Perubahan volume"
+    override val paceChange = "Perubahan pace"
+    override fun sumOfDistances(total: String) = "Jumlah jarak semua latihan di bawah = $total"
+    override fun sumOfTimes(total: String) = "Jumlah waktu semua latihan di bawah = $total"
+    override val timeByDistance = "Waktu ÷ jarak"
+    override val percentFormula = "(sekarang − sebelumnya) ÷ sebelumnya × 100%"
+    override val differenceFormula = "Sekarang − sebelumnya"
+    override fun roundedInStatistics(value: String) = "Di statistik dibulatkan menjadi $value."
+    override fun roundedToMinutes(value: String) = "Di statistik dibulatkan ke menit: $value."
+    override val paceIsNotAveraged =
+        "Kami menjumlahkan waktu dan jarak, bukan pace: jika tidak, 1 km akan memengaruhi rata-rata sama besar dengan 30 km."
+    override val secondsDropped = "Pecahan detik diabaikan."
+    override val percentsRounded = "Persentase dibulatkan ke bilangan bulat."
+    override val minusMeansFaster = "Tanda minus berarti lebih cepat: satu kilometer butuh waktu lebih sedikit."
+    override val samePeriodLength = "Kedua periode sama panjang dan berakhir pada hari yang sama dalam minggu."
+
+    override val invalidEmail = "Periksa alamat email"
+    override fun passwordTooShort(min: Int) = "Kata sandi minimal $min karakter"
+    override fun passwordTooLong(max: Int) = "Kata sandi maksimal $max karakter"
+    override val passwordBlank = "Kata sandi tidak boleh hanya berisi spasi"
+    override val emailTaken = "Email ini sudah terdaftar. Coba masuk"
+    override val wrongCredentials = "Email atau kata sandi salah"
+    override val sessionExpired = "Sesi Anda sudah berakhir. Masuk lagi"
+
+    override val noConnection = "Tidak bisa terhubung ke server"
+    override val tooManyAttempts = "Terlalu banyak percobaan. Tunggu satu menit"
+    override val invalidRequest = "Server tidak menerima permintaan"
+    override val requestTooLarge = "Permintaan terlalu besar"
+    override val unsupportedContent = "Jenis data tidak didukung"
+    override val internalError = "Kesalahan internal server"
+    override fun serverStatus(status: Int) = "Server menjawab dengan kesalahan $status"
+
+    override val phraseNotUnderstood = "Kalimat tidak dipahami"
+    override val phraseTooLong = "Kalimat terlalu panjang"
+    override fun unknownNumber(number: String) = "Angka tidak dipahami: $number"
+    override val numbersTooBig = "Angkanya terlalu besar. Periksa jarak dan waktu"
+    override val restNotInTime = "Tulis istirahat sebagai waktu, bukan jarak"
+    override fun repTimesMismatch(reps: Int, times: Int) =
+        "Ada $reps pengulangan tetapi $times waktu. Tulis waktu tiap pengulangan atau satu untuk semua"
+    override val implausiblePace = "Pace tampak tidak masuk akal. Periksa jarak dan waktu"
+    override val timeAndPaceDiffer = "Waktu dan pace tidak cocok. Sisakan salah satu"
+    override val aiNotUnderstood = "AI tidak bisa membaca latihan ini. Tulis pengulangan dan waktunya"
+    override val aiUnavailable = "Layanan AI sedang tidak tersedia"
+
+    override val planDistanceNeeded = "Rencana berisi pengulangan dengan panjang berbeda, sebutkan panjangnya"
+    override val planTimeNeeded = "Tambahkan waktu pengulangan"
+    override val planSeriesNeeded = "Tidak ada pengulangan dalam kalimat"
+
+    override val workoutExists = "Latihan dengan id ini sudah ada"
+    override val workoutNotFound = "Latihan ini tidak ada"
+    override val templateExists = "Templat dengan id ini sudah ada"
+    override val templateNotFound = "Templat tidak ditemukan"
+    override val templateIdMismatch = "Id pada alamat tidak cocok dengan templat"
+    override fun tooManyTemplates(max: Int) = "Anda bisa memiliki paling banyak $max templat sendiri"
+    override val templateTitleNeeded = "Isi judul templat"
+
+    override val stepTitleNeeded = "isi judul"
+    override fun stepDuration(max: String) = "tulis waktu seperti 1:30 atau 5, paling banyak $max"
+    override fun stepDistance(max: Int) = "jarak dari 1 sampai $max meter"
+    override fun stepCount(max: Int) = "jumlah gerakan dari 1 sampai $max"
+    override fun stepReps(max: Int) = "pengulangan dari 1 sampai $max"
+    override fun stepRest(max: String) = "tulis istirahat seperti 1:30 atau 2, paling banyak $max"
+
+    override fun onlyFormats(formats: String) = "Hanya berkas $formats yang bisa diunggah"
+    override val importOff = "Impor berkas dimatikan"
+    override val fileTooLarge = "Berkas lebih besar dari 10 MB"
+    override val fileUnreadable = "Berkas tidak bisa dibaca"
+    override val notGpx = "Ini bukan berkas GPX atau berkasnya rusak"
+    override val gpxSeveralTracks = "Berkas berisi beberapa latihan. Unggah satu per satu"
+    override val gpxNoTime = "Berkas tidak berisi waktu. Tampaknya ini rute, bukan rekaman lari"
+    override val gpxWrongTime = "Berkas berisi waktu yang salah"
+    override val gpxWrongPosition = "Berkas berisi koordinat yang salah"
+    override val gpxNoRun = "Tidak ada rekaman lari dalam berkas"
+    override val gpxTimeDisorder = "Urutan waktu titik kacau"
+    override val gpxWrongDate = "Tanggal lari dalam berkas salah"
+    override val gpxTooLong = "Rekaman lebih dari dua hari"
+    override val gpxNoMovement = "Tidak ada pergerakan dalam berkas"
+    override val gpxTooFar = "Jarak lebih dari 500 km"
+    override val gpxTooFast = "Terlalu cepat untuk lari. Pastikan berkas berisi lari"
+}

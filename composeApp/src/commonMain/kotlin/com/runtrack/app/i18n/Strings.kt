@@ -1,0 +1,190 @@
+package com.runtrack.app.i18n
+
+import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.statistics.Change
+import com.runtrack.domain.statistics.StatisticsPeriod
+import com.runtrack.domain.template.StepUnit
+import com.runtrack.domain.template.TemplateCategory
+import com.runtrack.domain.template.TemplateLevel
+import com.runtrack.i18n.Language
+
+/**
+ * Все слова интерфейса. Каждый язык это объект с этим интерфейсом, поэтому забытый перевод не скомпилируется.
+ * Сами языки перечислены в [Language], выбирает нужный объект [strings].
+ */
+internal interface Strings : ErrorStrings {
+    val language: Language
+
+    // Общие кнопки
+    val languageLabel: String
+    val refresh: String
+    val back: String
+    val cancel: String
+    val save: String
+    val edit: String
+    val delete: String
+    val signOut: String
+    val ok: String
+
+    // Вход
+    val signUpTitle: String
+    val signInTitle: String
+    val email: String
+    val password: String
+    fun passwordHint(min: Int): String
+    val createAccount: String
+    val signIn: String
+    val haveAccount: String
+    val noAccount: String
+    val signOutFailed: String
+    val stillSignedIn: String
+
+    // Разделы
+    val diary: String
+    val statistics: String
+    val workouts: String
+
+    // Дневник
+    val howWasRun: String
+    fun phrasePlaceholder(run: String, series: String): String
+    val parse: String
+    val uploadGpx: String
+    val noWorkouts: String
+    val editWorkout: String
+    val checkDraft: String
+    val distanceKm: String
+    val time: String
+    val date: String
+    val feeling: String
+    val deleteWorkoutQuestion: String
+    val workoutCannotBeRestored: String
+    fun forExample(value: String): String
+
+    // Запись результата по плану
+    fun planResult(title: String): String
+    val planHint: String
+    val recordWithoutPlan: String
+
+    // Единицы
+    val kilometers: String
+    val meters: String
+    val minutes: String
+    val hours: String
+    val minutesPerKilometer: String
+
+    // Составные значения
+    fun distanceInTime(distance: String, time: String): String
+    fun seriesInTime(series: String, time: String): String
+    fun rest(time: String): String
+    fun times(count: Int): String
+    fun total(time: String): String
+    fun workoutType(type: WorkoutType): String
+    fun feelingTitle(feeling: Int): String
+    fun level(level: TemplateLevel): String
+    fun category(category: TemplateCategory): String
+    fun stepUnit(unit: StepUnit): String
+    fun stepAmount(unit: StepUnit): String
+
+    // Шаблоны
+    val allLevels: String
+    val createTemplate: String
+    val myTemplates: String
+    val readyTemplates: String
+    val deleteTemplateQuestion: String
+    val templateCannotBeRestored: String
+    val recordResult: String
+    val duplicate: String
+    val copyToMine: String
+
+    // Форма шаблона
+    val newTemplate: String
+    val editTemplate: String
+    val leaveQuestion: String
+    val leaveWarning: String
+    val leave: String
+    val addStep: String
+    val templateTitle: String
+    val templateDescription: String
+    val categoryLabel: String
+    val levelLabel: String
+    fun step(number: Int): String
+    val whatToDo: String
+    val whatToDoExample: String
+    val repsLabel: String
+    val restBetweenReps: String
+    val hintLabel: String
+    val moveUp: String
+    val moveDown: String
+    val removeStep: String
+
+    // План и факт
+    fun plan(title: String): String
+    fun beyondPlan(series: String): String
+    fun byPlan(series: String): String
+    fun repsDone(meters: Int, done: Int, planned: Int): String
+    fun averageRep(time: String, pace: String): String
+    fun paceHeld(usual: String): String
+    fun paceDropped(reps: List<Int>, usual: String): String
+    fun period(period: StatisticsPeriod): String
+
+    // Статистика
+    val totals: String
+    val thenAndNow: String
+    val noWorkoutsInPeriod: String
+    val volume: String
+    val averagePace: String
+    val pace: String
+    val week: String
+    val showCalculation: String
+    fun workoutsAndTime(count: Int, time: String): String
+    val tapNumberHint: String
+    val volumeByWeek: String
+    val paceByWeek: String
+    val noData: String
+
+    // Изменение за период
+    val nothingToCompareYet: String
+    fun volumeMore(percent: Int): String
+    fun volumeLess(percent: Int): String
+    val volumeSame: String
+    fun paceFaster(difference: String): String
+    fun paceSlower(difference: String): String
+    val paceSame: String
+
+    // Раньше и сейчас
+    val comparisonRules: String
+    val nothingRepeated: String
+    val earlier: String
+    val between: String
+    val now: String
+    val addFeelingHint: String
+    val collapse: String
+    fun showAll(count: Int): String
+    val paceUnchanged: String
+    fun paceFasterPerKm(difference: String): String
+    fun paceSlowerPerKm(difference: String): String
+
+    /** Вывод делаем только из того, что известно. Когда скорость и самочувствие спорят, говорим об обоих. */
+    fun verdict(speed: Change, feeling: Change?): String
+
+    // Откуда цифра
+    val whereFrom: String
+    val after: String
+    val before: String
+    val notInPace: String
+    val notInPaceReason: String
+    val volumeChange: String
+    val paceChange: String
+    fun sumOfDistances(total: String): String
+    fun sumOfTimes(total: String): String
+    val timeByDistance: String
+    val percentFormula: String
+    val differenceFormula: String
+    fun roundedInStatistics(value: String): String
+    fun roundedToMinutes(value: String): String
+    val paceIsNotAveraged: String
+    val secondsDropped: String
+    val percentsRounded: String
+    val minusMeansFaster: String
+    val samePeriodLength: String
+}

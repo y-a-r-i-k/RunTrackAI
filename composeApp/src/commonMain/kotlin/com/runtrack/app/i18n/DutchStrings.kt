@@ -1,0 +1,306 @@
+package com.runtrack.app.i18n
+
+import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.statistics.Change
+import com.runtrack.domain.statistics.StatisticsPeriod
+import com.runtrack.domain.template.StepUnit
+import com.runtrack.domain.template.TemplateCategory
+import com.runtrack.domain.template.TemplateLevel
+import com.runtrack.i18n.Language
+
+internal object DutchStrings : Strings {
+    override val language = Language.DUTCH
+
+    override val languageLabel = "Taal"
+    override val refresh = "Vernieuwen"
+    override val back = "Terug"
+    override val cancel = "Annuleren"
+    override val save = "Opslaan"
+    override val edit = "Bewerken"
+    override val delete = "Verwijderen"
+    override val signOut = "Uitloggen"
+    override val ok = "OK"
+
+    override val signUpTitle = "Registreren"
+    override val signInTitle = "Inloggen"
+    override val email = "E-mail"
+    override val password = "Wachtwoord"
+    override fun passwordHint(min: Int) = "Minstens $min tekens"
+    override val createAccount = "Account aanmaken"
+    override val signIn = "Inloggen"
+    override val haveAccount = "Al een account? Log in"
+    override val noAccount = "Geen account? Registreer je"
+    override val signOutFailed = "Uitloggen is mislukt"
+    override val stillSignedIn = "Je bent nog ingelogd, probeer het opnieuw."
+
+    override val diary = "Dagboek"
+    override val statistics = "Statistieken"
+    override val workouts = "Trainingen"
+
+    override val howWasRun = "Hoe ging je loop?"
+    override fun phrasePlaceholder(run: String, series: String) = "$run of $series"
+    override val parse = "Uitlezen"
+    override val uploadGpx = "GPX uploaden"
+    override val noWorkouts = "Nog geen trainingen. Noteer je eerste!"
+    override val editWorkout = "Training bewerken"
+    override val checkDraft = "Controleer of alles klopt"
+    override val distanceKm = "Afstand, km"
+    override val time = "Tijd"
+    override val date = "Datum"
+    override val feeling = "Gevoel"
+    override val deleteWorkoutQuestion = "Deze training verwijderen?"
+    override val workoutCannotBeRestored = "Je kunt haar niet terughalen."
+    override fun forExample(value: String) = "Bijvoorbeeld: $value"
+
+    override fun planResult(title: String) = "Resultaat bij het plan: $title"
+    override val planHint =
+        "Wil je zien waar je tempo zakte, geef dan de tijd van elke herhaling, gescheiden door komma’s. Noem je geen rust, dan nemen we die uit het plan."
+    override val recordWithoutPlan = "Noteren zonder plan"
+
+    override val kilometers = "km"
+    override val meters = "m"
+    override val minutes = "min"
+    override val hours = "u"
+    override val minutesPerKilometer = "min/km"
+
+    override fun distanceInTime(distance: String, time: String) = "$distance in $time"
+    override fun seriesInTime(series: String, time: String) = "$series in $time"
+    override fun rest(time: String) = "rust $time"
+    override fun times(count: Int) = "$count keer"
+    override fun total(time: String) = "$time in totaal"
+
+    override fun workoutType(type: WorkoutType) = when (type) {
+        WorkoutType.EASY -> "Rustig"
+        WorkoutType.LONG -> "Lang"
+        WorkoutType.INTERVALS -> "Intervallen"
+        WorkoutType.TEMPO -> "Tempo"
+        WorkoutType.RACE -> "Wedstrijd"
+    }
+
+    override fun feelingTitle(feeling: Int) = when (feeling) {
+        1 -> "Heel zwaar"
+        2 -> "Zwaar"
+        3 -> "Normaal"
+        4 -> "Makkelijk"
+        else -> "Heel makkelijk"
+    }
+
+    override fun level(level: TemplateLevel) = when (level) {
+        TemplateLevel.ANY -> "Voor iedereen"
+        TemplateLevel.BEGINNER -> "Beginner"
+        TemplateLevel.INTERMEDIATE -> "Gemiddeld"
+        TemplateLevel.ADVANCED -> "Gevorderd"
+    }
+
+    override fun category(category: TemplateCategory) = when (category) {
+        TemplateCategory.WARM_UP -> "Warming-up"
+        TemplateCategory.COOL_DOWN -> "Cooling-down"
+        TemplateCategory.RUN_WALK -> "Lopen en wandelen"
+        TemplateCategory.EASY_RUN -> "Rustige loop"
+        TemplateCategory.INTERVALS -> "Intervallen"
+        TemplateCategory.TEMPO -> "Tempo"
+    }
+
+    override fun stepUnit(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Tijd"
+        StepUnit.METERS -> "Afstand"
+        StepUnit.TIMES -> "Aantal bewegingen"
+    }
+
+    override fun stepAmount(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Minuten:seconden"
+        StepUnit.METERS -> "Meters"
+        StepUnit.TIMES -> "Hoe vaak"
+    }
+
+    override val allLevels = "Alle"
+    override val createTemplate = "Sjabloon maken"
+    override val myTemplates = "Mijn sjablonen"
+    override val readyTemplates = "Kant-en-klaar"
+    override val deleteTemplateQuestion = "Dit sjabloon verwijderen?"
+    override val templateCannotBeRestored = "Je kunt het niet terughalen."
+    override val recordResult = "Resultaat noteren"
+    override val duplicate = "Dupliceren"
+    override val copyToMine = "Naar mijn sjablonen kopiëren"
+
+    override val newTemplate = "Nieuw sjabloon"
+    override val editTemplate = "Sjabloon bewerken"
+    override val leaveQuestion = "Weggaan zonder opslaan?"
+    override val leaveWarning = "Wat je hebt ingevuld gaat verloren."
+    override val leave = "Weggaan"
+    override val addStep = "Stap toevoegen"
+    override val templateTitle = "Titel"
+    override val templateDescription = "Beschrijving, indien nodig"
+    override val categoryLabel = "Soort"
+    override val levelLabel = "Niveau"
+    override fun step(number: Int) = "Stap $number"
+    override val whatToDo = "Wat te doen"
+    override val whatToDoExample = "Rustige loop"
+    override val repsLabel = "Herhalingen"
+    override val restBetweenReps = "Rust tussen herhalingen, min:sec"
+    override val hintLabel = "Tip, indien nodig"
+    override val moveUp = "Omhoog"
+    override val moveDown = "Omlaag"
+    override val removeStep = "Stap verwijderen"
+
+    override fun plan(title: String) = "Plan: $title"
+    override fun beyondPlan(series: String) = "Buiten het plan: $series"
+    override fun byPlan(series: String) = "Gepland: $series"
+    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done van $planned gedaan"
+    override fun averageRep(time: String, pace: String) = "Gemiddeld $time, tempo $pace"
+    override fun paceHeld(usual: String) =
+        "Je tempo zakte niet: alle herhalingen lagen dicht bij je gewone tijd van $usual of waren sneller"
+    override fun paceDropped(reps: List<Int>, usual: String) =
+        "Je tempo zakte: ${if (reps.size == 1) "herhaling" else "herhalingen"} ${reps.joinToString()}. Gewone tijd $usual"
+
+    override fun period(period: StatisticsPeriod) = when (period) {
+        StatisticsPeriod.MONTH -> "4 weken"
+        StatisticsPeriod.QUARTER -> "12 weken"
+        StatisticsPeriod.HALF_YEAR -> "26 weken"
+    }
+
+    override val totals = "Totalen"
+    override val thenAndNow = "Toen en nu"
+    override val noWorkoutsInPeriod =
+        "Geen trainingen in deze periode. Noteer een loop in het dagboek, dan verschijnen hier grafieken."
+    override val volume = "Volume"
+    override val averagePace = "Gemiddeld tempo"
+    override val pace = "Tempo"
+    override val week = "Week"
+    override val showCalculation = "Berekening tonen"
+    override fun workoutsAndTime(count: Int, time: String) = "Trainingen: $count, tijd: $time"
+    override val tapNumberHint = "Tik op een onderstreept getal om de formule en de trainingen erachter te zien."
+    override val volumeByWeek = "Volume per week, km"
+    override val paceByWeek = "Tempo, min/km (hoger is sneller)"
+    override val noData = "geen gegevens"
+
+    override val nothingToCompareYet = "nog niets om mee te vergelijken"
+    override fun volumeMore(percent: Int) = "$percent% meer dan eerder"
+    override fun volumeLess(percent: Int) = "$percent% minder dan eerder"
+    override val volumeSame = "evenveel als eerder"
+    override fun paceFaster(difference: String) = "$difference sneller dan eerder"
+    override fun paceSlower(difference: String) = "$difference langzamer dan eerder"
+    override val paceSame = "hetzelfde als eerder"
+
+    override val comparisonRules =
+        "We vergelijken de eerste en de laatste keer over de hele periode. Dezelfde lopen: zelfde soort, afstand hooguit 5% verschillend. Dezelfde intervallen: zelfde herhalingen, lengte en rust; tijd en tempo tellen zonder rust. Weer, terrein en vermoeidheid spelen ook mee."
+    override val nothingRepeated =
+        "Nog niets te vergelijken. Herhaal op een andere dag een loop over dezelfde afstand of dezelfde intervallen, dan zie je hier wat er is veranderd."
+    override val earlier = "Toen"
+    override val between = "Ertussen"
+    override val now = "Nu"
+    override val addFeelingHint = "Vul bij beide trainingen je gevoel in, dan zie je of het makkelijker werd."
+    override val collapse = "Inklappen"
+    override fun showAll(count: Int) = "Alles tonen: $count"
+    override val paceUnchanged = "Zelfde tempo"
+    override fun paceFasterPerKm(difference: String) = "Tempo $difference per kilometer sneller"
+    override fun paceSlowerPerKm(difference: String) = "Tempo $difference per kilometer langzamer"
+
+    override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
+        Change.BETTER -> when (speed) {
+            Change.BETTER -> "Sneller en makkelijker"
+            Change.SAME -> "Makkelijker in hetzelfde tempo"
+            Change.WORSE -> "Makkelijker, maar langzamer"
+        }
+        Change.SAME -> when (speed) {
+            Change.BETTER -> "Sneller met hetzelfde gevoel"
+            Change.SAME -> "Geen verandering"
+            Change.WORSE -> "Langzamer met hetzelfde gevoel"
+        }
+        Change.WORSE -> when (speed) {
+            Change.BETTER -> "Sneller, maar zwaarder"
+            Change.SAME -> "Zwaarder in hetzelfde tempo"
+            Change.WORSE -> "Deze keer langzamer en zwaarder"
+        }
+        null -> when (speed) {
+            Change.BETTER -> "Sneller"
+            Change.SAME -> "Je tempo is nauwelijks veranderd"
+            Change.WORSE -> "Deze keer langzamer"
+        }
+    }
+
+    override val whereFrom = "Waar dit getal vandaan komt"
+    override val after = "Nu"
+    override val before = "Eerder"
+    override val notInPace = "Niet meegeteld in het tempo"
+    override val notInPaceReason = "Hun tijd bevat rust, waardoor het gemiddelde tempo langzamer zou lijken dan het is."
+    override val volumeChange = "Verandering in volume"
+    override val paceChange = "Verandering in tempo"
+    override fun sumOfDistances(total: String) = "Som van de afstanden van alle trainingen hieronder = $total"
+    override fun sumOfTimes(total: String) = "Som van de tijden van alle trainingen hieronder = $total"
+    override val timeByDistance = "Tijd ÷ afstand"
+    override val percentFormula = "(nu − eerder) ÷ eerder × 100%"
+    override val differenceFormula = "Nu − eerder"
+    override fun roundedInStatistics(value: String) = "In de statistieken afgerond op $value."
+    override fun roundedToMinutes(value: String) = "In de statistieken afgerond op minuten: $value."
+    override val paceIsNotAveraged =
+        "We tellen tijd en afstand op, niet de tempo’s: anders zou 1 km het gemiddelde even sterk beïnvloeden als 30 km."
+    override val secondsDropped = "Delen van een seconde laten we weg."
+    override val percentsRounded = "Percentages ronden we af op hele getallen."
+    override val minusMeansFaster = "Een minteken betekent sneller: een kilometer kost minder tijd."
+    override val samePeriodLength = "Beide periodes zijn even lang en eindigen op dezelfde dag van de week."
+
+    override val invalidEmail = "Controleer het e-mailadres"
+    override fun passwordTooShort(min: Int) = "Het wachtwoord moet minstens $min tekens lang zijn"
+    override fun passwordTooLong(max: Int) = "Het wachtwoord mag hooguit $max tekens lang zijn"
+    override val passwordBlank = "Het wachtwoord mag niet alleen uit spaties bestaan"
+    override val emailTaken = "Dit e-mailadres is al geregistreerd. Probeer in te loggen"
+    override val wrongCredentials = "E-mail of wachtwoord klopt niet"
+    override val sessionExpired = "Je sessie is verlopen. Log opnieuw in"
+
+    override val noConnection = "Kan de server niet bereiken"
+    override val tooManyAttempts = "Te veel pogingen. Wacht een minuut"
+    override val invalidRequest = "De server accepteerde het verzoek niet"
+    override val requestTooLarge = "Het verzoek is te groot"
+    override val unsupportedContent = "Gegevenstype wordt niet ondersteund"
+    override val internalError = "Interne serverfout"
+    override fun serverStatus(status: Int) = "De server antwoordde met fout $status"
+
+    override val phraseNotUnderstood = "De zin is niet begrepen"
+    override val phraseTooLong = "De zin is te lang"
+    override fun unknownNumber(number: String) = "Getal niet begrepen: $number"
+    override val numbersTooBig = "De getallen zijn te groot. Controleer de afstand en de tijd"
+    override val restNotInTime = "Geef de rust als tijd, niet als afstand"
+    override fun repTimesMismatch(reps: Int, times: Int) =
+        "$reps herhalingen, maar $times tijden. Geef voor elke herhaling een tijd of één voor allemaal"
+    override val implausiblePace = "Het tempo lijkt onrealistisch. Controleer de afstand en de tijd"
+    override val timeAndPaceDiffer = "Tijd en tempo kloppen niet met elkaar. Laat er één staan"
+    override val aiNotUnderstood = "De AI kon de training niet uitlezen. Geef herhalingen en tijden"
+    override val aiUnavailable = "De AI-dienst is nu niet beschikbaar"
+
+    override val planDistanceNeeded = "Het plan heeft herhalingen van verschillende lengte, geef de lengte"
+    override val planTimeNeeded = "Voeg de tijd van de herhaling toe"
+    override val planSeriesNeeded = "Er staan geen herhalingen in de zin"
+
+    override val workoutExists = "Er bestaat al een training met deze id"
+    override val workoutNotFound = "Deze training bestaat niet"
+    override val templateExists = "Er bestaat al een sjabloon met deze id"
+    override val templateNotFound = "Sjabloon niet gevonden"
+    override val templateIdMismatch = "De id in het adres komt niet overeen met het sjabloon"
+    override fun tooManyTemplates(max: Int) = "Je kunt hooguit $max eigen sjablonen hebben"
+    override val templateTitleNeeded = "Vul een titel voor het sjabloon in"
+
+    override val stepTitleNeeded = "vul een titel in"
+    override fun stepDuration(max: String) = "geef de tijd als 1:30 of 5, hooguit $max"
+    override fun stepDistance(max: Int) = "afstand van 1 tot $max meter"
+    override fun stepCount(max: Int) = "aantal bewegingen van 1 tot $max"
+    override fun stepReps(max: Int) = "herhalingen van 1 tot $max"
+    override fun stepRest(max: String) = "geef de rust als 1:30 of 2, hooguit $max"
+
+    override fun onlyFormats(formats: String) = "Je kunt alleen $formats-bestanden uploaden"
+    override val importOff = "Bestanden importeren is uitgeschakeld"
+    override val fileTooLarge = "Het bestand is groter dan 10 MB"
+    override val fileUnreadable = "Kan het bestand niet lezen"
+    override val notGpx = "Dit is geen GPX-bestand of het is beschadigd"
+    override val gpxSeveralTracks = "Het bestand bevat meerdere trainingen. Upload ze één voor één"
+    override val gpxNoTime = "Het bestand bevat geen tijden. Het lijkt een route, geen opgenomen loop"
+    override val gpxWrongTime = "Het bestand bevat een ongeldige tijd"
+    override val gpxWrongPosition = "Het bestand bevat ongeldige coördinaten"
+    override val gpxNoRun = "Er staat geen opgenomen loop in het bestand"
+    override val gpxTimeDisorder = "De tijden van de punten staan door elkaar"
+    override val gpxWrongDate = "De datum van de loop in het bestand klopt niet"
+    override val gpxTooLong = "De opname duurt langer dan twee dagen"
+    override val gpxNoMovement = "Er is geen beweging in het bestand"
+    override val gpxTooFar = "De afstand is meer dan 500 km"
+    override val gpxTooFast = "Te snel voor hardlopen. Controleer of het bestand een loop bevat"
+}
