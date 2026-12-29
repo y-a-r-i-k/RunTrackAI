@@ -1,6 +1,7 @@
 package com.runtrack.server.auth
 
 import com.runtrack.auth.Account
+import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
@@ -82,9 +83,9 @@ private suspend fun ApplicationCall.respondAuth(result: AuthResult, success: Htt
         }
         is AuthResult.InvalidInput -> respond(HttpStatusCode.UnprocessableEntity, ErrorResponse(result.reason))
         AuthResult.EmailTaken ->
-            respond(HttpStatusCode.Conflict, ErrorResponse("Эта почта уже зарегистрирована. Попробуйте войти"))
+            respond(HttpStatusCode.Conflict, ErrorResponse(AppError.EmailTaken))
         AuthResult.WrongCredentials ->
-            respond(HttpStatusCode.Unauthorized, ErrorResponse("Неверная почта или пароль"))
+            respond(HttpStatusCode.Unauthorized, ErrorResponse(AppError.WrongCredentials))
     }
 }
 

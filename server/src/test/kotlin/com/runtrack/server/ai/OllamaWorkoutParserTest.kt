@@ -1,6 +1,7 @@
 package com.runtrack.server.ai
 
 import com.runtrack.domain.ai.ParseResult
+import com.runtrack.i18n.Language
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -28,7 +29,7 @@ class OllamaWorkoutParserTest {
             )
         }
 
-        val result = OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 28-29")
+        val result = OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 28-29", Language.RUSSIAN)
 
         assertEquals(1200, assertIs<ParseResult.Success>(result).workout.distanceMeters)
     }
@@ -42,20 +43,20 @@ class OllamaWorkoutParserTest {
             )
         }
 
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("бегал"))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("бегал", Language.RUSSIAN))
     }
 
     @Test
     fun returnsFailureWhenOllamaAnswersWithError() = runBlocking<Unit> {
         val engine = MockEngine { respond("model not found", HttpStatusCode.NotFound) }
 
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 29"))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 29", Language.RUSSIAN))
     }
 
     @Test
     fun returnsFailureWhenOllamaIsDown() = runBlocking<Unit> {
         // Порт 1 никто не слушает, поэтому соединение сразу отклоняется
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://localhost:1", "test").parse("6x200 по 29"))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://localhost:1", "test").parse("6x200 по 29", Language.RUSSIAN))
     }
 
     /** Ollama кладёт JSON модели внутрь ответа строкой, поэтому кавычки экранированы. */

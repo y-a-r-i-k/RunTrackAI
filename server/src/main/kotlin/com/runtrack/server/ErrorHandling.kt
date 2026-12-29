@@ -1,5 +1,6 @@
 package com.runtrack.server
 
+import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -15,19 +16,19 @@ fun Application.configureErrorHandling() {
     install(StatusPages) {
         // Сюда попадает и сломанный JSON, и данные, которые отвергла проверка в модели
         exception<BadRequestException> { call, _ ->
-            call.respond(HttpStatusCode.BadRequest, ErrorResponse("Некорректное тело запроса"))
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse(AppError.InvalidRequest))
         }
         // Без своих ответов эти две ошибки поймал бы общий обработчик ниже и ответил 500
         exception<PayloadTooLargeException> { call, _ ->
-            call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponse("Слишком большой запрос"))
+            call.respond(HttpStatusCode.PayloadTooLarge, ErrorResponse(AppError.RequestTooLarge))
         }
         exception<ContentTransformationException> { call, _ ->
-            call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse("Неподдерживаемый тип данных"))
+            call.respond(HttpStatusCode.UnsupportedMediaType, ErrorResponse(AppError.UnsupportedContent))
         }
         exception<Throwable> { call, cause ->
             // Подробности пишем в лог, а клиенту не показываем внутреннее устройство сервера
             this@configureErrorHandling.log.error("Необработанная ошибка", cause)
-            call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Внутренняя ошибка сервера"))
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse(AppError.Internal))
         }
     }
 }

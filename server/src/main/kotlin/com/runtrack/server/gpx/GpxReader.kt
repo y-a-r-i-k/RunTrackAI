@@ -5,6 +5,7 @@ import com.runtrack.domain.gpx.TrackPoint
 import com.runtrack.domain.gpx.TrackSegment
 import com.runtrack.domain.gpx.summarizeTrack
 import com.runtrack.domain.model.GeoPoint
+import com.runtrack.error.AppError
 import java.io.ByteArrayInputStream
 import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
@@ -23,10 +24,8 @@ fun importGpx(bytes: ByteArray): GpxImportResult =
     } catch (e: InvalidGpxException) {
         GpxImportResult.Failure(e.reason)
     } catch (_: XMLStreamException) {
-        GpxImportResult.Failure(NOT_GPX)
+        GpxImportResult.Failure(AppError.NotGpx)
     }
-
-private const val NOT_GPX = "Это не файл GPX или он повреждён"
 
 private val GPX_NAMESPACES = setOf("http://www.topografix.com/GPX/1/1", "http://www.topografix.com/GPX/1/0")
 
@@ -34,7 +33,7 @@ private val GPX_NAMESPACES = setOf("http://www.topografix.com/GPX/1/1", "http://
 private const val MAX_DEPTH = 32
 
 /** Не выходит за пределы этого файла: наружу уходит GpxImportResult. */
-private class InvalidGpxException(val reason: String) : Exception(reason)
+private class InvalidGpxException(val reason: AppError) : Exception(reason.toString())
 
 /**
  * XML умеет подставлять в текст другие файлы и адреса (XXE) и раздувать пару строк до гигабайтов
@@ -58,17 +57,17 @@ private fun readSegments(bytes: ByteArray): List<TrackSegment> {
     // Читаем до самого конца: так заметим и данные, дописанные после </gpx>
     while (xml.hasNext()) {
         when (xml.next()) {
-            XMLStreamConstants.DTD -> throw InvalidGpxException(NOT_GPX)
+            XMLStreamConstants.DTD -> throw InvalidGpxException(AppError.NotGpx)
 
             XMLStreamConstants.START_ELEMENT -> {
                 if (path.isEmpty()) xml.requireGpxRoot()
                 // Теги расширений производителей не должны сойти за настоящие
                 path.addLast(if (xml.namespaceURI in GPX_NAMESPACES) xml.localName else "?")
-                if (path.size > MAX_DEPTH) throw InvalidGpxException(NOT_GPX)
+                if (path.size > MAX_DEPTH) throw InvalidGpxException(AppError.NotGpx)
 
                 when (path.toList()) {
                     TRACK -> if (++tracks > 1) {
-                        throw InvalidGpxException("В файле несколько тренировок. Загрузите их по одной")
+                        throw InvalidGpxException(AppError.GpxSeveralTracks)
                     }
                     SEGMENT -> points = mutableListOf()
                     POINT -> {
@@ -86,10 +85,8 @@ private fun readSegments(bytes: ByteArray): List<TrackSegment> {
             XMLStreamConstants.END_ELEMENT -> {
                 when (path.toList()) {
                     POINT -> points += TrackPoint(
-                        position = position ?: throw InvalidGpxException(NOT_GPX),
-                        time = time ?: throw InvalidGpxException(
-                            "В файле нет времени. Похоже, это маршрут, а не запись пробежки",
-                        ),
+                        position = position ?: throw InvalidGpxException(AppError.NotGpx),
+                        time = time ?: throw InvalidGpxException(AppError.GpxNoTime),
                     )
                     SEGMENT -> segments += TrackSegment(points)
                 }
@@ -106,7 +103,7 @@ private val POINT = SEGMENT + "trkpt"
 private val POINT_TIME = POINT + "time"
 
 private fun XMLStreamReader.requireGpxRoot() {
-    if (localName != "gpx" || namespaceURI !in GPX_NAMESPACES) throw InvalidGpxException(NOT_GPX)
+    if (localName != "gpx" || namespaceURI !in GPX_NAMESPACES) throw InvalidGpxException(AppError.NotGpx)
 }
 
 private fun XMLStreamReader.readPosition(): GeoPoint {
@@ -114,10 +111,10 @@ private fun XMLStreamReader.readPosition(): GeoPoint {
     val longitude = getAttributeValue(null, "lon")?.toDoubleOrNull()
     // NaN тоже не пройдёт: он не входит ни в какой диапазон
     if (latitude == null || longitude == null || latitude !in -90.0..90.0 || longitude !in -180.0..180.0) {
-        throw InvalidGpxException("В файле неверные координаты")
+        throw InvalidGpxException(AppError.GpxWrongPosition)
     }
     return GeoPoint(latitude, longitude)
 }
 
 private fun XMLStreamReader.readTime(): Instant =
-    Instant.parseOrNull(elementText.trim()) ?: throw InvalidGpxException("В файле неверное время")
+    Instant.parseOrNull(elementText.trim()) ?: throw InvalidGpxException(AppError.GpxWrongTime)
