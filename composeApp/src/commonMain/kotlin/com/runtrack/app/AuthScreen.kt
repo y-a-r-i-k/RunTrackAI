@@ -51,13 +51,13 @@ internal fun AuthScreen(
     }
 
     CenteredScreen {
+        // Поля не выключаем на время запроса: иначе после ошибки курсор пропал бы из поля пароля
         Text("RunTrack AI", style = MaterialTheme.typography.headlineMedium)
         Text(if (isRegistration) "Регистрация" else "Вход", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isBusy,
             label = { Text("Почта") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -66,7 +66,6 @@ internal fun AuthScreen(
         OutlinedSecureTextField(
             state = password,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !state.isBusy,
             label = { Text("Пароль") },
             supportingText = if (isRegistration) {
                 { Text("Не короче ${CredentialRules.MIN_PASSWORD_LENGTH} символов") }
