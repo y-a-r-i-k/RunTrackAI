@@ -9,6 +9,9 @@ import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.plan.PlannedSeries
+import com.runtrack.domain.plan.WorkoutPlan
+import com.runtrack.domain.plan.comparePlan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -168,6 +171,44 @@ class DiaryControllerTest {
 
         assertEquals(before, controller.state.value.workouts)
         assertNotNull(controller.state.value.error)
+    }
+
+    @Test
+    fun resultIsComparedWithPlanAndSavedWithIt() = runTest {
+        val plan = WorkoutPlan("8 × 200", listOf(PlannedSeries(8, 200, 90)))
+        controller.startResult(plan)
+        controller.onTextChange("сделал 6 по 30, тяжело")
+        controller.parse()
+        assertEquals(6, controller.state.value.draft?.source?.comparePlan()?.distances?.single()?.doneReps)
+
+        controller.saveDraft()
+        val saved = gateway.saved.single()
+        assertEquals(plan, saved.plan)
+        assertEquals(2, saved.feeling)
+        // Следующая фраза к этому плану уже не относится
+        assertEquals(DiaryState(workouts = listOf(saved)), controller.state.value)
+
+        controller.edit(saved)
+        controller.changeDraft { it.copy(feeling = 3) }
+        controller.saveDraft()
+        assertEquals(saved.copy(feeling = 3), gateway.saved.last())
+    }
+
+    @Test
+    fun resultWithoutSegmentsOrTooLongIsRefused() = runTest {
+        controller.startResult(WorkoutPlan("8 × 200", listOf(PlannedSeries(8, 200))))
+        listOf("10 км за 55 минут", "6 по 200", "6 по 30 " + "а".repeat(492)).forEach {
+            controller.onTextChange(it)
+            controller.parse()
+            assertNull(controller.state.value.draft, it)
+            assertNotNull(controller.state.value.error, it)
+        }
+
+        // Без плана та же фраза снова обычная пробежка
+        controller.cancelResult()
+        controller.onTextChange("10 км за 55 минут")
+        controller.parse()
+        assertNull(assertNotNull(controller.state.value.draft).source.plan)
     }
 
     private suspend fun saveThreeWorkouts() = listOf("5 км за 30:00", "6 км за 36:00", "7 км за 42:00").forEach {

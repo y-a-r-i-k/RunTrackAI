@@ -14,7 +14,7 @@ import kotlinx.datetime.todayIn
 
 /**
  * Парсер без ИИ: работает по шаблонам и не требует запущенной модели.
- * Понимает серии («6x200 по 29, отдых 2 мин») и обычные пробежки («вчера 10 км за 55 минут, тяжело»).
+ * Понимает серии («6x200 по 29, отдых 2 мин», «4x200 по 29, 29, 30, 33») и обычные пробежки («вчера 10 км за 55 минут, тяжело»).
  *
  * Незнакомые слова он пропускает, а незнакомое число считает ошибкой:
  * лучше честно отказать, чем молча потерять часть тренировки.
@@ -38,6 +38,8 @@ class FakeWorkoutParser(
         val matches = INTERVALS.findAll(phrase).toList()
         if (matches.isEmpty()) return null
         unknownNumber(INTERVALS.replace(phrase, " "))?.let { return it }
+
+        matches.firstNotNullOfOrNull(::wrongTimesCount)?.let { return it }
 
         val segments = matches.map { toSegment(it) ?: return ParseResult.Failure("Укажите отдых временем, например: отдых 2 мин") }
         val type = findType(phrase) ?: WorkoutType.INTERVALS
@@ -78,23 +80,42 @@ class FakeWorkoutParser(
         )
     }
 
+    /** Если перечислены времена, их должно быть столько же, сколько повторов: иначе какой-то повтор потерян. */
+    private fun wrongTimesCount(match: MatchResult): ParseResult.Failure? {
+        val reps = match.groupValues[1].toInt()
+        val times = match.listedTimes()
+        return if (times.isEmpty() || times.size == reps) {
+            null
+        } else {
+            ParseResult.Failure("Повторов $reps, а времён ${times.size}. Укажите время каждого или одно общее")
+        }
+    }
+
+    /** «29, 30, 33» → [29, 30, 33]. Пусто, если времена не перечислены по одному. */
+    private fun MatchResult.listedTimes(): List<Int> {
+        val others = TIME_VALUE.findAll(groupValues[6]).map { clockToSeconds(it.value) }.toList()
+        return if (others.isEmpty()) others else listOf(clockToSeconds(groupValues[4])) + others
+    }
+
     /** null, если отдых указан метрами («отдых 200 м»): сколько он длился, мы не знаем. */
     private fun toSegment(match: MatchResult): Segment? {
-        val (reps, kilometers, meters, timeFrom, timeTo, rest, restUnit) = match.destructured
+        val (reps, kilometers, meters, timeFrom, timeTo, _, rest, restUnit) = match.destructured
         val firstTime = clockToSeconds(timeFrom)
+        val times = match.listedTimes()
         val secondTime = if (timeTo.isEmpty()) firstTime else clockToSeconds(timeTo)
         if (restUnit == "м" && rest.toInt() > MAX_REST_MINUTES) return null
 
         return Segment(
             reps = reps.toInt(),
             distanceMeters = if (kilometers.isEmpty()) meters.toInt() else kilometers.toInt() * 1000,
-            timeSecMin = minOf(firstTime, secondTime),
-            timeSecMax = maxOf(firstTime, secondTime),
+            timeSecMin = times.minOrNull() ?: minOf(firstTime, secondTime),
+            timeSecMax = times.maxOrNull() ?: maxOf(firstTime, secondTime),
             restSec = when {
                 rest.isEmpty() -> 0
                 restUnit.startsWith("м") -> rest.toInt() * 60
                 else -> rest.toInt()
             },
+            repTimesSec = times,
         )
     }
 
@@ -179,15 +200,21 @@ class FakeWorkoutParser(
 
         // Конец слова. Обычный \b на разных платформах по-разному понимает русские буквы
         const val END = "(?![а-я])"
-        const val TIME = """[1-9]\d{0,2}(?::[0-5]\d)?"""
+        // «29», «3:30» или «0:29», как время показывает само приложение
+        const val TIME = """(?:[1-9]\d{0,2}(?::[0-5]\d)?|0:(?:0[1-9]|[1-5]\d))"""
         const val MINUTE = "(?:минуты|минуту|минут|мин)$END"
         const val SECOND = "(?:секунды|секунду|секунд|сек|с)$END"
+
+        val TIME_VALUE = Regex(TIME)
+
+        // Ещё одно время в перечислении. Число перед «x», «км» или «мин» начинает уже что-то другое
+        const val NEXT_TIME = """(?:\s*$SECOND)?(?:\s*[,;/]\s*|\s+и\s+|\s+)$TIME(?![\d:])(?!\s*(?:[xх×*]|(?:км|м|мин|ч)$END))"""
 
         // Собрано по частям, чтобы каждую группу можно было прочитать отдельно
         val INTERVALS = Regex(
             """(?<!\d)([1-9]\d?)\s*[xх×*]\s*""" +                             // повторы и знак «x» (латиница или кириллица)
-                """(?:([1-9]\d?)\s*км|([1-9]\d{1,4})\s*м?)\s+""" +           // длина отрезка: километры или метры
-                """по\s+($TIME)(?:\s*[-–]\s*($TIME))?(?:\s*$SECOND)?""" +    // время или диапазон времени
+                """(?:([1-9]\d?)\s*км|([1-9]\d{1,4})\s*м?)(?:\s+по|:)\s+""" +   // длина отрезка: километры или метры
+                """($TIME)(?:\s*[-–]\s*($TIME)|((?:$NEXT_TIME)+))?(?:\s*$SECOND)?""" + // время, диапазон или время каждого повтора
                 """(?:\s*,?\s*(?:с\s+)?отдых(?:ом)?\s+(\d{1,3})\s*(минуты|минут|мин|м|секунд|сек|с)?$END)?""", // отдых необязателен
         )
 

@@ -44,12 +44,14 @@ class InputLimitsTest {
             { segment(distance = 1) }, { segment(distance = 200_000) },
             { segment(min = 1, max = 1) }, { segment(min = 86_400, max = 86_400) },
             { segment(rest = 0) }, { segment(rest = 86_400) },
+            { Segment(2, 200, 29, 30, 0, listOf(30, 29)) },
         )
         rejects(
             { segment(reps = 0) }, { segment(reps = 201) },
             { segment(distance = 0) }, { segment(distance = 200_001) },
             { segment(min = 0) }, { segment(min = 61, max = 60) }, { segment(max = 86_401) },
             { segment(rest = -1) }, { segment(rest = 86_401) },
+            { Segment(2, 200, 29, 30, 0, listOf(29)) }, { Segment(2, 200, 29, 30, 0, listOf(29, 31)) },
         )
     }
 
