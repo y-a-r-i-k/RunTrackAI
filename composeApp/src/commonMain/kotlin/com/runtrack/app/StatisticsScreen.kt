@@ -13,7 +13,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,10 +32,14 @@ import com.runtrack.diary.DiaryState
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.domain.statistics.TrainingStatistics
 import com.runtrack.domain.statistics.WeekStatistics
+import com.runtrack.domain.statistics.compareWorkouts
 import com.runtrack.domain.statistics.trainingStatistics
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
+
+/** Две вкладки раздела. Сравнение не зависит от периода, поэтому живёт отдельно от итогов. */
+internal enum class StatisticsView(val title: String) { TOTALS("Итоги"), COMPARISON("Раньше и сейчас") }
 
 /** Раздел «Статистика»: итоги, динамика и графики по тренировкам из дневника. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +48,8 @@ internal fun StatisticsScreen(
     state: DiaryState,
     period: StatisticsPeriod,
     onPeriodChange: (StatisticsPeriod) -> Unit,
+    view: StatisticsView,
+    onViewChange: (StatisticsView) -> Unit,
     onRefresh: () -> Unit,
 ) {
     // Пересчитываем, только когда изменились тренировки или период, а не при каждой перерисовке
@@ -50,12 +58,23 @@ internal fun StatisticsScreen(
         trainingStatistics(state.workouts, today, period)
     }
 
+    val comparisons = remember(state.workouts) {
+        compareWorkouts(state.workouts, Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()))
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Статистика") },
-                actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text("Статистика") },
+                    actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+                )
+                PrimaryTabRow(selectedTabIndex = view.ordinal) {
+                    StatisticsView.entries.forEach { item ->
+                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(item.title) })
+                    }
+                }
+            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -63,11 +82,13 @@ internal fun StatisticsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { PeriodFilter(period, onPeriodChange) }
+            if (view == StatisticsView.TOTALS) item { PeriodFilter(period, onPeriodChange) }
             state.error?.let { error ->
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
             }
-            if (statistics.totals.workoutCount > 0) {
+            if (view == StatisticsView.COMPARISON) {
+                comparisonItems(comparisons, isLoaded = !state.isBusy && state.error == null)
+            } else if (statistics.totals.workoutCount > 0) {
                 item { Summary(statistics) }
                 item { Charts(statistics.weeks) }
                 item { WeekTable(statistics.weeks) }
