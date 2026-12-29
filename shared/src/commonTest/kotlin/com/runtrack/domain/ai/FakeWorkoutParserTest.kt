@@ -6,9 +6,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class FakeWorkoutParserTest {
-    private val parser = FakeWorkoutParser()
+    private val today = LocalDate(2026, 12, 29)
+    private val parser = FakeWorkoutParser(today = { today })
 
     @Test
     fun parsesIntervalsWithRest() = runTest {
@@ -43,6 +45,78 @@ class FakeWorkoutParserTest {
 
     @Test
     fun tooBigNumbersAreFailureNotCrash() = runTest {
-        assertIs<ParseResult.Failure>(FakeWorkoutParser().parse("99x99999 по 29"))
+        assertIs<ParseResult.Failure>(parser.parse("99x99999 по 29"))
+    }
+
+    @Test
+    fun parsesRunsWrittenInDifferentWays() = runTest {
+        mapOf(
+            "10 км за 55 минут" to (10_000 to 3_300),
+            "Пробежал 10км за 55:30" to (10_000 to 3_330),
+            "10,5 км за 1:05:00" to (10_500 to 3_900),
+            "10.25 км за 1 час 5 минут" to (10_250 to 3_900),
+            "10 км за 1 ч 5 м" to (10_000 to 3_900),
+            // Час и пять минут, а не 65 секунд
+            "10 км за 1:05" to (10_000 to 3_900),
+            "10 км за час" to (10_000 to 3_600),
+            "за полчаса 5 километров" to (5_000 to 1_800),
+            "30 мин 15 сек, 5 км" to (5_000 to 1_815),
+            "3000 м за 15:00" to (3_000 to 900),
+            "10 км по 5:30" to (10_000 to 3_300),
+            "10 км, темп: 5:30 мин/км" to (10_000 to 3_300),
+            "10 км 5:30/км" to (10_000 to 3_300),
+            "10 км за 55 минут по 5:30" to (10_000 to 3_300),
+            "Бегал в парке с Аней 5 км за 30 минут" to (5_000 to 1_800),
+        ).forEach { (phrase, expected) ->
+            val workout = assertIs<ParseResult.Success>(parser.parse(phrase), phrase).workout
+            assertEquals(expected, workout.distanceMeters to workout.durationSec, phrase)
+            assertEquals(emptyList(), workout.segments, phrase)
+        }
+    }
+
+    @Test
+    fun understandsDayTypeAndFeeling() = runTest {
+        suspend fun parse(words: String) = assertIs<ParseResult.Success>(parser.parse("$words 5 км за 30 минут"), words).workout
+
+        assertEquals(today, parse("").date)
+        assertEquals(LocalDate(2026, 12, 28), parse("Вчера").date)
+        assertEquals(LocalDate(2026, 12, 27), parse("позавчера").date)
+
+        assertEquals(WorkoutType.EASY, parse("").type)
+        assertEquals(WorkoutType.LONG, parse("длительная").type)
+        assertEquals(WorkoutType.TEMPO, parse("Темповый бег").type)
+        assertEquals(WorkoutType.RACE, parse("соревнования").type)
+
+        val feelings = mapOf(
+            "очень тяжело" to 1, "Тяжело" to 2, "нормально" to 3, "легко" to 4, "очень легко" to 5,
+            "" to null, "не тяжело" to null, "нелегко" to null, "лёгкая" to null,
+        )
+        feelings.forEach { (words, feeling) -> assertEquals(feeling, parse(words).feeling, words) }
+    }
+
+    @Test
+    fun parsesSeveralSeriesWithDetails() = runTest {
+        val workout = assertIs<ParseResult.Success>(
+            parser.parse("вчера 3x1 км по 4:00 с отдыхом 3 мин + 4x100 по 15, тяжело"),
+        ).workout
+
+        assertEquals(listOf(Segment(3, 1000, 240, 240, 180), Segment(4, 100, 15, 15)), workout.segments)
+        assertEquals(LocalDate(2026, 12, 28), workout.date)
+        assertEquals(2, workout.feeling)
+    }
+
+    @Test
+    fun refusesInsteadOfGuessing() = runTest {
+        listOf(
+            "10 км", "за 55 минут", "10 км за", "вчера",
+            // Лишнее число: часть тренировки потерялась бы
+            "разминка 2 км, 6x200 по 29", "10 км за 55 минут, пульс 150", "5 км за 30 минут и 3 км за 20 минут",
+            "116x200 по 29", "6x200 по 3:305",
+            // Отдых в метрах, а не в минутах
+            "6x200 по 29, отдых 200 м",
+            // Невозможный или противоречивый темп
+            "10 км за 5 минут", "1 км за 40 минут", "10 км за 55 минут по 4:00", "0 км за 30 минут",
+            "999 км за 999 минут", "99999999999 км за 30 минут",
+        ).forEach { assertIs<ParseResult.Failure>(parser.parse(it), it) }
     }
 }
