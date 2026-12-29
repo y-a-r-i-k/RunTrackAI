@@ -1,6 +1,7 @@
 package com.runtrack.diary
 
 import com.runtrack.domain.ai.ParseResult
+import com.runtrack.network.ParseRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +15,7 @@ class DiaryController(private val gateway: WorkoutGateway) {
 
     fun onTextChange(text: String) {
         // Черновик относился к старой фразе, показывать его рядом с новой было бы обманом
-        _state.update { it.copy(text = text, draft = null, error = null) }
+        _state.update { it.copy(text = text.take(ParseRequest.MAX_LENGTH), draft = null, error = null) }
     }
 
     fun discardDraft() {

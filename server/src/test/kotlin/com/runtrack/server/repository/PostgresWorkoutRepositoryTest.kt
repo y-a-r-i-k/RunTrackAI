@@ -1,35 +1,23 @@
 package com.runtrack.server.repository
 
-import com.runtrack.domain.ai.FakeWorkoutParser
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
-import com.runtrack.server.module
+import com.runtrack.server.browser
+import com.runtrack.server.postJson
+import com.runtrack.server.serverTest
+import com.runtrack.server.signedInBrowser
 import io.ktor.client.request.get
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentType
-import io.ktor.server.testing.testApplication
-import java.sql.DriverManager
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
-import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.testcontainers.DockerClientFactory
-import org.testcontainers.postgresql.PostgreSQLContainer
+import org.flywaydb.core.Flyway
 
-// Проверяем на настоящем PostgreSQL: подделка не заметила бы ошибку в SQL или в миграции
-class PostgresWorkoutRepositoryTest {
-
-    // Версия та же, что в docker-compose.yml
-    private val postgres = PostgreSQLContainer("postgres:17-alpine")
+class PostgresWorkoutRepositoryTest : PostgresTest() {
 
     private val intervals = Workout(
         id = "intervals",
@@ -41,92 +29,96 @@ class PostgresWorkoutRepositoryTest {
         feeling = 4,
     )
 
-    @BeforeTest
-    fun startDatabase() {
-        // Без Docker на своём компьютере тест пропускаем. На GitHub (там задана CI) пропускать нельзя:
-        // зелёная галочка должна означать, что база действительно проверена
-        assumeTrue(System.getenv("CI") != null || DockerClientFactory.instance().isDockerAvailable, "Нужен Docker")
-        postgres.start()
-    }
-
-    @AfterTest
-    fun stopDatabase() = postgres.stop()
-
     @Test
-    fun workoutSurvivesServerRestart() {
+    fun accountAndWorkoutSurviveServerRestart() {
         val body = """{"id":"1","date":"2026-12-20","type":"EASY","distanceMeters":5000,"durationSec":1500}"""
-
-        testApplication {
-            application { module(FakeWorkoutParser(), newRepository()) }
-            val response = client.post("/workouts") {
-                contentType(ContentType.Application.Json)
-                setBody(body)
-            }
-            assertEquals(HttpStatusCode.Created, response.status)
+        serverTest(newStorage()) {
+            assertEquals(HttpStatusCode.Created, signedInBrowser().postJson("/workouts", body).status)
         }
 
         // Второй сервер с новым хранилищем: общего с первым у него только база
-        testApplication {
-            application { module(FakeWorkoutParser(), newRepository()) }
-            assertContains(client.get("/workouts").bodyAsText(), """"id":"1"""")
+        serverTest(newStorage()) {
+            val browser = browser()
+            browser.postJson("/auth/login", """{"email":"runner@example.com","password":"correct horse"}""")
+            assertContains(browser.get("/workouts").bodyAsText(), """"id":"1"""")
         }
+    }
+
+    @Test
+    fun ownersDoNotSeeOrOverwriteEachOther() = runBlocking {
+        val storage = newStorage()
+        val anna = storage.newUser("anna@example.com")
+        val boris = storage.newUser("boris@example.com")
+
+        assertEquals(true, storage.workouts.save(anna, intervals))
+        assertEquals(false, storage.workouts.save(boris, intervals.copy(segments = emptyList(), feeling = 1)))
+
+        assertEquals(listOf(intervals), storage.workouts.findAll(anna))
+        assertEquals(emptyList(), storage.workouts.findAll(boris))
+    }
+
+    @Test
+    fun workoutsSavedBeforeAccountsStayInDatabaseButAreHidden() = runBlocking {
+        // База в том виде, в каком она была до аккаунтов: применена только первая миграция
+        Flyway.configure().dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
+            .target("1").load().migrate()
+        execute("INSERT INTO workouts VALUES ('old', '2026-12-28', 'EASY', 5000, 1500, NULL)")
+
+        val storage = newStorage()
+        val owner = storage.newUser()
+
+        assertEquals(emptyList(), storage.workouts.findAll(owner))
+        assertEquals(false, storage.workouts.save(owner, intervals.copy(id = "old")))
     }
 
     @Test
     fun keepsAllFieldsAndSegmentOrder() = runBlocking {
-        val repository = newRepository()
+        val storage = newStorage()
+        val repository = storage.workouts
+        val owner = storage.newUser()
 
-        repository.save(intervals)
+        repository.save(owner, intervals)
 
-        assertEquals(listOf(intervals), repository.findAll())
+        assertEquals(listOf(intervals), repository.findAll(owner))
     }
 
     @Test
     fun savingSameIdReplacesWorkout() = runBlocking {
-        val repository = newRepository()
+        val storage = newStorage()
+        val repository = storage.workouts
+        val owner = storage.newUser()
         val corrected = intervals.copy(segments = intervals.segments.take(1), distanceMeters = 1200, feeling = null)
 
-        repository.save(intervals)
-        repository.save(corrected)
+        repository.save(owner, intervals)
+        repository.save(owner, corrected)
 
-        assertEquals(listOf(corrected), repository.findAll())
+        assertEquals(listOf(corrected), repository.findAll(owner))
     }
 
     @Test
     fun newestWorkoutsComeFirst() = runBlocking {
-        val repository = newRepository()
+        val storage = newStorage()
+        val repository = storage.workouts
+        val owner = storage.newUser()
         val today = LocalDate(2026, 12, 28)
 
-        repository.save(intervals.copy(id = "morning", date = today))
-        repository.save(intervals.copy(id = "evening", date = today))
-        repository.save(intervals.copy(id = "last week", date = LocalDate(2026, 12, 21)))
+        repository.save(owner, intervals.copy(id = "morning", date = today))
+        repository.save(owner, intervals.copy(id = "evening", date = today))
+        repository.save(owner, intervals.copy(id = "last-week", date = LocalDate(2026, 12, 21)))
 
-        assertEquals(listOf("evening", "morning", "last week"), repository.findAll().map { it.id })
+        assertEquals(listOf("evening", "morning", "last-week"), repository.findAll(owner).map { it.id })
     }
 
     @Test
     fun failedSaveLeavesNoHalfSavedWorkout() = runBlocking {
-        val repository = newRepository()
+        val storage = newStorage()
+        val repository = storage.workouts
+        val owner = storage.newUser()
         // Ломаем вторую таблицу, чтобы сохранение упало посередине
         execute("ALTER TABLE workout_segments ADD CONSTRAINT always_fails CHECK (reps < 0) NOT VALID")
 
-        assertEquals(true, runCatching { repository.save(intervals) }.isFailure)
+        assertEquals(true, runCatching { repository.save(owner, intervals) }.isFailure)
 
-        assertEquals(emptyList(), repository.findAll())
-    }
-
-    // Через фабрику, чтобы заодно проверить чтение переменных окружения
-    private fun newRepository(): WorkoutRepository = createWorkoutRepository(
-        mapOf(
-            "DATABASE_URL" to postgres.jdbcUrl,
-            "POSTGRES_USER" to postgres.username,
-            "POSTGRES_PASSWORD" to postgres.password,
-        ),
-    )
-
-    private fun execute(sql: String) {
-        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { connection ->
-            connection.createStatement().use { it.execute(sql) }
-        }
+        assertEquals(emptyList(), repository.findAll(owner))
     }
 }
