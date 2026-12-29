@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.runtrack.domain.plan.WorkoutPlan
+import com.runtrack.domain.plan.toPlan
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
@@ -45,6 +47,7 @@ internal fun TemplatesScreen(
     onCreate: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
+    onRecord: (WorkoutPlan) -> Unit,
     onDelete: () -> Unit,
 ) {
     // Создаём здесь, а не в списке: после возврата из шаблона прокрутка останется на месте
@@ -53,7 +56,7 @@ internal fun TemplatesScreen(
 
     if (opened != null) {
         BackHandler(onClose)
-        TemplateDetails(opened, state.isOpenedOwn, state.isBusy, state.error, onClose, onEdit, onCopy, onDelete)
+        TemplateDetails(opened, state.isOpenedOwn, state.isBusy, state.error, onClose, onEdit, onCopy, onRecord, onDelete)
         return
     }
 
@@ -121,6 +124,7 @@ private fun TemplateDetails(
     onClose: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
+    onRecord: (WorkoutPlan) -> Unit,
     onDelete: () -> Unit,
 ) {
     var isDeleting by remember { mutableStateOf(false) }
@@ -154,8 +158,11 @@ private fun TemplateDetails(
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    template.toPlan()?.let { plan ->
+                        Button(onClick = { onRecord(plan) }, enabled = !isBusy) { Text("Записать результат") }
+                    }
                     if (isOwn) {
-                        Button(onClick = onEdit, enabled = !isBusy) { Text("Изменить") }
+                        OutlinedButton(onClick = onEdit, enabled = !isBusy) { Text("Изменить") }
                         OutlinedButton(onClick = { isDeleting = true }, enabled = !isBusy) { Text("Удалить") }
                     }
                     OutlinedButton(onClick = onCopy, enabled = !isBusy) { Text(if (isOwn) "Сделать копию" else "Скопировать к себе") }

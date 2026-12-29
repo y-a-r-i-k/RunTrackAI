@@ -34,6 +34,8 @@ import com.runtrack.diary.formatDate
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.paceSecPerKm
+import com.runtrack.domain.plan.WorkoutPlan
+import com.runtrack.domain.plan.phraseExample
 
 /** Экран дневника: получает готовое состояние и сообщает о действиях пользователя. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,6 +51,7 @@ internal fun DiaryScreen(
     onEdit: (Workout) -> Unit,
     onDelete: (Workout) -> Unit,
     onImportGpx: (() -> Unit)?,
+    onCancelResult: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     Scaffold(
@@ -67,6 +70,9 @@ internal fun DiaryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            state.plan?.let { plan ->
+                item { PlanHeader(plan, state.isBusy, onCancelResult) }
+            }
             item { PhraseInput(state, onTextChange, onParse, onImportGpx) }
             state.error?.let { error ->
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
@@ -91,6 +97,21 @@ internal fun DiaryScreen(
     }
 }
 
+/** Напоминает, к какому плану относится следующая фраза. */
+@Composable
+private fun PlanHeader(plan: WorkoutPlan, isBusy: Boolean, onCancel: () -> Unit) {
+    Column {
+        Text("Результат по плану: ${plan.title}", style = MaterialTheme.typography.titleMedium)
+        plan.series.forEach { Text(it.describe()) }
+        Text(
+            "Чтобы увидеть, где просел темп, перечислите время каждого отрезка через запятую. " +
+                "Если не назвать отдых, возьмём его из плана.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(onClick = onCancel, enabled = !isBusy) { Text("Записать без плана") }
+    }
+}
+
 @Composable
 private fun PhraseInput(
     state: DiaryState,
@@ -106,7 +127,7 @@ private fun PhraseInput(
             // Пока ждём ответ, фразу менять нельзя: иначе разбор придёт уже не к ней
             enabled = !state.isBusy,
             label = { Text("Как побегали?") },
-            placeholder = { Text("10 км за 55 минут или 6x200 по 29, отдых 2 мин") },
+            placeholder = { Text(state.plan?.phraseExample() ?: "10 км за 55 минут или 6x200 по 29, отдых 2 мин") },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text("Разобрать") }
@@ -158,6 +179,7 @@ private fun DraftCard(
             if (form.hasFixedTotals) {
                 form.source.segments.forEach { Text(it.describe()) }
                 Text(form.source.totals())
+                PlanComparisonView(form.source)
             } else {
                 FormField("Дистанция, км", form.distance, form.distanceProblem, isBusy) { onChange(form.copy(distance = it)) }
                 FormField("Время", form.duration, form.durationProblem, isBusy) { onChange(form.copy(duration = it)) }
@@ -218,6 +240,7 @@ private fun WorkoutInfo(workout: Workout) {
         Text(workout.type.title(), style = MaterialTheme.typography.titleMedium)
         workout.segments.forEach { Text(it.describe()) }
         Text(workout.totals())
+        PlanComparisonView(workout)
         workout.feeling?.let { Text("Самочувствие: ${feelingTitle(it).lowercase()}") }
         Text(formatDate(workout.date), style = MaterialTheme.typography.bodySmall)
     }
