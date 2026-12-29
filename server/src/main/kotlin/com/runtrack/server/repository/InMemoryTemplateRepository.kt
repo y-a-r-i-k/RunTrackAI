@@ -14,10 +14,19 @@ class InMemoryTemplateRepository : TemplateRepository {
         templates.filter { it.owner == owner }.map { it.template }
     }
 
-    override suspend fun add(owner: UserId, template: WorkoutTemplate): Boolean = mutex.withLock {
-        if (templates.any { it.template.id == template.id }) return@withLock false
-        templates += OwnedTemplate(owner, template)
+    override suspend fun save(owner: UserId, template: WorkoutTemplate): Boolean = mutex.withLock {
+        val index = templates.indexOfFirst { it.template.id == template.id }
+        when {
+            index < 0 -> templates += OwnedTemplate(owner, template)
+            templates[index].owner != owner -> return@withLock false
+            // Заменяем на том же месте: после правки шаблон не должен прыгать по списку
+            else -> templates[index] = OwnedTemplate(owner, template)
+        }
         true
+    }
+
+    override suspend fun delete(owner: UserId, id: String): Boolean = mutex.withLock {
+        templates.removeAll { it.owner == owner && it.template.id == id }
     }
 
     private class OwnedTemplate(val owner: UserId, val template: WorkoutTemplate)

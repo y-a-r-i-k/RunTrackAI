@@ -1,12 +1,67 @@
 package com.runtrack.server.templates
 
+import com.runtrack.domain.template.TemplateLibrary
+import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.network.ErrorResponse
 import com.runtrack.server.auth.userId
 import com.runtrack.server.repository.TemplateRepository
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.install
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.put
+import io.ktor.server.routing.route
+
+/** В самом большом шаблоне 50 шагов с подсказками по 500 символов, в общий лимит он не помещается. */
+private const val MAX_TEMPLATE_BYTES = 128 * 1024L
+
+private val builtInIds = builtInTemplates.map { it.id }.toSet()
 
 /** Подключается внутри authenticate { }: вместе с готовыми шаблонами бегун получает только свои. */
 fun Route.templateRoutes(repository: TemplateRepository) {
-    get("/templates") { call.respond(builtInTemplates + repository.findAll(call.userId())) }
+    route("/templates") {
+        get { call.respond(TemplateLibrary(builtIn = builtInTemplates, own = repository.findAll(call.userId()))) }
+
+        route("/{id}") {
+            install(RequestBodyLimit) { bodyLimit { MAX_TEMPLATE_BYTES } }
+
+            // PUT, а не POST: id выбирает клиент, и повтор запроса после обрыва связи не создаст второй такой же шаблон
+            put { call.saveTemplate(repository) }
+
+            delete {
+                val id = call.parameters["id"].orEmpty()
+                // Чужой и несуществующий шаблон отвечают одинаково, чтобы нельзя было узнать чужие id
+                if (WorkoutTemplate.isValidId(id) && repository.delete(call.userId(), id)) {
+                    call.respond(HttpStatusCode.NoContent)
+                } else {
+                    call.respond(HttpStatusCode.NotFound, ErrorResponse("Шаблон не найден"))
+                }
+            }
+        }
+    }
+}
+
+private suspend fun ApplicationCall.saveTemplate(repository: TemplateRepository) {
+    // Границы всех полей уже проверила сама модель: неверный шаблон сюда не дойдёт
+    val template = receive<WorkoutTemplate>()
+    if (template.id != parameters["id"]) {
+        respond(HttpStatusCode.BadRequest, ErrorResponse("id в адресе и в шаблоне не совпадают"))
+        return
+    }
+    val otherTemplates = repository.findAll(userId()).count { it.id != template.id }
+    if (otherTemplates >= TemplateLibrary.MAX_OWN_TEMPLATES) {
+        val reason = "Своих шаблонов может быть не больше ${TemplateLibrary.MAX_OWN_TEMPLATES}"
+        respond(HttpStatusCode.Conflict, ErrorResponse(reason))
+        return
+    }
+    if (template.id !in builtInIds && repository.save(userId(), template)) {
+        respond(template)
+    } else {
+        respond(HttpStatusCode.Conflict, ErrorResponse("Шаблон с таким id уже существует"))
+    }
 }

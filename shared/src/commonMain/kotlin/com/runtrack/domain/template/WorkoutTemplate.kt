@@ -21,7 +21,7 @@ data class WorkoutTemplate(
     // Свои шаблоны будет присылать пользователь, поэтому границы проверяет сама модель:
     // мимо неё данные не пройдут ни из запроса, ни из базы
     init {
-        require(TEMPLATE_ID.matches(id)) { "Недопустимый id шаблона" }
+        require(isValidId(id)) { "Недопустимый id шаблона" }
         require(title.isNotBlank() && title.length <= MAX_TITLE_LENGTH) { "Название: от 1 до $MAX_TITLE_LENGTH символов" }
         require(description.length <= MAX_TEXT_LENGTH) { "Описание: не длиннее $MAX_TEXT_LENGTH символов" }
         require(title.isCleanText() && description.isCleanText()) { "В тексте есть недопустимые символы" }
@@ -33,6 +33,9 @@ data class WorkoutTemplate(
         const val MAX_TITLE_LENGTH = 100
         const val MAX_TEXT_LENGTH = 500
         const val MAX_STEPS = 50
+
+        /** Нужна отдельно от модели: при удалении приходит один id, без самого шаблона. */
+        fun isValidId(id: String): Boolean = TEMPLATE_ID.matches(id)
     }
 }
 

@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -21,6 +22,12 @@ fun HttpClient.onUnauthorized(action: () -> Unit): HttpClient = config {
 
 internal suspend inline fun <reified T> HttpClient.postJson(url: String, body: T): HttpResponse =
     post(url) {
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }
+
+internal suspend inline fun <reified T> HttpClient.putJson(url: String, body: T): HttpResponse =
+    put(url) {
         contentType(ContentType.Application.Json)
         setBody(body)
     }

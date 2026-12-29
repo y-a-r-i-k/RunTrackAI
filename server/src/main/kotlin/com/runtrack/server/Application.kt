@@ -11,6 +11,7 @@ import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
 import com.runtrack.server.templates.templateRoutes
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -48,6 +49,9 @@ fun Application.module(
     install(CORS) {
         allowOrigins { it == webOrigin }
         allowHeader(HttpHeaders.ContentType)
+        // GET и POST разрешены и так, а изменение и удаление нужно разрешить явно
+        allowMethod(HttpMethod.Put)
+        allowMethod(HttpMethod.Delete)
         // Без этого браузер не отправит серверу cookie со входом
         allowCredentials = true
     }
