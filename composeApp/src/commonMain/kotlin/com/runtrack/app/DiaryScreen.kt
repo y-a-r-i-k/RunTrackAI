@@ -35,12 +35,16 @@ internal fun DiaryScreen(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onRefresh: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("RunTrack AI") },
-                actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+                actions = {
+                    TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") }
+                    TextButton(onClick = onSignOut) { Text("Выйти") }
+                },
             )
         },
     ) { innerPadding ->

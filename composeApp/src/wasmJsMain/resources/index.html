@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Защита от XSS: браузер выполняет только наши файлы и отправляет запросы только нашему серверу.
+         wasm-unsafe-eval разрешает запуск WebAssembly, обычный eval остаётся запрещён.
+         При публикации заменить localhost:8080 на адрес сервера, как и в Main.kt -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' http://localhost:8080; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
     <title>RunTrack AI</title>
     <style>
         html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }

@@ -1,56 +1,103 @@
 package com.runtrack.app
 
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.runtrack.auth.AuthController
+import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
+import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
+import com.runtrack.network.onUnauthorized
 import com.runtrack.templates.TemplatesController
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.launch
 
 /**
- * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экран о них не знает.
+ * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экраны о них не знают.
  * Адрес сервера приходит снаружи: из браузера и из эмулятора он выглядит по-разному.
  */
 @Composable
 fun App(serverUrl: String) {
-    val controller = remember(serverUrl) { DiaryController(KtorWorkoutGateway(serverUrl, HttpClient())) }
-    val state by controller.state.collectAsState()
-    val templates = remember(serverUrl) { TemplatesController(KtorTemplateGateway(serverUrl, HttpClient())) }
-    val templatesState by templates.state.collectAsState()
+    val httpClient = remember { createHttpClient() }
+    val auth = remember(serverUrl) { AuthController(KtorAuthGateway(serverUrl, httpClient)) }
+    val state by auth.state.collectAsState()
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(auth) { auth.restore() }
+
+    MaterialTheme {
+        when (val current = state) {
+            AuthState.Checking -> LoadingScreen()
+            is AuthState.SignedOut -> AuthScreen(
+                state = current,
+                onSignIn = { email, password -> scope.launch { auth.signIn(email, password) } },
+                onRegister = { email, password -> scope.launch { auth.register(email, password) } },
+            )
+            is AuthState.SignedIn -> {
+                // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
+                val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
+                SignedInContent(serverUrl, client, onSignOut = { scope.launch { auth.signOut() } })
+                current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
+            }
+        }
+    }
+}
+
+/**
+ * Всё, что доступно после входа. Состояние разделов хранится здесь, выше вкладок, поэтому не теряется при переключении.
+ * После выхода исчезает вместе с ним, поэтому следующий пользователь не увидит чужой список.
+ */
+@Composable
+private fun SignedInContent(serverUrl: String, client: HttpClient, onSignOut: () -> Unit) {
+    val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client)) }
+    val state by controller.state.collectAsState()
+    val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client)) }
+    val templatesState by templates.state.collectAsState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
     LaunchedEffect(templates) { templates.refresh() }
 
-    MaterialTheme {
-        MainScreen(
-            diary = {
-                DiaryScreen(
-                    state = state,
-                    onTextChange = controller::onTextChange,
-                    onParse = { scope.launch { controller.parse() } },
-                    onSave = { scope.launch { controller.saveDraft() } },
-                    onDiscard = controller::discardDraft,
-                    onRefresh = { scope.launch { controller.refresh() } },
-                )
-            },
-            templates = {
-                TemplatesScreen(
-                    state = templatesState,
-                    onLevelChange = templates::chooseLevel,
-                    onOpen = templates::open,
-                    onClose = templates::close,
-                    onRefresh = { scope.launch { templates.refresh() } },
-                )
-            },
-        )
-    }
+    MainScreen(
+        diary = {
+            DiaryScreen(
+                state = state,
+                onTextChange = controller::onTextChange,
+                onParse = { scope.launch { controller.parse() } },
+                onSave = { scope.launch { controller.saveDraft() } },
+                onDiscard = controller::discardDraft,
+                onRefresh = { scope.launch { controller.refresh() } },
+                onSignOut = onSignOut,
+            )
+        },
+        templates = {
+            TemplatesScreen(
+                state = templatesState,
+                onLevelChange = templates::chooseLevel,
+                onOpen = templates::open,
+                onClose = templates::close,
+                onRefresh = { scope.launch { templates.refresh() } },
+            )
+        },
+    )
+}
+
+@Composable
+private fun SignOutErrorDialog(reason: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Выйти не удалось") },
+        text = { Text("$reason. Вы всё ещё в аккаунте, попробуйте ещё раз.") },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Понятно") } },
+    )
 }
