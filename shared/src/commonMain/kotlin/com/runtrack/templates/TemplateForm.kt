@@ -5,6 +5,8 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.error.AppError
+import com.runtrack.error.StepProblem
 import kotlin.uuid.Uuid
 
 /**
@@ -43,13 +45,13 @@ data class TemplateForm(
         return copy(steps = steps.toMutableList().apply { add(to, removeAt(from)) })
     }
 
-    /** Проверяет форму и называет первую ошибку словами. */
+    /** Проверяет форму и называет первую ошибку. */
     fun check(): FormResult<WorkoutTemplate> {
-        if (title.isBlank()) return FormResult.Invalid("Введите название шаблона")
+        if (title.isBlank()) return FormResult.Invalid(AppError.TemplateTitleNeeded)
         val readySteps = steps.mapIndexed { index, step ->
-            when (val result = step.check()) {
+            when (val result = step.check(number = index + 1)) {
                 is FormResult.Valid -> result.value
-                is FormResult.Invalid -> return FormResult.Invalid("Шаг ${index + 1}: ${result.reason}")
+                is FormResult.Invalid -> return result
             }
         }
         return FormResult.Valid(WorkoutTemplate(id, title.trim(), description.trim(), category, level, readySteps))
@@ -101,27 +103,30 @@ data class StepForm(
 
     fun withRest(text: String) = copy(rest = text.cleanLine(MAX_NUMBER_LENGTH))
 
-    fun check(): FormResult<TemplateStep> {
-        if (title.isBlank()) return FormResult.Invalid("введите название")
+    /** [number] место шага в шаблоне, чтобы в ошибке было видно, какой шаг исправить. */
+    fun check(number: Int): FormResult<TemplateStep> {
+        fun invalid(problem: StepProblem) = FormResult.Invalid(AppError.WrongTemplateStep(number, problem))
+
+        if (title.isBlank()) return invalid(StepProblem.NO_TITLE)
 
         val readyAmount = if (unit == StepUnit.SECONDS) parseMinutes(amount) else parseNumber(amount)
         if (readyAmount == null || readyAmount !in 1..TemplateStep.MAX_AMOUNT) {
-            return FormResult.Invalid(
+            return invalid(
                 when (unit) {
-                    StepUnit.SECONDS -> "время укажите как 1:30 или 5, не больше ${formatMinutes(TemplateStep.MAX_AMOUNT)}"
-                    StepUnit.METERS -> "расстояние от 1 до ${TemplateStep.MAX_AMOUNT} метров"
-                    StepUnit.TIMES -> "число движений от 1 до ${TemplateStep.MAX_AMOUNT}"
+                    StepUnit.SECONDS -> StepProblem.WRONG_DURATION
+                    StepUnit.METERS -> StepProblem.WRONG_DISTANCE
+                    StepUnit.TIMES -> StepProblem.WRONG_COUNT
                 },
             )
         }
         val readyReps = parseNumber(reps)
         if (readyReps == null || readyReps !in 1..TemplateStep.MAX_REPS) {
-            return FormResult.Invalid("повторов от 1 до ${TemplateStep.MAX_REPS}")
+            return invalid(StepProblem.WRONG_REPS)
         }
         // Пустой отдых значит «без отдыха»
         val readyRest = if (readyReps == 1 || rest.isBlank()) 0 else parseMinutes(rest)
         if (readyRest == null || readyRest > TemplateStep.MAX_REST_SEC) {
-            return FormResult.Invalid("отдых укажите как 1:30 или 2, не больше ${formatMinutes(TemplateStep.MAX_REST_SEC)}")
+            return invalid(StepProblem.WRONG_REST)
         }
         return FormResult.Valid(TemplateStep(title.trim(), readyAmount, unit, readyReps, readyRest, hint.trim()))
     }
@@ -143,7 +148,7 @@ data class StepForm(
 
 sealed interface FormResult<out T> {
     data class Valid<T>(val value: T) : FormResult<T>
-    data class Invalid(val reason: String) : FormResult<Nothing>
+    data class Invalid(val reason: AppError) : FormResult<Nothing>
 }
 
 private val NUMBER = Regex("[0-9]{1,7}")

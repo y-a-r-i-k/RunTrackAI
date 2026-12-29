@@ -2,22 +2,23 @@ package com.runtrack.diary
 
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlinx.datetime.LocalDate
 
 class WorkoutFormTest {
     private val workout = Workout("1", LocalDate(2026, 12, 9), WorkoutType.EASY, distanceMeters = 5_001, durationSec = 1_509)
-    private val form = WorkoutForm(workout, isSaved = true)
+    private val form = WorkoutForm(workout, isSaved = true, Language.RUSSIAN)
 
     @Test
     fun untouchedFormChangesNothing() {
         listOf(1, 999, 1_000, 5_001, 10_500, 42_195, 1_000_000).forEach { meters ->
             listOf(1, 59, 3_330, 3_600, 3_900, 2_592_000).forEach { seconds ->
                 val source = workout.copy(distanceMeters = meters, durationSec = seconds)
-                assertEquals(source, WorkoutForm(source, isSaved = true).toWorkout())
+                assertEquals(source, WorkoutForm(source, isSaved = true, Language.RUSSIAN).toWorkout())
             }
         }
         assertEquals(listOf("09.12.2026", "5,001", "25:09"), listOf(form.date, form.distance, form.duration))
@@ -34,20 +35,30 @@ class WorkoutFormTest {
     }
 
     @Test
+    fun formUsesFormatsOfItsLanguage() {
+        val english = WorkoutForm(workout, isSaved = true, Language.ENGLISH)
+
+        assertEquals(listOf("2026-12-09", "5.001"), listOf(english.date, english.distance))
+        assertEquals(workout, english.toWorkout())
+        // 09/12 в США и в Европе разные дни, поэтому такую дату не угадываем
+        assertNull(english.copy(date = "09/12/2026").toWorkout())
+    }
+
+    @Test
     fun wrongFieldsAreExplainedAndNotSaved() {
         listOf("", "31.02.2026", "2026-12-29", "01.01.1969", "01.01.2101", "1.13.2026", "вчера").forEach {
             val wrong = form.copy(date = it)
-            assertNotNull(wrong.dateProblem, it)
+            assertFalse(wrong.isDateValid, it)
             assertNull(wrong.toWorkout(), it)
         }
         listOf("", "0", "0,000", "-5", "5,", "5,0001", "1001", "много", "<b>5</b>", "1e3").forEach {
             val wrong = form.copy(distance = it)
-            assertNotNull(wrong.distanceProblem, it)
+            assertFalse(wrong.isDistanceValid, it)
             assertNull(wrong.toWorkout(), it)
         }
         listOf("", "0:00", "55", "5:", "5:60", "1:60:00", "721:00:00", "-5:00", "'; DROP").forEach {
             val wrong = form.copy(duration = it)
-            assertNotNull(wrong.durationProblem, it)
+            assertFalse(wrong.isDurationValid, it)
             assertNull(wrong.toWorkout(), it)
         }
     }

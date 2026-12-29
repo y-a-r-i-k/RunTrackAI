@@ -12,6 +12,8 @@ import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.plan.PlannedSeries
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.plan.comparePlan
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -22,7 +24,7 @@ import kotlinx.coroutines.test.runTest
 
 class DiaryControllerTest {
     private val gateway = InMemoryGateway()
-    private val controller = DiaryController(gateway)
+    private val controller = DiaryController(gateway, language = { Language.RUSSIAN })
 
     @Test
     fun parsedWorkoutIsSavedOnlyAfterConfirmation() = runTest {
@@ -102,7 +104,7 @@ class DiaryControllerTest {
 
             assertNull(controller.state.value.draft, file.name)
             // Причина именно в имени или размере, а не в сбое чтения
-            assertNotEquals("Не получилось прочитать файл", assertNotNull(controller.state.value.error))
+            assertNotEquals(AppError.FileUnreadable, assertNotNull(controller.state.value.error))
         }
         assertEquals(0, gateway.importedFiles)
     }
@@ -111,7 +113,7 @@ class DiaryControllerTest {
     fun unreadableFileShowsReason() = runTest {
         controller.importFile(PickedFile("run.gpx", sizeBytes = 3) { error("Файл удалён") })
 
-        assertEquals("Не получилось прочитать файл", controller.state.value.error)
+        assertEquals(AppError.FileUnreadable, controller.state.value.error)
         assertEquals(false, controller.state.value.isBusy)
     }
 
@@ -236,12 +238,12 @@ class DiaryControllerTest {
         override suspend fun loadAll() = GatewayResult.Success(saved.toList())
 
         override suspend fun save(workout: Workout): GatewayResult<Workout> {
-            if (!isOnline) return GatewayResult.Failure("нет сети")
+            if (!isOnline) return GatewayResult.Failure(AppError.NoConnection)
             saved += workout
             return GatewayResult.Success(workout)
         }
 
         override suspend fun delete(id: String): GatewayResult<Unit> =
-            if (isOnline) GatewayResult.Success(Unit) else GatewayResult.Failure("нет сети")
+            if (isOnline) GatewayResult.Success(Unit) else GatewayResult.Failure(AppError.NoConnection)
     }
 }

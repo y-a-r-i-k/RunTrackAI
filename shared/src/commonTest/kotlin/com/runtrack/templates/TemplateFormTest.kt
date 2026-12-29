@@ -5,6 +5,8 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.error.AppError
+import com.runtrack.error.StepProblem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -45,7 +47,7 @@ class TemplateFormTest {
             assertEquals(seconds, valid(step.withAmount(text)).amount, text)
         }
         listOf("", "0", "0:00", "1:60", "1:5", "1:", ":30", "-1", "1.30", "1:30:00", "пять", "٥", "1667", "9999999")
-            .forEach { assertIs<FormResult.Invalid>(step.withAmount(it).check(), it) }
+            .forEach { assertIs<FormResult.Invalid>(step.withAmount(it).check(number = 1), it) }
     }
 
     @Test
@@ -53,10 +55,10 @@ class TemplateFormTest {
         val meters = step.withUnit(StepUnit.METERS)
         assertEquals(100_000, valid(meters.withAmount("100000")).amount)
         listOf("", "0", "-5", "1.5", "1e3", "1:30", "100001").forEach {
-            assertIs<FormResult.Invalid>(meters.withAmount(it).check(), it)
+            assertIs<FormResult.Invalid>(meters.withAmount(it).check(number = 1), it)
         }
         assertEquals(100, valid(step.withReps("100")).reps)
-        listOf("", "0", "101", "-1", "два").forEach { assertIs<FormResult.Invalid>(step.withReps(it).check(), it) }
+        listOf("", "0", "101", "-1", "два").forEach { assertIs<FormResult.Invalid>(step.withReps(it).check(number = 1), it) }
     }
 
     @Test
@@ -65,7 +67,7 @@ class TemplateFormTest {
         assertEquals(90, valid(series.withRest("1:30")).restSec)
         assertEquals(0, valid(series.withRest("")).restSec)
         assertEquals(3_600, valid(series.withRest("60")).restSec)
-        listOf("60:01", "-1", "минута").forEach { assertIs<FormResult.Invalid>(series.withRest(it).check(), it) }
+        listOf("60:01", "-1", "минута").forEach { assertIs<FormResult.Invalid>(series.withRest(it).check(number = 1), it) }
 
         // Поле отдыха при одном повторе скрыто, поэтому его содержимое не должно ни мешать, ни сохраняться
         assertEquals(0, valid(step.withRest("минута")).restSec)
@@ -75,7 +77,7 @@ class TemplateFormTest {
     fun namesStepWithProblem() {
         val form = TemplateForm.edit(template).changeStep(1) { it.withTitle(" ") }
 
-        assertEquals(FormResult.Invalid("Шаг 2: введите название"), form.check())
+        assertEquals(FormResult.Invalid(AppError.WrongTemplateStep(2, StepProblem.NO_TITLE)), form.check())
         assertIs<FormResult.Invalid>(TemplateForm.edit(template).withTitle("  ").check())
         assertIs<FormResult.Invalid>(TemplateForm.empty().check())
     }
@@ -123,5 +125,5 @@ class TemplateFormTest {
         assertEquals(step, step.withUnit(step.unit))
     }
 
-    private fun valid(form: StepForm): TemplateStep = assertIs<FormResult.Valid<TemplateStep>>(form.check()).value
+    private fun valid(form: StepForm): TemplateStep = assertIs<FormResult.Valid<TemplateStep>>(form.check(number = 1)).value
 }

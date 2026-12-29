@@ -2,6 +2,7 @@ package com.runtrack.domain.ai
 
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -14,7 +15,7 @@ class FakeWorkoutParserTest {
 
     @Test
     fun parsesIntervalsWithRest() = runTest {
-        val workout = assertIs<ParseResult.Success>(parser.parse("6x200 по 29, отдых 2 мин")).workout
+        val workout = assertIs<ParseResult.Success>(parser.parse("6x200 по 29, отдых 2 мин", Language.RUSSIAN)).workout
 
         assertEquals(WorkoutType.INTERVALS, workout.type)
         assertEquals(listOf(Segment(6, 200, 29, 29, 120)), workout.segments)
@@ -24,28 +25,28 @@ class FakeWorkoutParserTest {
 
     @Test
     fun parsesCyrillicSignRangeAndSeconds() = runTest {
-        val workout = assertIs<ParseResult.Success>(parser.parse("6х200 м по 28-29 сек, отдых 90 сек")).workout
+        val workout = assertIs<ParseResult.Success>(parser.parse("6х200 м по 28-29 сек, отдых 90 сек", Language.RUSSIAN)).workout
 
         assertEquals(listOf(Segment(6, 200, 28, 29, 90)), workout.segments)
     }
 
     @Test
     fun parsesMinutesAndMissingRest() = runTest {
-        val workout = assertIs<ParseResult.Success>(parser.parse("5×1000 по 3:30")).workout
+        val workout = assertIs<ParseResult.Success>(parser.parse("5×1000 по 3:30", Language.RUSSIAN)).workout
 
         assertEquals(listOf(Segment(5, 1000, 210, 210, 0)), workout.segments)
     }
 
     @Test
     fun returnsFailureForUnknownText() = runTest {
-        assertIs<ParseResult.Failure>(parser.parse("просто побегал в парке"))
-        assertIs<ParseResult.Failure>(parser.parse("0x200 по 29"))
-        assertIs<ParseResult.Failure>(parser.parse(""))
+        assertIs<ParseResult.Failure>(parser.parse("просто побегал в парке", Language.RUSSIAN))
+        assertIs<ParseResult.Failure>(parser.parse("0x200 по 29", Language.RUSSIAN))
+        assertIs<ParseResult.Failure>(parser.parse("", Language.RUSSIAN))
     }
 
     @Test
     fun tooBigNumbersAreFailureNotCrash() = runTest {
-        assertIs<ParseResult.Failure>(parser.parse("99x99999 по 29"))
+        assertIs<ParseResult.Failure>(parser.parse("99x99999 по 29", Language.RUSSIAN))
     }
 
     @Test
@@ -68,7 +69,7 @@ class FakeWorkoutParserTest {
             "10 км за 55 минут по 5:30" to (10_000 to 3_300),
             "Бегал в парке с Аней 5 км за 30 минут" to (5_000 to 1_800),
         ).forEach { (phrase, expected) ->
-            val workout = assertIs<ParseResult.Success>(parser.parse(phrase), phrase).workout
+            val workout = assertIs<ParseResult.Success>(parser.parse(phrase, Language.RUSSIAN), phrase).workout
             assertEquals(expected, workout.distanceMeters to workout.durationSec, phrase)
             assertEquals(emptyList(), workout.segments, phrase)
         }
@@ -76,7 +77,7 @@ class FakeWorkoutParserTest {
 
     @Test
     fun understandsDayTypeAndFeeling() = runTest {
-        suspend fun parse(words: String) = assertIs<ParseResult.Success>(parser.parse("$words 5 км за 30 минут"), words).workout
+        suspend fun parse(words: String) = assertIs<ParseResult.Success>(parser.parse("$words 5 км за 30 минут", Language.RUSSIAN), words).workout
 
         assertEquals(today, parse("").date)
         assertEquals(LocalDate(2026, 12, 28), parse("Вчера").date)
@@ -97,7 +98,7 @@ class FakeWorkoutParserTest {
     @Test
     fun parsesSeveralSeriesWithDetails() = runTest {
         val workout = assertIs<ParseResult.Success>(
-            parser.parse("вчера 3x1 км по 4:00 с отдыхом 3 мин + 4x100 по 15, тяжело"),
+            parser.parse("вчера 3x1 км по 4:00 с отдыхом 3 мин + 4x100 по 15, тяжело", Language.RUSSIAN),
         ).workout
 
         assertEquals(listOf(Segment(3, 1000, 240, 240, 180), Segment(4, 100, 15, 15)), workout.segments)
@@ -111,13 +112,13 @@ class FakeWorkoutParserTest {
             "4x200 по 29, 31, 30, 0:33, отдых 2 мин", "4x200: 29 31 30 33 отдых 2 мин",
             "4x200 м по 29 сек, 31 сек, 30 сек и 33 сек с отдыхом 2 мин", "4x200 по 29/31/30/33, отдых 120 сек",
         ).forEach {
-            val workout = assertIs<ParseResult.Success>(parser.parse(it), it).workout
+            val workout = assertIs<ParseResult.Success>(parser.parse(it, Language.RUSSIAN), it).workout
             assertEquals(listOf(Segment(4, 200, 29, 33, 120, listOf(29, 31, 30, 33))), workout.segments, it)
             assertEquals(29 + 31 + 30 + 33 + 3 * 120, workout.durationSec, it)
         }
 
         // Следующая серия начинается с числа, но это не время повтора
-        val twoSeries = assertIs<ParseResult.Success>(parser.parse("2x1000 по 4:00, 4:05, 4x100 по 15")).workout
+        val twoSeries = assertIs<ParseResult.Success>(parser.parse("2x1000 по 4:00, 4:05, 4x100 по 15", Language.RUSSIAN)).workout
         assertEquals(listOf(Segment(2, 1000, 240, 245, 0, listOf(240, 245)), Segment(4, 100, 15, 15)), twoSeries.segments)
     }
 
@@ -135,6 +136,6 @@ class FakeWorkoutParserTest {
             // Невозможный или противоречивый темп
             "10 км за 5 минут", "1 км за 40 минут", "10 км за 55 минут по 4:00", "0 км за 30 минут",
             "999 км за 999 минут", "99999999999 км за 30 минут",
-        ).forEach { assertIs<ParseResult.Failure>(parser.parse(it), it) }
+        ).forEach { assertIs<ParseResult.Failure>(parser.parse(it, Language.RUSSIAN), it) }
     }
 }

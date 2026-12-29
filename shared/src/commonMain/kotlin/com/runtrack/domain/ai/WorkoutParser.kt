@@ -1,5 +1,7 @@
 package com.runtrack.domain.ai
 
+import com.runtrack.i18n.Language
+
 /**
  * Порт ИИ: превращает фразу бегуна в тренировку.
  *
@@ -7,5 +9,6 @@ package com.runtrack.domain.ai
  * Ollama или облако), решает внешний слой, поэтому модель меняется без правок в домене.
  */
 interface WorkoutParser {
-    suspend fun parse(text: String): ParseResult
+    /** [language] язык интерфейса. Это подсказка: бегун может написать и на другом. */
+    suspend fun parse(text: String, language: Language): ParseResult
 }

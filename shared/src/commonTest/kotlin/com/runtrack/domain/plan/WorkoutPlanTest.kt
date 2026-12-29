@@ -8,6 +8,7 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,30 +49,30 @@ class WorkoutPlanTest {
     @Test
     fun shortPhraseGetsDistanceFromPlan() {
         mapOf(
-            "Сделал 6 по 30" to "сделал 6x200 по 30",
-            "6 по 29, 30, 31" to "6x200 по 29, 30, 31",
-            "6: 29 30 31" to "6x200 по 29 30 31",
-            "6 из 8 по 30" to "6x200 по 30",
-            "6 раз по 30" to "6x200 по 30",
-            "все по 30" to "8x200 по 30",
-            "всё по 30" to "8x200 по 30",
-            "4 по 29 и 2 по 32" to "4x200 по 29 и 2x200 по 32",
-            "6 по 200 за 30" to "6x200 по 30",
-            "6 по 200 м по 30" to "6x200 по 30",
+            "Сделал 6 по 30" to "сделал 6x200: 30",
+            "6 по 29, 30, 31" to "6x200: 29, 30, 31",
+            "6: 29 30 31" to "6x200: 29 30 31",
+            "6 из 8 по 30" to "6x200: 30",
+            "6 раз по 30" to "6x200: 30",
+            "все по 30" to "8x200: 30",
+            "всё по 30" to "8x200: 30",
+            "4 по 29 и 2 по 32" to "4x200: 29 и 2x200: 32",
+            "6 по 200 за 30" to "6x200: 30",
+            "6 по 200 м по 30" to "6x200: 30",
             // Длина уже названа, или это вообще не отрезки
             "6x400 по 80" to "6x400 по 80",
             "10 км за 55 минут" to "10 км за 55 минут",
             // В плане 8, а не 10: пусть парсер откажет
             "6 из 10 по 30" to "6 из 10 по 30",
         ).forEach { (typed, expected) ->
-            assertEquals(expected, assertIs<ResultPhrase.Ready>(plan.completePhrase(typed), typed).text)
+            assertEquals(expected, assertIs<ResultPhrase.Ready>(plan.completePhrase(typed, Language.RUSSIAN), typed).text)
         }
     }
 
     @Test
     fun unclearPhraseIsExplained() {
-        assertIs<ResultPhrase.Problem>(ladder.completePhrase("2 по 90"))
-        assertIs<ResultPhrase.Problem>(plan.completePhrase("сделал 6 по 200"))
+        assertIs<ResultPhrase.Problem>(ladder.completePhrase("2 по 90", Language.RUSSIAN))
+        assertIs<ResultPhrase.Problem>(plan.completePhrase("сделал 6 по 200", Language.RUSSIAN))
     }
 
     @Test

@@ -4,6 +4,8 @@ import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -28,9 +30,9 @@ class KtorWorkoutGatewayTest {
 
     @Test
     fun notUnderstoodPhraseKeepsServerReason() = runTest {
-        val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":"Не понял"}""")
+        val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":{"type":"unknown_number","number":"150"}}""")
 
-        assertEquals(ParseResult.Failure("Не понял"), gateway.parse("привет"))
+        assertEquals(ParseResult.Failure(AppError.UnknownNumber("150")), gateway.parse("привет", Language.RUSSIAN))
     }
 
     @Test
@@ -39,7 +41,7 @@ class KtorWorkoutGatewayTest {
 
         val offline = KtorWorkoutGateway("http://test", HttpClient(MockEngine { error("нет сети") }))
         assertIs<GatewayResult.Failure>(offline.loadAll())
-        assertIs<ParseResult.Failure>(offline.parse("6x200 по 29"))
+        assertIs<ParseResult.Failure>(offline.parse("6x200 по 29", Language.RUSSIAN))
         assertIs<GpxImportResult.Failure>(offline.importTrack(TrackFormat.GPX, ByteArray(1)))
     }
 
@@ -52,9 +54,9 @@ class KtorWorkoutGatewayTest {
 
     @Test
     fun rejectedGpxKeepsServerReason() = runTest {
-        val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":"Не GPX"}""")
+        val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":{"type":"not_gpx"}}""")
 
-        assertEquals(GpxImportResult.Failure("Не GPX"), gateway.importTrack(TrackFormat.GPX, ByteArray(1)))
+        assertEquals(GpxImportResult.Failure(AppError.NotGpx), gateway.importTrack(TrackFormat.GPX, ByteArray(1)))
     }
 
     private fun gateway(status: HttpStatusCode, body: String) = KtorWorkoutGateway(

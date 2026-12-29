@@ -2,6 +2,7 @@ package com.runtrack.domain.gpx
 
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.error.AppError
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -27,9 +28,10 @@ sealed interface GpxImportResult {
 
     @Serializable
     @SerialName("failure")
-    data class Failure(val reason: String) : GpxImportResult
+    data class Failure(val reason: AppError) : GpxImportResult
 }
 
+/** Те же границы называет текст ошибки на экране. */
 private val MAX_DURATION = 48.hours
 
 /** Больше за двое суток не пробегал никто. */
@@ -44,24 +46,24 @@ private val GPS_EPOCH = Instant.parse("1980-01-06T00:00:00Z")
 /** Считает итоги пробежки. [now] приходит параметром, чтобы тесты не зависели от текущей даты. */
 fun summarizeTrack(segments: List<TrackSegment>, now: Instant = Clock.System.now()): GpxImportResult {
     val points = segments.flatMap { it.points }
-    if (points.size < 2) return GpxImportResult.Failure("В файле нет записи пробежки")
+    if (points.size < 2) return GpxImportResult.Failure(AppError.GpxNoRun)
     if (points.zipWithNext().any { (previous, next) -> next.time < previous.time }) {
-        return GpxImportResult.Failure("В файле перепутано время точек")
+        return GpxImportResult.Failure(AppError.GpxTimeDisorder)
     }
 
     val startedAt = points.first().time
     // Сутки запаса: часы на устройстве могут немного спешить
-    if (startedAt !in GPS_EPOCH..now + 1.days) return GpxImportResult.Failure("В файле неверная дата пробежки")
+    if (startedAt !in GPS_EPOCH..now + 1.days) return GpxImportResult.Failure(AppError.GpxWrongDate)
 
     val duration = segments.fold(Duration.ZERO) { total, segment -> total + segment.duration }
-    if (duration > MAX_DURATION) return GpxImportResult.Failure("Запись длиннее двух суток")
+    if (duration > MAX_DURATION) return GpxImportResult.Failure(AppError.GpxTooLong)
 
     val distanceMeters = segments.sumOf { it.distanceMeters }
     val durationSec = duration.inWholeSeconds.toInt()
-    if (distanceMeters < 1 || durationSec < 1) return GpxImportResult.Failure("В файле нет движения")
-    if (distanceMeters > MAX_DISTANCE_METERS) return GpxImportResult.Failure("Дистанция больше 500 км")
+    if (distanceMeters < 1 || durationSec < 1) return GpxImportResult.Failure(AppError.GpxNoMovement)
+    if (distanceMeters > MAX_DISTANCE_METERS) return GpxImportResult.Failure(AppError.GpxTooFar)
     if (durationSec * 1000.0 / distanceMeters < FASTEST_PACE_SEC_PER_KM) {
-        return GpxImportResult.Failure("Слишком быстро для бега. Проверьте, что в файле пробежка")
+        return GpxImportResult.Failure(AppError.GpxTooFast)
     }
     return GpxImportResult.Success(ImportedRun(startedAt, distanceMeters.roundToInt(), durationSec))
 }

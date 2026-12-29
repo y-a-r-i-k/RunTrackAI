@@ -1,6 +1,7 @@
 package com.runtrack.auth
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.error.AppError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -36,10 +37,10 @@ class AuthControllerTest {
     @Test
     fun failedSignInShowsReason() = runTest {
         controller.restore()
-        gateway.failure = GatewayResult.Failure("Неверная почта или пароль")
+        gateway.failure = GatewayResult.Failure(AppError.WrongCredentials)
         controller.signIn("anna@example.com", "wrong")
 
-        assertEquals(AuthState.SignedOut("Неверная почта или пароль"), controller.state.value)
+        assertEquals(AuthState.SignedOut(AppError.WrongCredentials), controller.state.value)
     }
 
     @Test
@@ -47,9 +48,9 @@ class AuthControllerTest {
         gateway.current = anna
         controller.restore()
 
-        gateway.failure = GatewayResult.Failure("нет сети")
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
         controller.signOut()
-        assertEquals(AuthState.SignedIn(anna, "нет сети"), controller.state.value)
+        assertEquals(AuthState.SignedIn(anna, AppError.NoConnection), controller.state.value)
 
         gateway.failure = null
         controller.signOut()

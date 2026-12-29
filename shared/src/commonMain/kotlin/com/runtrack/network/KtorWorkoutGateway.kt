@@ -6,6 +6,7 @@ import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
+import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
@@ -49,9 +50,9 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         }
     }
 
-    override suspend fun parse(text: String): ParseResult {
+    override suspend fun parse(text: String, language: Language): ParseResult {
         val result = request {
-            val response = client.postJson("$baseUrl/workouts/parse", ParseRequest(text))
+            val response = client.postJson("$baseUrl/workouts/parse", ParseRequest(text, language))
             when (response.status) {
                 // 422 значит «фразу не понял»: это тоже нормальный ParseResult с причиной внутри
                 HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity ->

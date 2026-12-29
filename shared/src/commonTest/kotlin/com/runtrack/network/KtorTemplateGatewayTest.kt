@@ -3,6 +3,8 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -27,7 +29,7 @@ class KtorTemplateGatewayTest {
     fun loadsBuiltInAndOwnTemplates() = runTest {
         val gateway = gateway(HttpStatusCode.OK, """{"builtIn":[],"own":[$easy]}""")
 
-        val result = assertIs<GatewayResult.Success<TemplateLibrary>>(gateway.loadTemplates())
+        val result = assertIs<GatewayResult.Success<TemplateLibrary>>(gateway.loadTemplates(Language.ENGLISH))
         assertEquals(1200, result.value.own.single().steps.single().amount)
     }
 
@@ -42,9 +44,9 @@ class KtorTemplateGatewayTest {
 
     @Test
     fun saveShowsServerReason() = runTest {
-        val gateway = gateway(HttpStatusCode.Conflict, """{"error":"Своих шаблонов слишком много"}""")
+        val gateway = gateway(HttpStatusCode.Conflict, """{"error":{"type":"too_many_templates"}}""")
 
-        assertEquals(GatewayResult.Failure("Своих шаблонов слишком много"), gateway.save(Json.decodeFromString(easy)))
+        assertEquals(GatewayResult.Failure(AppError.TooManyTemplates), gateway.save(Json.decodeFromString(easy)))
     }
 
     @Test
@@ -56,7 +58,7 @@ class KtorTemplateGatewayTest {
 
     @Test
     fun serverErrorBecomesFailure() = runTest {
-        assertIs<GatewayResult.Failure>(gateway(HttpStatusCode.InternalServerError, "{}").loadTemplates())
+        assertIs<GatewayResult.Failure>(gateway(HttpStatusCode.InternalServerError, "{}").loadTemplates(Language.ENGLISH))
     }
 
     private fun gateway(status: HttpStatusCode, body: String) = KtorTemplateGateway(

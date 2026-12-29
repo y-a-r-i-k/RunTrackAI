@@ -3,12 +3,14 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.i18n.Language
 import com.runtrack.templates.TemplateGateway
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -18,8 +20,8 @@ class KtorTemplateGateway(private val baseUrl: String, httpClient: HttpClient) :
 
     private val client = httpClient.config { install(ContentNegotiation) { json() } }
 
-    override suspend fun loadTemplates(): GatewayResult<TemplateLibrary> = request {
-        val response = client.get("$baseUrl/templates")
+    override suspend fun loadTemplates(language: Language): GatewayResult<TemplateLibrary> = request {
+        val response = client.get("$baseUrl/templates") { parameter("language", language.code) }
         if (response.status.isSuccess()) GatewayResult.Success(response.body()) else response.toFailure()
     }
 

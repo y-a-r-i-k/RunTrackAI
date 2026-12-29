@@ -4,6 +4,7 @@ import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
+import com.runtrack.error.AppError
 
 /**
  * Порт к серверу: всё, что нужно дневнику, без знания о HTTP.
@@ -22,5 +23,5 @@ interface WorkoutGateway : WorkoutParser {
 /** Недоступный сервер для клиента обычная ситуация, поэтому это значение, а не исключение. */
 sealed interface GatewayResult<out T> {
     data class Success<T>(val value: T) : GatewayResult<T>
-    data class Failure(val reason: String) : GatewayResult<Nothing>
+    data class Failure(val reason: AppError) : GatewayResult<Nothing>
 }
