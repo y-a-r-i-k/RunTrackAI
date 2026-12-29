@@ -1,45 +1,34 @@
 package com.runtrack.app
 
-import com.runtrack.domain.statistics.StatisticsPeriod
+import com.runtrack.app.i18n.Strings
 import com.runtrack.domain.statistics.WeekStatistics
+import com.runtrack.i18n.formatDayAndMonth
 import kotlin.math.absoluteValue
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.number
-
-internal fun StatisticsPeriod.title(): String = when (this) {
-    StatisticsPeriod.MONTH -> "4 недели"
-    StatisticsPeriod.QUARTER -> "12 недель"
-    StatisticsPeriod.HALF_YEAR -> "26 недель"
-}
 
 /** 45 000 → «12 ч 30 мин». Секунды в сумме за недели только мешают. */
-internal fun formatHours(totalSec: Long): String {
-    val minutes = (totalSec + 30) / 60
-    return if (minutes < 60) "$minutes мин" else "${minutes / 60} ч ${minutes % 60} мин"
+internal fun Strings.formatHours(totalSec: Long): String {
+    val total = (totalSec + 30) / 60
+    return if (total < 60) "$total $minutes" else "${total / 60} $hours ${total % 60} $minutes"
 }
 
 /** 330 → «5:30». Без часов: темп всегда читают в минутах на километр. */
 internal fun formatPace(secPerKm: Long): String = "${secPerKm / 60}:${(secPerKm % 60).toString().padStart(2, '0')}"
 
-/** 28 декабря → «28.12». */
-internal fun LocalDate.dayAndMonth(): String = "${day.twoDigits()}.${month.number.twoDigits()}"
-
-/** «28.12–03.01». */
-internal fun WeekStatistics.dates(): String = "${monday.dayAndMonth()}–${sunday.dayAndMonth()}"
+/** «28.12–03.01» или «Dec 28–Jan 3». */
+internal fun Strings.dates(week: WeekStatistics): String =
+    "${language.formatDayAndMonth(week.monday)}–${language.formatDayAndMonth(week.sunday)}"
 
 /** Изменение объёма словами, чтобы смысл не держался на одном знаке или цвете. */
-internal fun describeDistanceTrend(percent: Int?): String = when {
-    percent == null -> "сравнить пока не с чем"
-    percent > 0 -> "на $percent% больше, чем раньше"
-    percent < 0 -> "на ${percent.absoluteValue}% меньше, чем раньше"
-    else -> "столько же, сколько раньше"
+internal fun Strings.describeDistanceTrend(percent: Int?): String = when {
+    percent == null -> nothingToCompareYet
+    percent > 0 -> volumeMore(percent)
+    percent < 0 -> volumeLess(percent.absoluteValue)
+    else -> volumeSame
 }
 
-internal fun describePaceTrend(secPerKm: Long?): String = when {
-    secPerKm == null -> "сравнить пока не с чем"
-    secPerKm < 0 -> "на ${formatPace(secPerKm.absoluteValue)} быстрее, чем раньше"
-    secPerKm > 0 -> "на ${formatPace(secPerKm)} медленнее, чем раньше"
-    else -> "такой же, как раньше"
+internal fun Strings.describePaceTrend(secPerKm: Long?): String = when {
+    secPerKm == null -> nothingToCompareYet
+    secPerKm < 0 -> paceFaster(formatPace(secPerKm.absoluteValue))
+    secPerKm > 0 -> paceSlower(formatPace(secPerKm))
+    else -> paceSame
 }
-
-private fun Int.twoDigits(): String = toString().padStart(2, '0')

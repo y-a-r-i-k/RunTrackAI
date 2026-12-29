@@ -28,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.domain.template.StepUnit
 import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
+import com.runtrack.error.AppError
 import com.runtrack.templates.StepForm
 import com.runtrack.templates.TemplateEditor
 import com.runtrack.templates.TemplateForm
@@ -39,7 +41,7 @@ import com.runtrack.templates.TemplateForm
 @Composable
 internal fun TemplateFormScreen(
     editor: TemplateEditor,
-    error: String?,
+    error: AppError?,
     isBusy: Boolean,
     onChange: ((TemplateForm) -> TemplateForm) -> Unit,
     onSave: () -> Unit,
@@ -53,17 +55,17 @@ internal fun TemplateFormScreen(
     BackHandler(leave)
     if (isLeaving) {
         ConfirmDialog(
-            title = "Выйти без сохранения?",
-            text = "Введённое пропадёт.",
-            confirm = "Выйти",
+            title = strings.leaveQuestion,
+            text = strings.leaveWarning,
+            confirm = strings.leave,
             onConfirm = onClose,
             onDismiss = { isLeaving = false },
         )
     }
 
     TemplatesScaffold(
-        title = if (editor.isNew) "Новый шаблон" else "Изменить шаблон",
-        navigation = { TextButton(onClick = leave, enabled = !isBusy) { Text("Назад") } },
+        title = if (editor.isNew) strings.newTemplate else strings.editTemplate,
+        navigation = { TextButton(onClick = leave, enabled = !isBusy) { Text(strings.back) } },
     ) { contentModifier ->
         LazyColumn(
             // imePadding поднимает форму над клавиатурой телефона
@@ -85,14 +87,14 @@ internal fun TemplateFormScreen(
             }
             item {
                 OutlinedButton(onClick = { onChange { it.addStep() } }, enabled = form.canAddStep && !isBusy) {
-                    Text("Добавить шаг")
+                    Text(strings.addStep)
                 }
             }
             // Ошибка рядом с кнопкой: наверху длинной формы её не было бы видно
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    Button(onClick = onSave, enabled = !isBusy) { Text("Сохранить") }
+                    error?.let { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) }
+                    Button(onClick = onSave, enabled = !isBusy) { Text(strings.save) }
                 }
             }
         }
@@ -106,19 +108,19 @@ private fun MainFields(form: TemplateForm, onChange: ((TemplateForm) -> Template
             value = form.title,
             onValueChange = { text -> onChange { it.withTitle(text) } },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Название") },
+            label = { Text(strings.templateTitle) },
             singleLine = true,
         )
         OutlinedTextField(
             value = form.description,
             onValueChange = { text -> onChange { it.withDescription(text) } },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Описание, если нужно") },
+            label = { Text(strings.templateDescription) },
         )
-        Text("Вид", style = MaterialTheme.typography.labelLarge)
-        ChoiceChips(TemplateCategory.entries, form.category, { it.title() }) { category -> onChange { it.copy(category = category) } }
-        Text("Уровень", style = MaterialTheme.typography.labelLarge)
-        ChoiceChips(TemplateLevel.entries, form.level, { it.title() }) { level -> onChange { it.copy(level = level) } }
+        Text(strings.categoryLabel, style = MaterialTheme.typography.labelLarge)
+        ChoiceChips(TemplateCategory.entries, form.category, { strings.category(it) }) { category -> onChange { it.copy(category = category) } }
+        Text(strings.levelLabel, style = MaterialTheme.typography.labelLarge)
+        ChoiceChips(TemplateLevel.entries, form.level, { strings.level(it) }) { level -> onChange { it.copy(level = level) } }
     }
 }
 
@@ -134,22 +136,22 @@ private fun StepFields(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Шаг $number", style = MaterialTheme.typography.titleMedium)
+            Text(strings.step(number), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = step.title,
                 onValueChange = { text -> onChange { it.withTitle(text) } },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Что делать") },
-                placeholder = { Text("Лёгкий бег") },
+                label = { Text(strings.whatToDo) },
+                placeholder = { Text(strings.whatToDoExample) },
                 singleLine = true,
             )
-            ChoiceChips(StepUnit.entries, step.unit, { it.title() }) { unit -> onChange { it.withUnit(unit) } }
+            ChoiceChips(StepUnit.entries, step.unit, { strings.stepUnit(it) }) { unit -> onChange { it.withUnit(unit) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = step.amount,
                     onValueChange = { text -> onChange { it.withAmount(text) } },
                     modifier = Modifier.weight(1f),
-                    label = { Text(step.unit.amountLabel()) },
+                    label = { Text(strings.stepAmount(step.unit)) },
                     placeholder = { Text(if (step.unit == StepUnit.SECONDS) "1:30" else "200") },
                     singleLine = true,
                     // Для времени нужно двоеточие, а на цифровой клавиатуре его нет
@@ -159,7 +161,7 @@ private fun StepFields(
                     value = step.reps,
                     onValueChange = { text -> onChange { it.withReps(text) } },
                     modifier = Modifier.weight(1f),
-                    label = { Text("Повторов") },
+                    label = { Text(strings.repsLabel) },
                     singleLine = true,
                     keyboardOptions = NumberKeyboard,
                 )
@@ -169,7 +171,7 @@ private fun StepFields(
                     value = step.rest,
                     onValueChange = { text -> onChange { it.withRest(text) } },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Отдых между повторами, мин:сек") },
+                    label = { Text(strings.restBetweenReps) },
                     placeholder = { Text("1:30") },
                     singleLine = true,
                 )
@@ -178,12 +180,12 @@ private fun StepFields(
                 value = step.hint,
                 onValueChange = { text -> onChange { it.withHint(text) } },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Подсказка, если нужна") },
+                label = { Text(strings.hintLabel) },
             )
             FlowRow {
-                TextButton(onClick = { onMove(-1) }, enabled = !isFirst) { Text("Выше") }
-                TextButton(onClick = { onMove(1) }, enabled = !isLast) { Text("Ниже") }
-                TextButton(onClick = onRemove, enabled = !(isFirst && isLast)) { Text("Убрать шаг") }
+                TextButton(onClick = { onMove(-1) }, enabled = !isFirst) { Text(strings.moveUp) }
+                TextButton(onClick = { onMove(1) }, enabled = !isLast) { Text(strings.moveDown) }
+                TextButton(onClick = onRemove, enabled = !(isFirst && isLast)) { Text(strings.removeStep) }
             }
         }
     }
@@ -192,7 +194,7 @@ private fun StepFields(
 private val NumberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 @Composable
-private fun <T> ChoiceChips(options: List<T>, selected: T, title: (T) -> String, onSelect: (T) -> Unit) {
+private fun <T> ChoiceChips(options: List<T>, selected: T, title: @Composable (T) -> String, onSelect: (T) -> Unit) {
     // FlowRow переносит варианты на новую строку, если экран узкий
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
@@ -208,6 +210,6 @@ internal fun ConfirmDialog(title: String, text: String, confirm: String, onConfi
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
     )
 }

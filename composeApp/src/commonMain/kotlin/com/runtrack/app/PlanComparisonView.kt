@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.plan.DistanceComparison
 import com.runtrack.domain.plan.comparePlan
@@ -20,26 +21,28 @@ import com.runtrack.domain.plan.comparePlan
 internal fun PlanComparisonView(workout: Workout) {
     val plan = workout.plan ?: return
     val comparison = workout.comparePlan() ?: return
+    val words = strings
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("План: ${plan.title}", style = MaterialTheme.typography.labelLarge)
+        Text(strings.plan(plan.title), style = MaterialTheme.typography.labelLarge)
         comparison.distances.forEach { DistanceResult(it) }
         if (comparison.extra.isNotEmpty()) {
-            Text("Сверх плана: ${comparison.extra.joinToString("; ") { it.describe() }}")
+            Text(words.beyondPlan(comparison.extra.joinToString("; ") { words.describe(it) }))
         }
     }
 }
 
 @Composable
 private fun DistanceResult(result: DistanceComparison) {
-    Text(result.doneTitle(), fontWeight = FontWeight.Bold)
+    val words = strings
+    Text(words.repsDone(result.distanceMeters, result.doneReps, result.plannedReps), fontWeight = FontWeight.Bold)
     LinearProgressIndicator(
         // Сделали больше плана: полоса просто полная
         progress = { (result.doneReps.toFloat() / result.plannedReps).coerceAtMost(1f) },
         modifier = Modifier.fillMaxWidth(),
     )
-    Text("По плану: ${result.planned.joinToString("; ") { it.describe() }}")
-    result.averageTitle()?.let { Text(it) }
+    Text(words.byPlan(result.planned.joinToString("; ") { words.describe(it) }))
+    words.averageTitle(result)?.let { Text(it) }
 
     val slowReps = result.slowReps
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -53,5 +56,5 @@ private fun DistanceResult(result: DistanceComparison) {
         }
     }
     // Словами, а не только цветом: цвет различают не все
-    result.paceTitle()?.let { Text(it) }
+    words.paceTitle(result)?.let { Text(it) }
 }

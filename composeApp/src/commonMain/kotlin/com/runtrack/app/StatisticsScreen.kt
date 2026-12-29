@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.domain.statistics.FigureRef
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -48,7 +49,7 @@ import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 
 /** Две вкладки раздела. Сравнение не зависит от периода, поэтому живёт отдельно от итогов. */
-internal enum class StatisticsView(val title: String) { TOTALS("Итоги"), COMPARISON("Раньше и сейчас") }
+internal enum class StatisticsView { TOTALS, COMPARISON }
 
 /** Раздел «Статистика»: итоги, динамика и графики по тренировкам из дневника. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,6 +79,8 @@ internal fun StatisticsScreen(
     var selectedWeek by remember(statistics.weeks) { mutableIntStateOf(statistics.weeks.lastIndex) }
     var openedFigure by remember { mutableStateOf<FigureRef?>(null) }
 
+    // Содержимое списка описывает обычная функция, а не composable, поэтому слова берём заранее
+    val words = strings
     val explanation = openedFigure?.let(statistics::explain)
     if (explanation != null) {
         BackHandler { openedFigure = null }
@@ -89,12 +92,12 @@ internal fun StatisticsScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text("Статистика") },
-                    actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+                    title = { Text(strings.statistics) },
+                    actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text(strings.refresh) } },
                 )
                 PrimaryTabRow(selectedTabIndex = view.ordinal) {
                     StatisticsView.entries.forEach { item ->
-                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(item.title) })
+                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(if (item == StatisticsView.TOTALS) strings.totals else strings.thenAndNow) })
                     }
                 }
             }
@@ -109,16 +112,16 @@ internal fun StatisticsScreen(
         ) {
             if (view == StatisticsView.TOTALS) item { PeriodFilter(period, onPeriodChange) }
             state.error?.let { error ->
-                item { Text(error, color = MaterialTheme.colorScheme.error) }
+                item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
             if (view == StatisticsView.COMPARISON) {
-                comparisonItems(comparisons, isLoaded = !state.isBusy && state.error == null)
+                comparisonItems(words, comparisons, isLoaded = !state.isBusy && state.error == null)
             } else if (statistics.totals.workoutCount > 0) {
                 item { Summary(statistics, onExplain = { openedFigure = it }) }
                 item { Charts(statistics.weeks, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
                 item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
             } else if (!state.isBusy && state.error == null) {
-                item { Text("За этот период тренировок нет. Запишите пробежку в дневнике, и здесь появятся графики.") }
+                item { Text(strings.noWorkoutsInPeriod) }
             }
         }
     }
@@ -131,7 +134,7 @@ private fun PeriodFilter(selected: StatisticsPeriod, onChange: (StatisticsPeriod
             FilterChip(
                 selected = period == selected,
                 onClick = { onChange(period) },
-                label = { Text(period.title()) },
+                label = { Text(strings.period(period)) },
             )
         }
     }
@@ -144,28 +147,28 @@ private fun Summary(statistics: TrainingStatistics, onExplain: (FigureRef) -> Un
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Figure(
-                label = "Объём",
-                value = formatDistance(totals.distanceMeters),
-                trend = describeDistanceTrend(trend.distancePercent),
+                label = strings.volume,
+                value = strings.formatDistance(totals.distanceMeters),
+                trend = strings.describeDistanceTrend(trend.distancePercent),
                 onValueClick = { onExplain(FigureRef.Distance()) },
                 // Когда сравнивать не с чем, то и объяснять нечего
                 onTrendClick = trend.distancePercent?.let { { onExplain(FigureRef.DistanceChange) } },
             )
             totals.paceSecPerKm?.let { pace ->
                 Figure(
-                    label = "Средний темп",
-                    value = "${formatPace(pace)} мин/км",
-                    trend = describePaceTrend(trend.paceSecPerKm),
+                    label = strings.averagePace,
+                    value = "${formatPace(pace)} ${strings.minutesPerKilometer}",
+                    trend = strings.describePaceTrend(trend.paceSecPerKm),
                     onValueClick = { onExplain(FigureRef.Pace()) },
                     onTrendClick = trend.paceSecPerKm?.let { { onExplain(FigureRef.PaceChange) } },
                 )
             }
             ExplainableText(
-                "Тренировок: ${totals.workoutCount}, время: ${formatHours(totals.durationSec)}",
+                strings.workoutsAndTime(totals.workoutCount, strings.formatHours(totals.durationSec)),
                 onClick = { onExplain(FigureRef.Duration()) },
             )
             Text(
-                "Нажмите на подчёркнутое число, чтобы увидеть формулу и тренировки, из которых оно получено.",
+                strings.tapNumberHint,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -193,7 +196,7 @@ private fun ExplainableText(
     val clickable = if (onClick == null) {
         Modifier
     } else {
-        Modifier.clickable(onClickLabel = "Показать расчёт", role = Role.Button, onClick = onClick)
+        Modifier.clickable(onClickLabel = strings.showCalculation, role = Role.Button, onClick = onClick)
     }
     Text(
         text,
@@ -217,8 +220,8 @@ private fun Charts(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ChartCard(
-            title = "Объём по неделям, км",
-            selection = "${week.dates()}: ${formatDistance(week.totals.distanceMeters)}",
+            title = strings.volumeByWeek,
+            selection = "${strings.dates(week)}: ${strings.formatDistance(week.totals.distanceMeters)}",
             onExplain = { onExplain(FigureRef.Distance(week.monday)) }.takeIf { week.totals.workoutCount > 0 },
         ) {
             DistanceChart(weeks, selected, onSelect)
@@ -226,8 +229,8 @@ private fun Charts(
         if (weeks.any { it.totals.paceSecPerKm != null }) {
             val pace = week.totals.paceSecPerKm
             ChartCard(
-                title = "Темп, мин/км (выше значит быстрее)",
-                selection = "${week.dates()}: ${pace?.let { "${formatPace(it)} мин/км" } ?: "нет данных"}",
+                title = strings.paceByWeek,
+                selection = "${strings.dates(week)}: ${pace?.let { "${formatPace(it)} ${strings.minutesPerKilometer}" } ?: strings.noData}",
                 onExplain = pace?.let { { onExplain(FigureRef.Pace(week.monday)) } },
             ) {
                 PaceChart(weeks, selected, onSelect)
@@ -252,14 +255,14 @@ private fun ChartCard(title: String, selection: String, onExplain: (() -> Unit)?
 private fun WeekTable(weeks: List<WeekStatistics>, onExplain: (FigureRef) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            TableRow("Неделя", MaterialTheme.typography.labelLarge, Cell("Объём"), Cell("Время"), Cell("Темп"))
+            TableRow(strings.week, MaterialTheme.typography.labelLarge, Cell(strings.volume), Cell(strings.time), Cell(strings.pace))
             weeks.asReversed().filter { it.totals.workoutCount > 0 }.forEach { week ->
                 val pace = week.totals.paceSecPerKm
                 TableRow(
-                    week.dates(),
+                    strings.dates(week),
                     MaterialTheme.typography.bodyMedium,
-                    Cell(formatDistance(week.totals.distanceMeters)) { onExplain(FigureRef.Distance(week.monday)) },
-                    Cell(formatHours(week.totals.durationSec)) { onExplain(FigureRef.Duration(week.monday)) },
+                    Cell(strings.formatDistance(week.totals.distanceMeters)) { onExplain(FigureRef.Distance(week.monday)) },
+                    Cell(strings.formatHours(week.totals.durationSec)) { onExplain(FigureRef.Duration(week.monday)) },
                     if (pace == null) Cell("–") else Cell(formatPace(pace)) { onExplain(FigureRef.Pace(week.monday)) },
                 )
             }
