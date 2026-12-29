@@ -8,18 +8,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.runtrack.domain.template.TemplateLevel
@@ -35,6 +42,10 @@ internal fun TemplatesScreen(
     onOpen: (WorkoutTemplate) -> Unit,
     onClose: () -> Unit,
     onRefresh: () -> Unit,
+    onCreate: () -> Unit,
+    onEdit: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     // Создаём здесь, а не в списке: после возврата из шаблона прокрутка останется на месте
     val listState = rememberLazyListState()
@@ -42,7 +53,7 @@ internal fun TemplatesScreen(
 
     if (opened != null) {
         BackHandler(onClose)
-        TemplateDetails(opened, onClose)
+        TemplateDetails(opened, state.isOpenedOwn, state.isBusy, state.error, onClose, onEdit, onCopy, onDelete)
         return
     }
 
@@ -60,14 +71,20 @@ internal fun TemplatesScreen(
             state.error?.let { error ->
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
             }
-            if (state.visibleTemplates.isEmpty() && !state.isBusy && state.error == null) {
-                item { Text("Для этого уровня шаблонов пока нет") }
-            }
-            items(state.visibleTemplates, key = { it.id }) { template ->
-                Card(onClick = { onOpen(template) }, modifier = Modifier.fillMaxWidth()) {
-                    TemplateSummary(template, Modifier.padding(16.dp))
-                }
-            }
+            item { Button(onClick = onCreate, enabled = !state.isBusy) { Text("Создать шаблон") } }
+            templateGroup("Мои", state.visibleOwn, onOpen)
+            templateGroup("Готовые", state.visibleBuiltIn, onOpen)
+        }
+    }
+}
+
+private fun LazyListScope.templateGroup(title: String, templates: List<WorkoutTemplate>, onOpen: (WorkoutTemplate) -> Unit) {
+    // Заголовок над пустым местом только сбивал бы с толку
+    if (templates.isEmpty()) return
+    item { Text(title, style = MaterialTheme.typography.titleLarge) }
+    items(templates, key = { it.id }) { template ->
+        Card(onClick = { onOpen(template) }, modifier = Modifier.fillMaxWidth()) {
+            TemplateSummary(template, Modifier.padding(16.dp))
         }
     }
 }
@@ -96,7 +113,30 @@ private fun TemplateSummary(template: WorkoutTemplate, modifier: Modifier = Modi
 }
 
 @Composable
-private fun TemplateDetails(template: WorkoutTemplate, onClose: () -> Unit) {
+private fun TemplateDetails(
+    template: WorkoutTemplate,
+    isOwn: Boolean,
+    isBusy: Boolean,
+    error: String?,
+    onClose: () -> Unit,
+    onEdit: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var isDeleting by remember { mutableStateOf(false) }
+    if (isDeleting) {
+        ConfirmDialog(
+            title = "Удалить шаблон?",
+            text = "Вернуть его будет нельзя.",
+            confirm = "Удалить",
+            onConfirm = {
+                isDeleting = false
+                onDelete()
+            },
+            onDismiss = { isDeleting = false },
+        )
+    }
+
     TemplatesScaffold(
         title = template.title,
         navigation = { TextButton(onClick = onClose) { Text("Назад") } },
@@ -112,6 +152,16 @@ private fun TemplateDetails(template: WorkoutTemplate, onClose: () -> Unit) {
                     Text(template.summary(), style = MaterialTheme.typography.bodySmall)
                 }
             }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isOwn) {
+                        Button(onClick = onEdit, enabled = !isBusy) { Text("Изменить") }
+                        OutlinedButton(onClick = { isDeleting = true }, enabled = !isBusy) { Text("Удалить") }
+                    }
+                    OutlinedButton(onClick = onCopy, enabled = !isBusy) { Text(if (isOwn) "Сделать копию" else "Скопировать к себе") }
+                }
+            }
+            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
             itemsIndexed(template.steps) { index, step -> StepCard(number = index + 1, step) }
         }
     }
@@ -130,7 +180,7 @@ private fun StepCard(number: Int, step: TemplateStep) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TemplatesScaffold(
+internal fun TemplatesScaffold(
     title: String,
     navigation: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},

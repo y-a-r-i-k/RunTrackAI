@@ -23,6 +23,18 @@ internal fun TemplateCategory.title(): String = when (this) {
     TemplateCategory.TEMPO -> "Темповая"
 }
 
+internal fun StepUnit.title(): String = when (this) {
+    StepUnit.SECONDS -> "Время"
+    StepUnit.METERS -> "Расстояние"
+    StepUnit.TIMES -> "Число движений"
+}
+
+internal fun StepUnit.amountLabel(): String = when (this) {
+    StepUnit.SECONDS -> "Минуты:секунды"
+    StepUnit.METERS -> "Метры"
+    StepUnit.TIMES -> "Сколько раз"
+}
+
 /** «Бег и ходьба · Начинающий · 28:30». */
 internal fun WorkoutTemplate.summary(): String =
     listOfNotNull(category.title(), level.title(), totalDurationSec()?.let { "всего ${formatDuration(it)}" })
