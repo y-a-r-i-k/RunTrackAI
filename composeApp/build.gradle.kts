@@ -47,7 +47,11 @@ kotlin {
             implementation(libs.compose.ui)
         }
         // Движок HTTP у каждой платформы свой, Ktor находит его сам
-        androidMain.dependencies { implementation(libs.ktor.client.cio) }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.cio)
+            // Отсюда берём обработку системной кнопки «Назад»
+            implementation(libs.androidx.activity.compose)
+        }
         wasmJsMain.dependencies { implementation(libs.ktor.client.js) }
     }
 }

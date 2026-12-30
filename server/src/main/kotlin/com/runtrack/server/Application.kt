@@ -7,6 +7,7 @@ import com.runtrack.server.auth.authRoutes
 import com.runtrack.server.auth.configureAuth
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
+import com.runtrack.server.templates.templateRoutes
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -57,6 +58,7 @@ fun Application.module(
         // Всё, что внутри, доступно только после входа
         authenticate {
             workoutRoutes(parser, storage.workouts)
+            templateRoutes(storage.templates)
         }
     }
 }

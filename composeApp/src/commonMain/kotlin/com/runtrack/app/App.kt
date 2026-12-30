@@ -14,8 +14,10 @@ import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
 import com.runtrack.network.KtorAuthGateway
+import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
+import com.runtrack.templates.TemplatesController
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.launch
 
@@ -44,30 +46,49 @@ fun App(serverUrl: String) {
             is AuthState.SignedIn -> {
                 // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
                 val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-                Diary(serverUrl, client, onSignOut = { scope.launch { auth.signOut() } })
+                SignedInContent(serverUrl, client, onSignOut = { scope.launch { auth.signOut() } })
                 current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
             }
         }
     }
 }
 
-/** После выхода исчезает вместе со своим состоянием, поэтому следующий пользователь не увидит чужой список. */
+/**
+ * Всё, что доступно после входа. Состояние разделов хранится здесь, выше вкладок, поэтому не теряется при переключении.
+ * После выхода исчезает вместе с ним, поэтому следующий пользователь не увидит чужой список.
+ */
 @Composable
-private fun Diary(serverUrl: String, client: HttpClient, onSignOut: () -> Unit) {
+private fun SignedInContent(serverUrl: String, client: HttpClient, onSignOut: () -> Unit) {
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client)) }
     val state by controller.state.collectAsState()
+    val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client)) }
+    val templatesState by templates.state.collectAsState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
+    LaunchedEffect(templates) { templates.refresh() }
 
-    DiaryScreen(
-        state = state,
-        onTextChange = controller::onTextChange,
-        onParse = { scope.launch { controller.parse() } },
-        onSave = { scope.launch { controller.saveDraft() } },
-        onDiscard = controller::discardDraft,
-        onRefresh = { scope.launch { controller.refresh() } },
-        onSignOut = onSignOut,
+    MainScreen(
+        diary = {
+            DiaryScreen(
+                state = state,
+                onTextChange = controller::onTextChange,
+                onParse = { scope.launch { controller.parse() } },
+                onSave = { scope.launch { controller.saveDraft() } },
+                onDiscard = controller::discardDraft,
+                onRefresh = { scope.launch { controller.refresh() } },
+                onSignOut = onSignOut,
+            )
+        },
+        templates = {
+            TemplatesScreen(
+                state = templatesState,
+                onLevelChange = templates::chooseLevel,
+                onOpen = templates::open,
+                onClose = templates::close,
+                onRefresh = { scope.launch { templates.refresh() } },
+            )
+        },
     )
 }
 
