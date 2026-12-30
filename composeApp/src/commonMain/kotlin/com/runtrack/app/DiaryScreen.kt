@@ -203,7 +203,7 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
                 Text(strings.workoutType(workout.type), style = MaterialTheme.typography.headlineSmall)
                 Text(strings.language.formatDate(workout.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Metric(strings.distanceKm, strings.language.formatRoundedKilometers(workout.distanceMeters.toLong()))
                 Metric(strings.time, formatDuration(workout.durationSec))
                 Metric("${strings.pace}, ${strings.minutesPerKilometer}", formatDuration(workout.paceSecPerKm))
