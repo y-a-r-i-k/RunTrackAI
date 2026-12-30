@@ -3,13 +3,19 @@ package com.runtrack.network
 import com.runtrack.diary.GatewayResult
 import com.runtrack.diary.WorkoutGateway
 import com.runtrack.domain.ai.ParseResult
+import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.model.Workout
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 
@@ -45,6 +51,24 @@ class KtorWorkoutGateway(private val baseUrl: String, httpClient: HttpClient) : 
         return when (result) {
             is GatewayResult.Success -> result.value
             is GatewayResult.Failure -> ParseResult.Failure(result.reason)
+        }
+    }
+
+    override suspend fun importTrack(format: TrackFormat, bytes: ByteArray): GpxImportResult {
+        val result = request {
+            val response = client.post("$baseUrl/workouts/import/${format.extension}") {
+                setBody(ByteArrayContent(bytes, ContentType.parse(format.contentType)))
+            }
+            when (response.status) {
+                // 422 значит «файл не подошёл», причина внутри результата
+                HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity ->
+                    GatewayResult.Success(response.body<GpxImportResult>())
+                else -> response.toFailure()
+            }
+        }
+        return when (result) {
+            is GatewayResult.Success -> result.value
+            is GatewayResult.Failure -> GpxImportResult.Failure(result.reason)
         }
     }
 }

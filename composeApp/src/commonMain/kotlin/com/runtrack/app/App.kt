@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
+import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
@@ -24,9 +25,12 @@ import kotlinx.coroutines.launch
 /**
  * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экраны о них не знают.
  * Адрес сервера приходит снаружи: из браузера и из эмулятора он выглядит по-разному.
+ *
+ * [pickGpxFile] открывает окно выбора файла, у каждой платформы оно своё. null значит, что импорта
+ * на платформе пока нет, и кнопка не показывается.
  */
 @Composable
-fun App(serverUrl: String) {
+fun App(serverUrl: String, pickGpxFile: (suspend () -> PickedFile?)? = null) {
     val httpClient = remember { createHttpClient() }
     val auth = remember(serverUrl) { AuthController(KtorAuthGateway(serverUrl, httpClient)) }
     val state by auth.state.collectAsState()
@@ -46,7 +50,7 @@ fun App(serverUrl: String) {
             is AuthState.SignedIn -> {
                 // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
                 val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-                SignedInContent(serverUrl, client, onSignOut = { scope.launch { auth.signOut() } })
+                SignedInContent(serverUrl, client, pickGpxFile, onSignOut = { scope.launch { auth.signOut() } })
                 current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
             }
         }
@@ -58,7 +62,12 @@ fun App(serverUrl: String) {
  * После выхода исчезает вместе с ним, поэтому следующий пользователь не увидит чужой список.
  */
 @Composable
-private fun SignedInContent(serverUrl: String, client: HttpClient, onSignOut: () -> Unit) {
+private fun SignedInContent(
+    serverUrl: String,
+    client: HttpClient,
+    pickGpxFile: (suspend () -> PickedFile?)?,
+    onSignOut: () -> Unit,
+) {
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client)) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client)) }
@@ -76,6 +85,11 @@ private fun SignedInContent(serverUrl: String, client: HttpClient, onSignOut: ()
                 onParse = { scope.launch { controller.parse() } },
                 onSave = { scope.launch { controller.saveDraft() } },
                 onDiscard = controller::discardDraft,
+                onDraftTypeChange = controller::onDraftTypeChange,
+                // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
+                onImportGpx = pickGpxFile?.let { pick ->
+                    { scope.launch { pick()?.let { controller.importFile(it) } } }
+                },
                 onRefresh = { scope.launch { controller.refresh() } },
                 onSignOut = onSignOut,
             )

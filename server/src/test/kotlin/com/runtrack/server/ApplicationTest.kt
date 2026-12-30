@@ -1,5 +1,9 @@
 package com.runtrack.server
 
+import com.runtrack.domain.gpx.MAX_GPX_BYTES
+import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.server.gpx.gpx
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.options
 import io.ktor.client.request.header
@@ -7,8 +11,10 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.application.install
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.request.receive
@@ -109,6 +115,40 @@ class ApplicationTest {
     }
 
     @Test
+    fun gpxImportReturnsTotalsButSavesNothing() = serverTest {
+        val browser = signedInBrowser()
+        val response = browser.postGpx(gpx().encodeToByteArray())
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertContains(response.bodyAsText(), """"distanceMeters":1001,"durationSec":300""")
+        assertEquals("[]", browser.get("/workouts").bodyAsText())
+    }
+
+    @Test
+    fun gpxImportRejectsWrongTypeContentAndSize() = serverTest {
+        val browser = signedInBrowser()
+        val file = gpx().encodeToByteArray()
+        listOf("image/png", "application/x-msdownload", "application/zip", "text/xml", "application/octet-stream")
+            .forEach { assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, type = it).status, it) }
+        // Адреса для других форматов тоже закрыты, даже если внутри настоящий GPX
+        listOf("png", "exe", "fit", "zip").forEach {
+            assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, format = it).status, it)
+        }
+        assertEquals(HttpStatusCode.UnsupportedMediaType, browser.post("/workouts/import/gpx").status)
+
+        // Переименованный .exe с правильным Content-Type
+        val exe = "MZ".encodeToByteArray() + ByteArray(512)
+        assertEquals(HttpStatusCode.UnprocessableEntity, browser.postGpx(exe).status)
+
+        assertEquals(HttpStatusCode.PayloadTooLarge, browser.postGpx(ByteArray(MAX_GPX_BYTES + 1)).status)
+    }
+
+    @Test
+    fun gpxImportRequiresSignIn() = serverTest {
+        assertEquals(HttpStatusCode.Unauthorized, client.postGpx(gpx().encodeToByteArray()).status)
+    }
+
+    @Test
     fun browserMayCallApiOnlyFromWebClient() = serverTest {
         val allowed = preflight(DEFAULT_WEB_ORIGIN).headers
         assertEquals(DEFAULT_WEB_ORIGIN, allowed[HttpHeaders.AccessControlAllowOrigin])
@@ -123,4 +163,13 @@ class ApplicationTest {
             header(HttpHeaders.AccessControlRequestMethod, "POST")
             header(HttpHeaders.AccessControlRequestHeaders, "content-type")
         }
+
+    private suspend fun HttpClient.postGpx(
+        bytes: ByteArray,
+        type: String = TrackFormat.GPX.contentType,
+        format: String = "gpx",
+    ): HttpResponse = post("/workouts/import/$format") {
+        contentType(ContentType.parse(type))
+        setBody(bytes)
+    }
 }
