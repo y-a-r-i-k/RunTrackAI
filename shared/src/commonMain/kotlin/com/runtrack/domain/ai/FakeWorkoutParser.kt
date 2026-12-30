@@ -14,11 +14,20 @@ class FakeWorkoutParser : WorkoutParser {
         val match = PATTERN.matchEntire(text.trim())
             ?: return ParseResult.Failure("Не удалось разобрать текст. Пример: 6x200 по 29, отдых 2 мин")
 
+        return try {
+            ParseResult.Success(workoutFromSegments(WorkoutType.INTERVALS, listOf(toSegment(match))))
+        } catch (_: IllegalArgumentException) {
+            // Фраза понятна, но числа не прошли проверку в модели, например «99x99999 по 29»
+            ParseResult.Failure("Слишком большие числа. Проверьте отрезки и время")
+        }
+    }
+
+    private fun toSegment(match: MatchResult): Segment {
         val (reps, distance, timeFrom, timeTo, rest, restUnit) = match.destructured
         val firstTime = toSeconds(timeFrom)
         val secondTime = if (timeTo.isEmpty()) firstTime else toSeconds(timeTo)
 
-        val segment = Segment(
+        return Segment(
             reps = reps.toInt(),
             distanceMeters = distance.toInt(),
             timeSecMin = minOf(firstTime, secondTime),
@@ -29,7 +38,6 @@ class FakeWorkoutParser : WorkoutParser {
                 else -> rest.toInt()
             },
         )
-        return ParseResult.Success(workoutFromSegments(WorkoutType.INTERVALS, listOf(segment)))
     }
 
     /** «29» → 29, «3:30» → 210. */

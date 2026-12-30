@@ -9,6 +9,9 @@ import org.jetbrains.exposed.v1.datetime.timestampWithTimeZone
 
 internal object WorkoutsTable : Table("workouts") {
     val id = text("id")
+
+    // null у тренировок, сохранённых до появления аккаунтов
+    val ownerId = uuid("owner_id").references(UsersTable.id).nullable()
     val date = date("date")
     val type = varchar("type", 20)
     val distanceMeters = integer("distance_meters")
@@ -22,7 +25,7 @@ internal object WorkoutsTable : Table("workouts") {
 }
 
 internal object SegmentsTable : Table("workout_segments") {
-    val workoutId = text("workout_id")
+    val workoutId = text("workout_id") references WorkoutsTable.id
     val position = integer("position")
     val reps = integer("reps")
     val distanceMeters = integer("distance_meters")

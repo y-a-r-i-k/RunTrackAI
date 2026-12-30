@@ -16,6 +16,10 @@ dependencies {
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.server.cors)
+    // Проверка входа, ограничение числа попыток и размера запроса
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.rate.limit)
+    implementation(libs.ktor.server.body.limit)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.logback.classic)
 

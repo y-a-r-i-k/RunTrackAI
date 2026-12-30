@@ -3,6 +3,9 @@ package com.runtrack.domain.model
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
+// Не внутри класса: закрытый companion object мешает kotlinx.serialization найти сериализатор
+private val WORKOUT_ID = Regex("[A-Za-z0-9_-]{1,64}")
+
 @Serializable
 data class Workout(
     val id: String,
@@ -16,8 +19,12 @@ data class Workout(
 ) {
     // Проверка живёт в модели, чтобы неверные данные не прошли ни из HTTP-запроса, ни из ответа LLM
     init {
-        require(distanceMeters > 0) { "Дистанция должна быть больше нуля" }
-        require(durationSec > 0) { "Время должно быть больше нуля" }
+        // id приходит от клиента, поэтому разрешаем только безопасные символы
+        require(WORKOUT_ID.matches(id)) { "Недопустимый id тренировки" }
+        require(date.year in 1970..2100) { "Недопустимая дата тренировки" }
+        require(distanceMeters in 1..1_000_000) { "Дистанция должна быть от 1 м до 1000 км" }
+        require(durationSec in 1..2_592_000) { "Время должно быть от 1 секунды до 30 суток" }
+        require(segments.size <= 50) { "В тренировке может быть не больше 50 серий" }
         require(feeling == null || feeling in 1..5) { "Самочувствие должно быть от 1 до 5" }
     }
 }

@@ -2,12 +2,16 @@ package com.runtrack.server
 
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.server.ai.createWorkoutParser
-import com.runtrack.server.repository.WorkoutRepository
-import com.runtrack.server.repository.createWorkoutRepository
+import com.runtrack.server.auth.AuthService
+import com.runtrack.server.auth.authRoutes
+import com.runtrack.server.auth.configureAuth
+import com.runtrack.server.repository.Storage
+import com.runtrack.server.repository.createStorage
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
+import io.ktor.server.auth.authenticate
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -19,9 +23,9 @@ fun main() {
     val port = System.getenv("PORT")?.toInt() ?: 8080
     val parser = createWorkoutParser(System.getenv())
     val webOrigin = System.getenv("WEB_ORIGIN") ?: DEFAULT_WEB_ORIGIN
-    val repository = createWorkoutRepository(System.getenv())
+    val storage = createStorage(System.getenv())
 
-    embeddedServer(Netty, port = port) { module(parser, repository, webOrigin) }.start(wait = true)
+    embeddedServer(Netty, port = port) { module(parser, storage, webOrigin) }.start(wait = true)
 }
 
 /** Адрес Web-клиента при локальном запуске. */
@@ -30,19 +34,29 @@ const val DEFAULT_WEB_ORIGIN = "http://localhost:8081"
 // Зависимости приходят параметрами, поэтому в тестах их легко подменить
 fun Application.module(
     parser: WorkoutParser,
-    repository: WorkoutRepository,
+    storage: Storage,
     webOrigin: String = DEFAULT_WEB_ORIGIN,
+    authService: AuthService = AuthService(storage.accounts),
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
     install(CORS) {
         allowOrigins { it == webOrigin }
         allowHeader(HttpHeaders.ContentType)
+        // Без этого браузер не отправит серверу cookie со входом
+        allowCredentials = true
     }
     install(ContentNegotiation) { json() }
     configureErrorHandling()
+    configureSecurityHeaders()
+    configureAuth(authService)
     routing {
+        limitBodySize()
         healthRoutes()
-        workoutRoutes(parser, repository)
+        authRoutes(authService, secureCookie = webOrigin.startsWith("https://"))
+        // Всё, что внутри, доступно только после входа
+        authenticate {
+            workoutRoutes(parser, storage.workouts)
+        }
     }
 }

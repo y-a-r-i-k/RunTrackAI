@@ -3,7 +3,9 @@ package com.runtrack.server
 import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.model.Workout
+import com.runtrack.network.ErrorResponse
 import com.runtrack.network.ParseRequest
+import com.runtrack.server.auth.userId
 import com.runtrack.server.repository.WorkoutRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -21,14 +23,18 @@ fun Route.healthRoutes() {
     get("/health") { call.respond(HealthResponse("ok")) }
 }
 
+/** Подключается внутри authenticate { }: каждый работает только со своими тренировками. */
 fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository) {
     route("/workouts") {
-        get { call.respond(repository.findAll()) }
+        get { call.respond(repository.findAll(call.userId())) }
 
         post {
             val workout = call.receive<Workout>()
-            repository.save(workout)
-            call.respond(HttpStatusCode.Created, workout)
+            if (repository.save(call.userId(), workout)) {
+                call.respond(HttpStatusCode.Created, workout)
+            } else {
+                call.respond(HttpStatusCode.Conflict, ErrorResponse("Тренировка с таким id уже существует"))
+            }
         }
 
         // Только разбирает, но не сохраняет: бегун сначала проверяет, верно ли его поняли
