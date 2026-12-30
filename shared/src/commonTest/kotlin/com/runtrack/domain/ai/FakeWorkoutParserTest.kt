@@ -106,12 +106,30 @@ class FakeWorkoutParserTest {
     }
 
     @Test
+    fun parsesTimeOfEveryRep() = runTest {
+        listOf(
+            "4x200 по 29, 31, 30, 0:33, отдых 2 мин", "4x200: 29 31 30 33 отдых 2 мин",
+            "4x200 м по 29 сек, 31 сек, 30 сек и 33 сек с отдыхом 2 мин", "4x200 по 29/31/30/33, отдых 120 сек",
+        ).forEach {
+            val workout = assertIs<ParseResult.Success>(parser.parse(it), it).workout
+            assertEquals(listOf(Segment(4, 200, 29, 33, 120, listOf(29, 31, 30, 33))), workout.segments, it)
+            assertEquals(29 + 31 + 30 + 33 + 3 * 120, workout.durationSec, it)
+        }
+
+        // Следующая серия начинается с числа, но это не время повтора
+        val twoSeries = assertIs<ParseResult.Success>(parser.parse("2x1000 по 4:00, 4:05, 4x100 по 15")).workout
+        assertEquals(listOf(Segment(2, 1000, 240, 245, 0, listOf(240, 245)), Segment(4, 100, 15, 15)), twoSeries.segments)
+    }
+
+    @Test
     fun refusesInsteadOfGuessing() = runTest {
         listOf(
             "10 км", "за 55 минут", "10 км за", "вчера",
             // Лишнее число: часть тренировки потерялась бы
             "разминка 2 км, 6x200 по 29", "10 км за 55 минут, пульс 150", "5 км за 30 минут и 3 км за 20 минут",
             "116x200 по 29", "6x200 по 3:305",
+            // Перечислены не все времена или лишние
+            "6x200 по 29, 30, 31", "2x200 по 29, 30, 31", "6x200 по 29, пульс 150", "2x200 по 29, 5 км", "6x200 по 0:00",
             // Отдых в метрах, а не в минутах
             "6x200 по 29, отдых 200 м",
             // Невозможный или противоречивый темп

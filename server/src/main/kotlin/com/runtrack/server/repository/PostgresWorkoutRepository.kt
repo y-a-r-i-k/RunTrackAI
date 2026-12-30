@@ -3,6 +3,8 @@ package com.runtrack.server.repository
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.plan.PlannedSeries
+import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.server.auth.UserId
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -23,10 +25,18 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
             .orderBy(SegmentsTable.position)
             .groupBy({ it[SegmentsTable.workoutId] }, { it.toSegment() })
 
+        val planSeries = (WorkoutPlanSeriesTable innerJoin WorkoutsTable).select(WorkoutPlanSeriesTable.columns)
+            .where { WorkoutsTable.ownerId eq owner.value }
+            .orderBy(WorkoutPlanSeriesTable.position)
+            .groupBy({ it[WorkoutPlanSeriesTable.workoutId] }, { it.toPlannedSeries() })
+
         WorkoutsTable.selectAll()
             .where { WorkoutsTable.ownerId eq owner.value }
             .orderBy(WorkoutsTable.date to SortOrder.DESC, WorkoutsTable.createdAt to SortOrder.DESC)
-            .map { it.toWorkout(segments[it[WorkoutsTable.id]].orEmpty()) }
+            .map { row ->
+                val id = row[WorkoutsTable.id]
+                row.toWorkout(segments[id].orEmpty(), planSeries[id].orEmpty())
+            }
     }
 
     // Всё в одной транзакции: тренировка не может сохраниться без своих отрезков
@@ -41,6 +51,7 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
             it[distanceMeters] = workout.distanceMeters
             it[durationSec] = workout.durationSec
             it[feeling] = workout.feeling
+            it[planTitle] = workout.plan?.title
         }.insertedCount
         if (savedRows == 0) return@query false
 
@@ -54,16 +65,26 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
             this[SegmentsTable.timeSecMin] = segment.timeSecMin
             this[SegmentsTable.timeSecMax] = segment.timeSecMax
             this[SegmentsTable.restSec] = segment.restSec
+            this[SegmentsTable.repTimesSec] = segment.repTimesSec
+        }
+
+        WorkoutPlanSeriesTable.deleteWhere { workoutId eq workout.id }
+        WorkoutPlanSeriesTable.batchInsert(workout.plan?.series.orEmpty().withIndex()) { (index, series) ->
+            this[WorkoutPlanSeriesTable.workoutId] = workout.id
+            this[WorkoutPlanSeriesTable.position] = index
+            this[WorkoutPlanSeriesTable.reps] = series.reps
+            this[WorkoutPlanSeriesTable.distanceMeters] = series.distanceMeters
+            this[WorkoutPlanSeriesTable.restSec] = series.restSec
         }
         true
     }
 
-    // Отрезки база удалит сама: в V1 у них стоит ON DELETE CASCADE
+    // Отрезки и план база удалит сама: в миграциях у них стоит ON DELETE CASCADE
     override suspend fun delete(owner: UserId, id: String): Boolean = database.query {
         WorkoutsTable.deleteWhere { (WorkoutsTable.id eq id) and (ownerId eq owner.value) } > 0
     }
 
-    private fun ResultRow.toWorkout(segments: List<Segment>) = Workout(
+    private fun ResultRow.toWorkout(segments: List<Segment>, planSeries: List<PlannedSeries>) = Workout(
         id = this[WorkoutsTable.id],
         date = this[WorkoutsTable.date],
         type = WorkoutType.valueOf(this[WorkoutsTable.type]),
@@ -71,6 +92,15 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
         durationSec = this[WorkoutsTable.durationSec],
         segments = segments,
         feeling = this[WorkoutsTable.feeling],
+        // Серии прочитаны отдельным запросом. Если между двумя запросами тренировку сохранили, их ещё нет:
+        // тогда покажем её без плана, а не ответим ошибкой
+        plan = this[WorkoutsTable.planTitle]?.takeIf { planSeries.isNotEmpty() }?.let { WorkoutPlan(it, planSeries) },
+    )
+
+    private fun ResultRow.toPlannedSeries() = PlannedSeries(
+        reps = this[WorkoutPlanSeriesTable.reps],
+        distanceMeters = this[WorkoutPlanSeriesTable.distanceMeters],
+        restSec = this[WorkoutPlanSeriesTable.restSec],
     )
 
     private fun ResultRow.toSegment() = Segment(
@@ -79,5 +109,6 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
         timeSecMin = this[SegmentsTable.timeSecMin],
         timeSecMax = this[SegmentsTable.timeSecMax],
         restSec = this[SegmentsTable.restSec],
+        repTimesSec = this[SegmentsTable.repTimesSec],
     )
 }

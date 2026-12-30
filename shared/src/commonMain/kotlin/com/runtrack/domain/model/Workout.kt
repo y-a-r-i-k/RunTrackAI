@@ -1,5 +1,6 @@
 package com.runtrack.domain.model
 
+import com.runtrack.domain.plan.WorkoutPlan
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -24,6 +25,8 @@ data class Workout(
     val segments: List<Segment> = emptyList(),
     /** Самочувствие от 1 (тяжело) до 5 (легко). null, если бегун его не указал. */
     val feeling: Int? = null,
+    /** План, по которому бежали. null, если тренировку записали без плана. */
+    val plan: WorkoutPlan? = null,
 ) {
     // Проверка живёт в модели, чтобы неверные данные не прошли ни из HTTP-запроса, ни из ответа LLM
     init {
