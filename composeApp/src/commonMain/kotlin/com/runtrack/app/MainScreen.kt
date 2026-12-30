@@ -19,12 +19,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 /** Разделы приложения. Новый раздел добавляется сюда, и компилятор потребует дать ему экран. */
-internal enum class Section(val title: String) { DIARY("Дневник"), TEMPLATES("Тренировки") }
+internal enum class Section(val title: String) {
+    DIARY("Дневник"),
+    STATISTICS("Статистика"),
+    TEMPLATES("Тренировки"),
+}
 
 /** Каркас с вкладками внизу. О содержимом разделов не знает, их экраны приходят параметрами. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MainScreen(diary: @Composable () -> Unit, templates: @Composable () -> Unit) {
+internal fun MainScreen(
+    diary: @Composable () -> Unit,
+    statistics: @Composable () -> Unit,
+    templates: @Composable () -> Unit,
+) {
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
 
     Column {
@@ -32,6 +40,7 @@ internal fun MainScreen(diary: @Composable () -> Unit, templates: @Composable ()
         Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
             when (section) {
                 Section.DIARY -> diary()
+                Section.STATISTICS -> statistics()
                 Section.TEMPLATES -> templates()
             }
         }
