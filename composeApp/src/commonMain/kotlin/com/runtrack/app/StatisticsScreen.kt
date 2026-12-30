@@ -1,5 +1,6 @@
 package com.runtrack.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -20,16 +23,22 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.runtrack.diary.DiaryState
+import com.runtrack.domain.statistics.FigureRef
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.domain.statistics.TrainingStatistics
 import com.runtrack.domain.statistics.WeekStatistics
+import com.runtrack.domain.statistics.explain
 import com.runtrack.domain.statistics.trainingStatistics
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
@@ -50,6 +59,19 @@ internal fun StatisticsScreen(
         trainingStatistics(state.workouts, today, period)
     }
 
+    // Создаём здесь, а не в списке: после возврата из расчёта прокрутка и выбранная неделя останутся на месте
+    val listState = rememberLazyListState()
+    // Выбранная неделя общая для двух графиков: видно, как объём связан с темпом. Сначала это текущая
+    var selectedWeek by remember(statistics.weeks) { mutableIntStateOf(statistics.weeks.lastIndex) }
+    var openedFigure by remember { mutableStateOf<FigureRef?>(null) }
+
+    val explanation = openedFigure?.let(statistics::explain)
+    if (explanation != null) {
+        BackHandler { openedFigure = null }
+        ExplanationScreen(explanation, onClose = { openedFigure = null })
+        return
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -60,6 +82,7 @@ internal fun StatisticsScreen(
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -68,9 +91,9 @@ internal fun StatisticsScreen(
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
             }
             if (statistics.totals.workoutCount > 0) {
-                item { Summary(statistics) }
-                item { Charts(statistics.weeks) }
-                item { WeekTable(statistics.weeks) }
+                item { Summary(statistics, onExplain = { openedFigure = it }) }
+                item { Charts(statistics.weeks, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
+                item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
             } else if (!state.isBusy && state.error == null) {
                 item { Text("За этот период тренировок нет. Запишите пробежку в дневнике, и здесь появятся графики.") }
             }
@@ -92,18 +115,34 @@ private fun PeriodFilter(selected: StatisticsPeriod, onChange: (StatisticsPeriod
 }
 
 @Composable
-private fun Summary(statistics: TrainingStatistics) {
+private fun Summary(statistics: TrainingStatistics, onExplain: (FigureRef) -> Unit) {
     val totals = statistics.totals
+    val trend = statistics.trend
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure("Объём", formatDistance(totals.distanceMeters), describeDistanceTrend(statistics.trend.distancePercent))
+            Figure(
+                label = "Объём",
+                value = formatDistance(totals.distanceMeters),
+                trend = describeDistanceTrend(trend.distancePercent),
+                onValueClick = { onExplain(FigureRef.Distance()) },
+                // Когда сравнивать не с чем, то и объяснять нечего
+                onTrendClick = trend.distancePercent?.let { { onExplain(FigureRef.DistanceChange) } },
+            )
             totals.paceSecPerKm?.let { pace ->
-                Figure("Средний темп", "${formatPace(pace)} мин/км", describePaceTrend(statistics.trend.paceSecPerKm))
+                Figure(
+                    label = "Средний темп",
+                    value = "${formatPace(pace)} мин/км",
+                    trend = describePaceTrend(trend.paceSecPerKm),
+                    onValueClick = { onExplain(FigureRef.Pace()) },
+                    onTrendClick = trend.paceSecPerKm?.let { { onExplain(FigureRef.PaceChange) } },
+                )
             }
-            Text("Тренировок: ${totals.workoutCount}, время: ${formatHours(totals.durationSec)}")
+            ExplainableText(
+                "Тренировок: ${totals.workoutCount}, время: ${formatHours(totals.durationSec)}",
+                onClick = { onExplain(FigureRef.Duration()) },
+            )
             Text(
-                "Сравниваем с предыдущим периодом такой же длины. Темп считаем без интервальных тренировок: " +
-                    "в их время входит отдых.",
+                "Нажмите на подчёркнутое число, чтобы увидеть формулу и тренировки, из которых оно получено.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -111,39 +150,75 @@ private fun Summary(statistics: TrainingStatistics) {
 }
 
 @Composable
-private fun Figure(label: String, value: String, trend: String) {
+private fun Figure(label: String, value: String, trend: String, onValueClick: () -> Unit, onTrendClick: (() -> Unit)?) {
     Column {
         Text(label, style = MaterialTheme.typography.labelLarge)
-        Text(value, style = MaterialTheme.typography.headlineMedium)
-        Text(trend, style = MaterialTheme.typography.bodyMedium)
+        ExplainableText(value, style = MaterialTheme.typography.headlineMedium, onClick = onValueClick)
+        ExplainableText(trend, style = MaterialTheme.typography.bodyMedium, onClick = onTrendClick)
     }
 }
 
+/** Число, у которого можно посмотреть расчёт. Без [onClick] это обычный текст. */
 @Composable
-private fun Charts(weeks: List<WeekStatistics>) {
-    // Выбранная неделя общая для двух графиков: видно, как объём связан с темпом. Сначала это текущая
-    var selected by remember(weeks) { mutableIntStateOf(weeks.lastIndex) }
+private fun ExplainableText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    textAlign: TextAlign? = null,
+    onClick: (() -> Unit)?,
+) {
+    val clickable = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clickable(onClickLabel = "Показать расчёт", role = Role.Button, onClick = onClick)
+    }
+    Text(
+        text,
+        // Отступ внутри нажимаемой области, чтобы в число было легко попасть пальцем.
+        // У обычного текста он такой же: иначе график прыгал бы при переходе на неделю без тренировок
+        modifier.then(clickable).padding(vertical = 8.dp),
+        style = style,
+        textAlign = textAlign,
+        textDecoration = if (onClick == null) null else TextDecoration.Underline,
+    )
+}
+
+@Composable
+private fun Charts(
+    weeks: List<WeekStatistics>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onExplain: (FigureRef) -> Unit,
+) {
     val week = weeks[selected]
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChartCard("Объём по неделям, км", "${week.dates()}: ${formatDistance(week.totals.distanceMeters)}") {
-            DistanceChart(weeks, selected, onSelect = { selected = it })
+        ChartCard(
+            title = "Объём по неделям, км",
+            selection = "${week.dates()}: ${formatDistance(week.totals.distanceMeters)}",
+            onExplain = { onExplain(FigureRef.Distance(week.monday)) }.takeIf { week.totals.workoutCount > 0 },
+        ) {
+            DistanceChart(weeks, selected, onSelect)
         }
         if (weeks.any { it.totals.paceSecPerKm != null }) {
-            val pace = week.totals.paceSecPerKm?.let { "${formatPace(it)} мин/км" } ?: "нет данных"
-            ChartCard("Темп, мин/км (выше значит быстрее)", "${week.dates()}: $pace") {
-                PaceChart(weeks, selected, onSelect = { selected = it })
+            val pace = week.totals.paceSecPerKm
+            ChartCard(
+                title = "Темп, мин/км (выше значит быстрее)",
+                selection = "${week.dates()}: ${pace?.let { "${formatPace(it)} мин/км" } ?: "нет данных"}",
+                onExplain = pace?.let { { onExplain(FigureRef.Pace(week.monday)) } },
+            ) {
+                PaceChart(weeks, selected, onSelect)
             }
         }
     }
 }
 
 @Composable
-private fun ChartCard(title: String, selection: String, chart: @Composable () -> Unit) {
+private fun ChartCard(title: String, selection: String, onExplain: (() -> Unit)?, chart: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(selection)
+            ExplainableText(selection, onClick = onExplain)
             chart()
         }
     }
@@ -151,29 +226,36 @@ private fun ChartCard(title: String, selection: String, chart: @Composable () ->
 
 /** Те же числа текстом: их прочитает программа для незрячих, а нарисованный график она не видит. */
 @Composable
-private fun WeekTable(weeks: List<WeekStatistics>) {
+private fun WeekTable(weeks: List<WeekStatistics>, onExplain: (FigureRef) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TableRow("Неделя", "Объём", "Время", "Темп", MaterialTheme.typography.labelLarge)
+        Column(Modifier.padding(16.dp)) {
+            TableRow("Неделя", MaterialTheme.typography.labelLarge, Cell("Объём"), Cell("Время"), Cell("Темп"))
             weeks.asReversed().filter { it.totals.workoutCount > 0 }.forEach { week ->
+                val pace = week.totals.paceSecPerKm
                 TableRow(
                     week.dates(),
-                    formatDistance(week.totals.distanceMeters),
-                    formatHours(week.totals.durationSec),
-                    week.totals.paceSecPerKm?.let(::formatPace) ?: "–",
                     MaterialTheme.typography.bodyMedium,
+                    Cell(formatDistance(week.totals.distanceMeters)) { onExplain(FigureRef.Distance(week.monday)) },
+                    Cell(formatHours(week.totals.durationSec)) { onExplain(FigureRef.Duration(week.monday)) },
+                    if (pace == null) Cell("–") else Cell(formatPace(pace)) { onExplain(FigureRef.Pace(week.monday)) },
                 )
             }
         }
     }
 }
 
+private class Cell(val text: String, val onClick: (() -> Unit)? = null)
+
 @Composable
-private fun TableRow(week: String, distance: String, time: String, pace: String, style: TextStyle) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun TableRow(week: String, style: TextStyle, distance: Cell, time: Cell, pace: Cell) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(week, Modifier.weight(1.3f), style = style)
-        Text(distance, Modifier.weight(1f), style = style, textAlign = TextAlign.End)
-        Text(time, Modifier.weight(1.2f), style = style, textAlign = TextAlign.End)
-        Text(pace, Modifier.weight(0.6f), style = style, textAlign = TextAlign.End)
+        ExplainableText(distance.text, Modifier.weight(1f), style, TextAlign.End, distance.onClick)
+        ExplainableText(time.text, Modifier.weight(1.2f), style, TextAlign.End, time.onClick)
+        ExplainableText(pace.text, Modifier.weight(0.6f), style, TextAlign.End, pace.onClick)
     }
 }

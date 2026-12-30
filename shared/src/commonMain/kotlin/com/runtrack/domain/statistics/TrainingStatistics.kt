@@ -5,6 +5,7 @@ import com.runtrack.domain.model.WorkoutType
 import kotlin.math.roundToInt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateRange
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -14,15 +15,28 @@ import kotlinx.datetime.plus
 /** За сколько недель показываем статистику. Текущая неделя входит в счёт. */
 enum class StatisticsPeriod(val weeks: Int) { MONTH(4), QUARTER(12), HALF_YEAR(26) }
 
-/** Итоги за любой отрезок времени: за неделю или за весь период. */
-data class Totals(
-    val workoutCount: Int,
+/**
+ * Итоги за любой отрезок времени: за неделю или за весь период.
+ * Хранит сами тренировки, а числа считает из них. Поэтому список за числом всегда тот, из которого оно получено.
+ */
+data class Totals(val dates: LocalDateRange, val workouts: List<Workout>) {
+    val workoutCount: Int get() = workouts.size
+
     // Long: сумма многих тренировок может не поместиться в Int
-    val distanceMeters: Long,
-    val durationSec: Long,
+    val distanceMeters: Long = workouts.sumDistance()
+    val durationSec: Long = workouts.sumDuration()
+
+    // Во время интервальной тренировки входит отдых, и её темп похож на ходьбу. Такие тренировки испортили бы средний
+    val paceWorkouts: List<Workout> = workouts.filter { it.type != WorkoutType.INTERVALS }
+    val skippedInPace: List<Workout> = workouts - paceWorkouts.toSet()
+    val paceDistanceMeters: Long = paceWorkouts.sumDistance()
+    val paceDurationSec: Long = paceWorkouts.sumDuration()
+
     /** Средний темп без интервальных тренировок. null, если других не было. */
-    val paceSecPerKm: Long?,
-)
+    val paceSecPerKm: Long?
+        // Всё время делим на всю дистанцию. Среднее из темпов приравняло бы 1 км к 30 км
+        get() = if (paceDistanceMeters == 0L) null else paceDurationSec * 1000 / paceDistanceMeters
+}
 
 data class WeekStatistics(val monday: LocalDate, val totals: Totals) {
     val sunday: LocalDate get() = monday.plus(6, DateTimeUnit.DAY)
@@ -39,6 +53,8 @@ data class TrainingStatistics(
     /** Все недели периода от старых к новым. Пустые тоже: на графике должен быть виден перерыв. */
     val weeks: List<WeekStatistics>,
     val totals: Totals,
+    /** Такой же период перед этим: с ним сравнивает [trend]. */
+    val previous: Totals,
     val trend: Trend,
 )
 
@@ -49,16 +65,17 @@ fun trainingStatistics(workouts: List<Workout>, today: LocalDate, period: Statis
     val byWeek = current.groupBy { it.date.mondayOfWeek() }
     val weeks = List(period.weeks) { index ->
         val monday = firstMonday.plus(index, DateTimeUnit.WEEK)
-        WeekStatistics(monday, byWeek[monday].orEmpty().totals())
+        val sunday = monday.plus(6, DateTimeUnit.DAY)
+        WeekStatistics(monday, Totals(monday..minOf(sunday, today), byWeek[monday].orEmpty()))
     }
 
     // Текущая неделя ещё не закончилась, поэтому и прошлый период обрываем на том же дне недели.
     // Иначе в понедельник казалось бы, что объём резко упал
     val previousDates = firstMonday.minus(period.weeks, DateTimeUnit.WEEK)..today.minus(period.weeks, DateTimeUnit.WEEK)
-    val previous = workouts.filter { it.date in previousDates }.totals()
+    val previous = Totals(previousDates, workouts.filter { it.date in previousDates })
 
-    val totals = current.totals()
-    return TrainingStatistics(weeks, totals, trend(previous, totals))
+    val totals = Totals(firstMonday..today, current)
+    return TrainingStatistics(weeks, totals, previous, trend(previous, totals))
 }
 
 private fun trend(previous: Totals, current: Totals): Trend {
@@ -74,17 +91,8 @@ private fun trend(previous: Totals, current: Totals): Trend {
     )
 }
 
-private fun List<Workout>.totals(): Totals {
-    // Во время интервальной тренировки входит отдых, и её темп похож на ходьбу. Такие тренировки испортили бы средний
-    val steady = filter { it.type != WorkoutType.INTERVALS }
-    val steadyMeters = steady.sumOf { it.distanceMeters.toLong() }
-    return Totals(
-        workoutCount = size,
-        distanceMeters = sumOf { it.distanceMeters.toLong() },
-        durationSec = sumOf { it.durationSec.toLong() },
-        // Всё время делим на всю дистанцию. Среднее из темпов приравняло бы 1 км к 30 км
-        paceSecPerKm = if (steadyMeters == 0L) null else steady.sumOf { it.durationSec.toLong() } * 1000 / steadyMeters,
-    )
-}
+private fun List<Workout>.sumDistance(): Long = sumOf { it.distanceMeters.toLong() }
+
+private fun List<Workout>.sumDuration(): Long = sumOf { it.durationSec.toLong() }
 
 private fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
