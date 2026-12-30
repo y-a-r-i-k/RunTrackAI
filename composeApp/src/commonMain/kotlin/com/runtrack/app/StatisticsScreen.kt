@@ -16,7 +16,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -38,11 +40,15 @@ import com.runtrack.domain.statistics.FigureRef
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.domain.statistics.TrainingStatistics
 import com.runtrack.domain.statistics.WeekStatistics
+import com.runtrack.domain.statistics.compareWorkouts
 import com.runtrack.domain.statistics.explain
 import com.runtrack.domain.statistics.trainingStatistics
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
+
+/** Две вкладки раздела. Сравнение не зависит от периода, поэтому живёт отдельно от итогов. */
+internal enum class StatisticsView(val title: String) { TOTALS("Итоги"), COMPARISON("Раньше и сейчас") }
 
 /** Раздел «Статистика»: итоги, динамика и графики по тренировкам из дневника. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +57,8 @@ internal fun StatisticsScreen(
     state: DiaryState,
     period: StatisticsPeriod,
     onPeriodChange: (StatisticsPeriod) -> Unit,
+    view: StatisticsView,
+    onViewChange: (StatisticsView) -> Unit,
     onRefresh: () -> Unit,
 ) {
     // Пересчитываем, только когда изменились тренировки или период, а не при каждой перерисовке
@@ -59,8 +67,13 @@ internal fun StatisticsScreen(
         trainingStatistics(state.workouts, today, period)
     }
 
+    val comparisons = remember(state.workouts) {
+        compareWorkouts(state.workouts, Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()))
+    }
+
     // Создаём здесь, а не в списке: после возврата из расчёта прокрутка и выбранная неделя останутся на месте
     val listState = rememberLazyListState()
+    val comparisonListState = rememberLazyListState()
     // Выбранная неделя общая для двух графиков: видно, как объём связан с темпом. Сначала это текущая
     var selectedWeek by remember(statistics.weeks) { mutableIntStateOf(statistics.weeks.lastIndex) }
     var openedFigure by remember { mutableStateOf<FigureRef?>(null) }
@@ -74,23 +87,33 @@ internal fun StatisticsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Статистика") },
-                actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text("Статистика") },
+                    actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+                )
+                PrimaryTabRow(selectedTabIndex = view.ordinal) {
+                    StatisticsView.entries.forEach { item ->
+                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(item.title) })
+                    }
+                }
+            }
         },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            state = listState,
+            // У каждой вкладки своя прокрутка
+            state = if (view == StatisticsView.TOTALS) listState else comparisonListState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { PeriodFilter(period, onPeriodChange) }
+            if (view == StatisticsView.TOTALS) item { PeriodFilter(period, onPeriodChange) }
             state.error?.let { error ->
                 item { Text(error, color = MaterialTheme.colorScheme.error) }
             }
-            if (statistics.totals.workoutCount > 0) {
+            if (view == StatisticsView.COMPARISON) {
+                comparisonItems(comparisons, isLoaded = !state.isBusy && state.error == null)
+            } else if (statistics.totals.workoutCount > 0) {
                 item { Summary(statistics, onExplain = { openedFigure = it }) }
                 item { Charts(statistics.weeks, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
                 item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }

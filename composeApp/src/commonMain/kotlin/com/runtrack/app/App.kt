@@ -77,6 +77,7 @@ private fun SignedInContent(
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client)) }
     val templatesState by templates.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
+    var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
     val scope = rememberCoroutineScope()
 
@@ -111,6 +112,8 @@ private fun SignedInContent(
                 state = state,
                 period = period,
                 onPeriodChange = { period = it },
+                view = statisticsView,
+                onViewChange = { statisticsView = it },
                 onRefresh = { scope.launch { controller.refresh() } },
             )
         },
