@@ -13,6 +13,8 @@ import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.plan.completePhrase
 import com.runtrack.domain.plan.phraseExample
 import com.runtrack.domain.plan.withPlan
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import com.runtrack.network.ParseRequest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ import kotlinx.datetime.TimeZoneContext
 /** Логика экрана дневника. Не знает ни о Compose, ни о HTTP, поэтому проверяется обычными тестами. */
 class DiaryController(
     private val gateway: WorkoutGateway,
+    /** Функция, а не значение: язык меняют, пока приложение открыто. */
+    private val language: () -> Language,
     private val timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
 
@@ -49,24 +53,24 @@ class DiaryController(
 
     suspend fun parse() = whenIdle {
         val plan = _state.value.plan
-        val result = if (plan == null) gateway.parse(_state.value.text) else parseResult(_state.value.text, plan)
+        val result = if (plan == null) gateway.parse(_state.value.text, language()) else parseResult(_state.value.text, plan)
         when (result) {
-            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false)) }
+            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false, language())) }
             is ParseResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
 
     /** Разбирает результат по плану. Парсер о плане не знает, поэтому длину отрезка подставляем до него. */
     private suspend fun parseResult(text: String, plan: WorkoutPlan): ParseResult =
-        when (val phrase = plan.completePhrase(text)) {
+        when (val phrase = plan.completePhrase(text, language())) {
             is ResultPhrase.Problem -> ParseResult.Failure(phrase.reason)
             // Дополненная фраза длиннее введённой, а сервер принимает ограниченную
             is ResultPhrase.Ready -> if (phrase.text.length > ParseRequest.MAX_LENGTH) {
-                ParseResult.Failure("Фраза слишком длинная")
-            } else when (val result = gateway.parse(phrase.text)) {
+                ParseResult.Failure(AppError.PhraseTooLong)
+            } else when (val result = gateway.parse(phrase.text, language())) {
                 is ParseResult.Success -> result.workout.withPlan(plan, phrase.hasRest)
                     ?.let { ParseResult.Success(it) }
-                    ?: ParseResult.Failure("В фразе нет отрезков. ${plan.phraseExample()}")
+                    ?: ParseResult.Failure(AppError.PlanSeriesNeeded(plan.phraseExample()))
                 is ParseResult.Failure -> result
             }
         }
@@ -88,7 +92,7 @@ class DiaryController(
 
     /** Открывает сохранённую тренировку для правки. */
     fun edit(workout: Workout) {
-        _state.update { if (it.isBusy) it else it.copy(draft = WorkoutForm(workout, isSaved = true), error = null) }
+        _state.update { if (it.isBusy) it else it.copy(draft = WorkoutForm(workout, isSaved = true, language()), error = null) }
     }
 
     suspend fun delete(workout: Workout) = whenIdle {
@@ -109,7 +113,7 @@ class DiaryController(
         // План тоже: в файле только итоги, сравнивать по отрезкам нечего
         _state.update { it.copy(draft = null, plan = null) }
         when (val result = file.send()) {
-            is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false)) }
+            is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false, language())) }
             is GpxImportResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
@@ -118,14 +122,14 @@ class DiaryController(
         // Быстрый отказ до отправки. Это только удобство: переименованный файл сюда пройдёт,
         // поэтому содержимое проверяет сервер
         val format = TrackFormat.fromFileName(name) ?: return GpxImportResult.Failure(unsupportedFormatReason())
-        if (sizeBytes > MAX_GPX_BYTES) return GpxImportResult.Failure("Файл больше 10 МБ")
+        if (sizeBytes > MAX_GPX_BYTES) return GpxImportResult.Failure(AppError.FileTooLarge)
         val bytes = try {
             readBytes()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
             // Файл могли удалить или перенести между выбором и чтением
-            return GpxImportResult.Failure("Не получилось прочитать файл")
+            return GpxImportResult.Failure(AppError.FileUnreadable)
         }
         return gateway.importTrack(format, bytes)
     }

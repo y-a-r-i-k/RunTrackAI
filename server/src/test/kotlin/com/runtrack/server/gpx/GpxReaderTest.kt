@@ -3,13 +3,13 @@ package com.runtrack.server.gpx
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.ImportedRun
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.error.AppError
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -144,16 +144,16 @@ class GpxReaderTest {
 
     @Test
     fun explainsWhatIsWrong() {
-        assertReason("нет времени", gpx().replace(Regex("<time>.*?</time>"), ""))
-        assertReason("неверное время", gpx().replace("2026-12-20T08:05:00Z", "вчера"))
-        assertReason("координаты", gpx().replace("55.759", "NaN"))
-        assertReason("координаты", gpx().replace("55.759", "95"))
-        assertReason("несколько тренировок", gpx(beforeTrack = "<trk></trk>"))
-        assertReason("нет записи", gpx().replace(Regex("<trk>.*</trk>", RegexOption.DOT_MATCHES_ALL), ""))
+        assertReason(AppError.GpxNoTime, gpx().replace(Regex("<time>.*?</time>"), ""))
+        assertReason(AppError.GpxWrongTime, gpx().replace("2026-12-20T08:05:00Z", "вчера"))
+        assertReason(AppError.GpxWrongPosition, gpx().replace("55.759", "NaN"))
+        assertReason(AppError.GpxWrongPosition, gpx().replace("55.759", "95"))
+        assertReason(AppError.GpxSeveralTracks, gpx(beforeTrack = "<trk></trk>"))
+        assertReason(AppError.GpxNoRun, gpx().replace(Regex("<trk>.*</trk>", RegexOption.DOT_MATCHES_ALL), ""))
     }
 
-    private fun assertReason(expected: String, text: String) =
-        assertContains(assertIs<GpxImportResult.Failure>(import(text)).reason, expected)
+    private fun assertReason(expected: AppError, text: String) =
+        assertEquals(GpxImportResult.Failure(expected), import(text))
 
     private fun import(text: String) = importGpx(text.encodeToByteArray())
 }

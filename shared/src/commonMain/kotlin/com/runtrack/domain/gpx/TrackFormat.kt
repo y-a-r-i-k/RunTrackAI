@@ -1,5 +1,7 @@
 package com.runtrack.domain.gpx
 
+import com.runtrack.error.AppError
+
 /**
  * Единственный список форматов, которые мы умеем импортировать. Им пользуются и клиент, и сервер.
  * Всё, чего здесь нет, отклоняется: перечислить разрешённое надёжнее, чем угадать всё опасное.
@@ -17,5 +19,5 @@ enum class TrackFormat(val extension: String, val contentType: String) {
 }
 
 /** Общий ответ и для клиента, и для сервера. */
-fun unsupportedFormatReason(supported: Collection<TrackFormat> = TrackFormat.entries): String =
-    if (supported.isEmpty()) "Импорт файлов отключён" else "Можно загрузить только файл ${supported.joinToString { ".${it.extension}" }}"
+fun unsupportedFormatReason(supported: Collection<TrackFormat> = TrackFormat.entries): AppError =
+    AppError.UnsupportedFormat(supported.map { it.extension })

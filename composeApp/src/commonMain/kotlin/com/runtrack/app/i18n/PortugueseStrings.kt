@@ -1,0 +1,305 @@
+package com.runtrack.app.i18n
+
+import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.statistics.Change
+import com.runtrack.domain.statistics.StatisticsPeriod
+import com.runtrack.domain.template.StepUnit
+import com.runtrack.domain.template.TemplateCategory
+import com.runtrack.domain.template.TemplateLevel
+import com.runtrack.i18n.Language
+
+internal object PortugueseStrings : Strings {
+    override val language = Language.PORTUGUESE
+
+    override val languageLabel = "Idioma"
+    override val refresh = "Atualizar"
+    override val back = "Voltar"
+    override val cancel = "Cancelar"
+    override val save = "Salvar"
+    override val edit = "Editar"
+    override val delete = "Excluir"
+    override val signOut = "Sair"
+    override val ok = "Entendi"
+
+    override val signUpTitle = "Cadastro"
+    override val signInTitle = "Entrar"
+    override val email = "E-mail"
+    override val password = "Senha"
+    override fun passwordHint(min: Int) = "Pelo menos $min caracteres"
+    override val createAccount = "Criar conta"
+    override val signIn = "Entrar"
+    override val haveAccount = "Já tem conta? Entre"
+    override val noAccount = "Não tem conta? Cadastre-se"
+    override val signOutFailed = "Não foi possível sair"
+    override val stillSignedIn = "Você ainda está na conta, tente de novo."
+
+    override val diary = "Diário"
+    override val statistics = "Estatísticas"
+    override val workouts = "Treinos"
+
+    override val howWasRun = "Como foi a corrida?"
+    override fun phrasePlaceholder(run: String, series: String) = "$run ou $series"
+    override val parse = "Interpretar"
+    override val uploadGpx = "Enviar GPX"
+    override val noWorkouts = "Ainda não há treinos. Registre o primeiro!"
+    override val editWorkout = "Editar treino"
+    override val checkDraft = "Confira se está tudo certo"
+    override val distanceKm = "Distância, km"
+    override val time = "Tempo"
+    override val date = "Data"
+    override val feeling = "Como se sentiu"
+    override val deleteWorkoutQuestion = "Excluir este treino?"
+    override val workoutCannotBeRestored = "Não será possível recuperá-lo."
+    override fun forExample(value: String) = "Por exemplo: $value"
+
+    override fun planResult(title: String) = "Resultado do plano: $title"
+    override val planHint =
+        "Para ver onde o ritmo caiu, escreva o tempo de cada repetição separado por vírgulas. Se não informar o descanso, usaremos o do plano."
+    override val recordWithoutPlan = "Registrar sem plano"
+
+    override val kilometers = "km"
+    override val meters = "m"
+    override val minutes = "min"
+    override val hours = "h"
+    override val minutesPerKilometer = "min/km"
+
+    override fun distanceInTime(distance: String, time: String) = "$distance em $time"
+    override fun seriesInTime(series: String, time: String) = "$series em $time"
+    override fun rest(time: String) = "descanso $time"
+    override fun times(count: Int) = "$count vezes"
+    override fun total(time: String) = "$time no total"
+
+    override fun workoutType(type: WorkoutType) = when (type) {
+        WorkoutType.EASY -> "Leve"
+        WorkoutType.LONG -> "Longo"
+        WorkoutType.INTERVALS -> "Tiros"
+        WorkoutType.TEMPO -> "Ritmo forte"
+        WorkoutType.RACE -> "Prova"
+    }
+
+    override fun feelingTitle(feeling: Int) = when (feeling) {
+        1 -> "Muito difícil"
+        2 -> "Difícil"
+        3 -> "Normal"
+        4 -> "Fácil"
+        else -> "Muito fácil"
+    }
+
+    override fun level(level: TemplateLevel) = when (level) {
+        TemplateLevel.ANY -> "Para todos"
+        TemplateLevel.BEGINNER -> "Iniciante"
+        TemplateLevel.INTERMEDIATE -> "Intermediário"
+        TemplateLevel.ADVANCED -> "Avançado"
+    }
+
+    override fun category(category: TemplateCategory) = when (category) {
+        TemplateCategory.WARM_UP -> "Aquecimento"
+        TemplateCategory.COOL_DOWN -> "Desaquecimento"
+        TemplateCategory.RUN_WALK -> "Correr e caminhar"
+        TemplateCategory.EASY_RUN -> "Corrida leve"
+        TemplateCategory.INTERVALS -> "Tiros"
+        TemplateCategory.TEMPO -> "Ritmo forte"
+    }
+
+    override fun stepUnit(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Tempo"
+        StepUnit.METERS -> "Distância"
+        StepUnit.TIMES -> "Movimentos"
+    }
+
+    override fun stepAmount(unit: StepUnit) = when (unit) {
+        StepUnit.SECONDS -> "Minutos:segundos"
+        StepUnit.METERS -> "Metros"
+        StepUnit.TIMES -> "Quantas vezes"
+    }
+
+    override val allLevels = "Todos"
+    override val createTemplate = "Criar modelo"
+    override val myTemplates = "Meus"
+    override val readyTemplates = "Prontos"
+    override val deleteTemplateQuestion = "Excluir este modelo?"
+    override val templateCannotBeRestored = "Não será possível recuperá-lo."
+    override val recordResult = "Registrar resultado"
+    override val duplicate = "Duplicar"
+    override val copyToMine = "Copiar para os meus"
+
+    override val newTemplate = "Novo modelo"
+    override val editTemplate = "Editar modelo"
+    override val leaveQuestion = "Sair sem salvar?"
+    override val leaveWarning = "O que você digitou será perdido."
+    override val leave = "Sair"
+    override val addStep = "Adicionar etapa"
+    override val templateTitle = "Título"
+    override val templateDescription = "Descrição, se precisar"
+    override val categoryLabel = "Tipo"
+    override val levelLabel = "Nível"
+    override fun step(number: Int) = "Etapa $number"
+    override val whatToDo = "O que fazer"
+    override val whatToDoExample = "Corrida leve"
+    override val repsLabel = "Repetições"
+    override val restBetweenReps = "Descanso entre repetições, min:s"
+    override val hintLabel = "Dica, se precisar"
+    override val moveUp = "Subir"
+    override val moveDown = "Descer"
+    override val removeStep = "Remover etapa"
+
+    override fun plan(title: String) = "Plano: $title"
+    override fun beyondPlan(series: String) = "Além do plano: $series"
+    override fun byPlan(series: String) = "Planejado: $series"
+    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done de $planned feitos"
+    override fun averageRep(time: String, pace: String) = "Média $time, ritmo $pace"
+    override fun paceHeld(usual: String) =
+        "O ritmo não caiu: todas as repetições ficaram perto do seu tempo habitual de $usual ou foram mais rápidas"
+    override fun paceDropped(reps: List<Int>, usual: String) =
+        "O ritmo caiu: ${if (reps.size == 1) "repetição" else "repetições"} ${reps.joinToString()}. Tempo habitual $usual"
+
+    override fun period(period: StatisticsPeriod) = when (period) {
+        StatisticsPeriod.MONTH -> "4 semanas"
+        StatisticsPeriod.QUARTER -> "12 semanas"
+        StatisticsPeriod.HALF_YEAR -> "26 semanas"
+    }
+
+    override val totals = "Totais"
+    override val thenAndNow = "Antes e agora"
+    override val noWorkoutsInPeriod =
+        "Não há treinos neste período. Registre uma corrida no diário e os gráficos aparecerão aqui."
+    override val volume = "Volume"
+    override val averagePace = "Ritmo médio"
+    override val pace = "Ritmo"
+    override val week = "Semana"
+    override val showCalculation = "Mostrar o cálculo"
+    override fun workoutsAndTime(count: Int, time: String) = "Treinos: $count, tempo: $time"
+    override val tapNumberHint = "Toque em um número sublinhado para ver a fórmula e os treinos que o formam."
+    override val volumeByWeek = "Volume semanal, km"
+    override val paceByWeek = "Ritmo, min/km (mais alto é mais rápido)"
+    override val noData = "sem dados"
+
+    override val nothingToCompareYet = "ainda não há com o que comparar"
+    override fun volumeMore(percent: Int) = "$percent% a mais que antes"
+    override fun volumeLess(percent: Int) = "$percent% a menos que antes"
+    override val volumeSame = "igual a antes"
+    override fun paceFaster(difference: String) = "$difference mais rápido que antes"
+    override fun paceSlower(difference: String) = "$difference mais lento que antes"
+    override val paceSame = "igual a antes"
+
+    override val comparisonRules =
+        "Comparamos a primeira e a última vez de todo o histórico. Corridas iguais: mesmo tipo e distância com diferença de até 5%. Tiros iguais: mesmas repetições, distância e descanso; o tempo e o ritmo são calculados sem o descanso. Clima, terreno e cansaço também influenciam."
+    override val nothingRepeated =
+        "Ainda não há o que comparar. Repita em outro dia uma corrida da mesma distância ou os mesmos tiros e aqui você verá o que mudou."
+    override val earlier = "Antes"
+    override val between = "Entre eles"
+    override val now = "Agora"
+    override val addFeelingHint = "Informe como se sentiu nos dois treinos para ver se ficou mais fácil."
+    override val collapse = "Recolher"
+    override fun showAll(count: Int) = "Mostrar todos: $count"
+    override val paceUnchanged = "Mesmo ritmo"
+    override fun paceFasterPerKm(difference: String) = "Ritmo $difference por quilômetro mais rápido"
+    override fun paceSlowerPerKm(difference: String) = "Ritmo $difference por quilômetro mais lento"
+
+    override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
+        Change.BETTER -> when (speed) {
+            Change.BETTER -> "Mais rápido e mais fácil"
+            Change.SAME -> "Mais fácil no mesmo ritmo"
+            Change.WORSE -> "Mais fácil, mas mais lento"
+        }
+        Change.SAME -> when (speed) {
+            Change.BETTER -> "Mais rápido com o mesmo esforço"
+            Change.SAME -> "Sem mudanças"
+            Change.WORSE -> "Mais lento com o mesmo esforço"
+        }
+        Change.WORSE -> when (speed) {
+            Change.BETTER -> "Mais rápido, mas mais difícil"
+            Change.SAME -> "Mais difícil no mesmo ritmo"
+            Change.WORSE -> "Desta vez mais lento e mais difícil"
+        }
+        null -> when (speed) {
+            Change.BETTER -> "Mais rápido"
+            Change.SAME -> "O ritmo quase não mudou"
+            Change.WORSE -> "Desta vez mais lento"
+        }
+    }
+
+    override val whereFrom = "De onde vem o número"
+    override val after = "Agora"
+    override val before = "Antes"
+    override val notInPace = "Fora do cálculo do ritmo"
+    override val notInPaceReason = "O tempo deles inclui descanso, e o ritmo médio pareceria mais lento do que é."
+    override val volumeChange = "Mudança de volume"
+    override val paceChange = "Mudança de ritmo"
+    override fun sumOfDistances(total: String) = "Soma das distâncias de todos os treinos abaixo = $total"
+    override fun sumOfTimes(total: String) = "Soma dos tempos de todos os treinos abaixo = $total"
+    override val timeByDistance = "Tempo ÷ distância"
+    override val percentFormula = "(agora − antes) ÷ antes × 100%"
+    override val differenceFormula = "Agora − antes"
+    override fun roundedInStatistics(value: String) = "Nas estatísticas, arredondado para $value."
+    override fun roundedToMinutes(value: String) = "Nas estatísticas, arredondado para minutos: $value."
+    override val paceIsNotAveraged = "Somamos tempo e distância, não ritmos: senão 1 km influenciaria a média tanto quanto 30 km."
+    override val secondsDropped = "As frações de segundo são descartadas."
+    override val percentsRounded = "As porcentagens são arredondadas para inteiros."
+    override val minusMeansFaster = "O sinal de menos significa mais rápido: cada quilômetro leva menos tempo."
+    override val samePeriodLength = "Os dois períodos têm a mesma duração e terminam no mesmo dia da semana."
+
+    override val invalidEmail = "Confira o e-mail"
+    override fun passwordTooShort(min: Int) = "A senha deve ter pelo menos $min caracteres"
+    override fun passwordTooLong(max: Int) = "A senha deve ter no máximo $max caracteres"
+    override val passwordBlank = "A senha não pode ter só espaços"
+    override val emailTaken = "Este e-mail já está cadastrado. Tente entrar"
+    override val wrongCredentials = "E-mail ou senha incorretos"
+    override val sessionExpired = "A sessão expirou. Entre novamente"
+
+    override val noConnection = "Não foi possível conectar ao servidor"
+    override val tooManyAttempts = "Muitas tentativas. Espere um minuto"
+    override val invalidRequest = "O servidor não aceitou a solicitação"
+    override val requestTooLarge = "A solicitação é grande demais"
+    override val unsupportedContent = "Tipo de dados não aceito"
+    override val internalError = "Erro interno do servidor"
+    override fun serverStatus(status: Int) = "O servidor respondeu com o erro $status"
+
+    override val phraseNotUnderstood = "Não foi possível entender a frase"
+    override val phraseTooLong = "A frase é longa demais"
+    override fun unknownNumber(number: String) = "Não entendi o número $number"
+    override val numbersTooBig = "Os números são grandes demais. Confira a distância e o tempo"
+    override val restNotInTime = "Informe o descanso em tempo, não em distância"
+    override fun repTimesMismatch(reps: Int, times: Int) =
+        "São $reps repetições, mas $times tempos. Informe o tempo de cada uma ou um só para todas"
+    override val implausiblePace = "O ritmo não parece realista. Confira a distância e o tempo"
+    override val timeAndPaceDiffer = "O tempo e o ritmo não batem. Deixe só um deles"
+    override val aiNotUnderstood = "A IA não conseguiu interpretar o treino. Informe as repetições e os tempos"
+    override val aiUnavailable = "O serviço de IA não está disponível agora"
+
+    override val planDistanceNeeded = "O plano tem repetições de distâncias diferentes, informe qual"
+    override val planTimeNeeded = "Adicione o tempo da repetição"
+    override val planSeriesNeeded = "Não há repetições na frase"
+
+    override val workoutExists = "Já existe um treino com esse id"
+    override val workoutNotFound = "Esse treino não existe"
+    override val templateExists = "Já existe um modelo com esse id"
+    override val templateNotFound = "Modelo não encontrado"
+    override val templateIdMismatch = "O id do endereço não corresponde ao do modelo"
+    override fun tooManyTemplates(max: Int) = "Você pode ter no máximo $max modelos próprios"
+    override val templateTitleNeeded = "Digite o título do modelo"
+
+    override val stepTitleNeeded = "digite um título"
+    override fun stepDuration(max: String) = "informe o tempo como 1:30 ou 5, no máximo $max"
+    override fun stepDistance(max: Int) = "a distância deve ser de 1 a $max metros"
+    override fun stepCount(max: Int) = "os movimentos devem ser de 1 a $max"
+    override fun stepReps(max: Int) = "as repetições devem ser de 1 a $max"
+    override fun stepRest(max: String) = "informe o descanso como 1:30 ou 2, no máximo $max"
+
+    override fun onlyFormats(formats: String) = "Só é possível enviar arquivos $formats"
+    override val importOff = "A importação de arquivos está desativada"
+    override val fileTooLarge = "O arquivo tem mais de 10 MB"
+    override val fileUnreadable = "Não foi possível ler o arquivo"
+    override val notGpx = "Isto não é um arquivo GPX ou ele está danificado"
+    override val gpxSeveralTracks = "O arquivo contém vários treinos. Envie um de cada vez"
+    override val gpxNoTime = "O arquivo não tem horários. Parece uma rota, não uma corrida gravada"
+    override val gpxWrongTime = "O arquivo contém um horário inválido"
+    override val gpxWrongPosition = "O arquivo contém coordenadas inválidas"
+    override val gpxNoRun = "Não há corrida gravada no arquivo"
+    override val gpxTimeDisorder = "Os horários dos pontos estão fora de ordem"
+    override val gpxWrongDate = "A data da corrida no arquivo está errada"
+    override val gpxTooLong = "A gravação tem mais de dois dias"
+    override val gpxNoMovement = "Não há movimento no arquivo"
+    override val gpxTooFar = "A distância passa de 500 km"
+    override val gpxTooFast = "Rápido demais para corrida. Confira se o arquivo contém uma corrida"
+}

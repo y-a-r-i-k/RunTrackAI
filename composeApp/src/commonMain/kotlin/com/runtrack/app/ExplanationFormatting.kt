@@ -1,59 +1,60 @@
 package com.runtrack.app
 
-import com.runtrack.diary.formatDate
-import com.runtrack.diary.formatKilometers
+import com.runtrack.app.i18n.Strings
 import com.runtrack.domain.statistics.Explanation
 import com.runtrack.domain.statistics.Totals
+import com.runtrack.i18n.formatDate
+import com.runtrack.i18n.formatKilometers
 import kotlin.math.absoluteValue
 
 // В расчёте показываем точные значения, а не округлённые, как в статистике: иначе сложенные вручную числа не сошлись бы
 
-internal fun Explanation.title(): String = when (this) {
-    is Explanation.Distance -> "Объём"
-    is Explanation.Duration -> "Время"
-    is Explanation.Pace -> "Средний темп"
-    is Explanation.DistanceChange -> "Изменение объёма"
-    is Explanation.PaceChange -> "Изменение темпа"
+internal fun Strings.title(explanation: Explanation): String = when (explanation) {
+    is Explanation.Distance -> volume
+    is Explanation.Duration -> time
+    is Explanation.Pace -> averagePace
+    is Explanation.DistanceChange -> volumeChange
+    is Explanation.PaceChange -> paceChange
 }
 
-internal fun Explanation.formula(): String = when (this) {
-    is Explanation.Distance -> "Сумма дистанций всех тренировок ниже = ${totals.exactDistance()}"
-    is Explanation.Duration -> "Сумма времени всех тренировок ниже = ${formatDuration(totals.durationSec)}"
-    is Explanation.Pace -> "Время ÷ дистанция = ${division()}"
+internal fun Strings.formula(explanation: Explanation): String = when (explanation) {
+    is Explanation.Distance -> sumOfDistances(exactDistance(explanation.totals.distanceMeters))
+    is Explanation.Duration -> sumOfTimes(formatDuration(explanation.totals.durationSec))
+    is Explanation.Pace -> "$timeByDistance = ${division(explanation)}"
     is Explanation.DistanceChange -> {
-        val old = formatKilometers(before.distanceMeters)
-        "(стало − было) ÷ было × 100% = (${formatKilometers(now.distanceMeters)} − $old) ÷ $old × 100% = ${signed(percent.toLong()) { "$it%" }}"
+        val old = language.formatKilometers(explanation.before.distanceMeters)
+        val new = language.formatKilometers(explanation.now.distanceMeters)
+        "$percentFormula = ($new − $old) ÷ $old × 100% = ${signed(explanation.percent.toLong()) { "$it%" }}"
     }
-    is Explanation.PaceChange ->
-        "Стало − было = ${formatPace(now.secPerKm)} − ${formatPace(before.secPerKm)} = ${signed(secPerKm, ::formatPace)} мин/км"
+    is Explanation.PaceChange -> {
+        val change = signed(explanation.secPerKm, ::formatPace)
+        "$differenceFormula = ${formatPace(explanation.now.secPerKm)} − ${formatPace(explanation.before.secPerKm)} = $change $minutesPerKilometer"
+    }
 }
 
 /** Что ещё нужно знать, чтобы получить то же число самому. */
-internal fun Explanation.notes(): List<String> = when (this) {
-    is Explanation.Distance -> listOfNotNull(
-        "В статистике округлено до ${formatDistance(totals.distanceMeters)}.".takeIf { totals.distanceMeters % 100 != 0L },
-    )
-    is Explanation.Duration -> listOfNotNull(
-        "В статистике округлено до минут: ${formatHours(totals.durationSec)}.".takeIf { totals.durationSec % 60 != 0L },
-    )
-    is Explanation.Pace -> listOf(
-        "Складываем время и дистанцию, а не темпы: иначе 1 км влиял бы на средний так же, как 30 км.",
-        "Доли секунды отбрасываем.",
-    )
-    is Explanation.DistanceChange -> listOf("Проценты округляем до целых.", SAME_LENGTH)
-    is Explanation.PaceChange -> listOf("Минус значит быстрее: на километр уходит меньше времени.", SAME_LENGTH)
+internal fun Strings.notes(explanation: Explanation): List<String> = when (explanation) {
+    is Explanation.Distance -> explanation.totals.distanceMeters.let {
+        if (it % 100 == 0L) emptyList() else listOf(roundedInStatistics(formatDistance(it)))
+    }
+    is Explanation.Duration -> explanation.totals.durationSec.let {
+        if (it % 60 == 0L) emptyList() else listOf(roundedToMinutes(formatHours(it)))
+    }
+    is Explanation.Pace -> listOf(paceIsNotAveraged, secondsDropped)
+    is Explanation.DistanceChange -> listOf(percentsRounded, samePeriodLength)
+    is Explanation.PaceChange -> listOf(minusMeansFaster, samePeriodLength)
 }
 
 /** «2:05:30 ÷ 23,54 км = 5:19 мин/км». */
-internal fun Explanation.Pace.division(): String =
-    "${formatDuration(totals.paceDurationSec)} ÷ ${formatKilometers(totals.paceDistanceMeters)} км = ${formatPace(secPerKm)} мин/км"
+internal fun Strings.division(pace: Explanation.Pace): String =
+    "${formatDuration(pace.totals.paceDurationSec)} ÷ ${exactDistance(pace.totals.paceDistanceMeters)} = " +
+        "${formatPace(pace.secPerKm)} $minutesPerKilometer"
 
-internal fun Totals.exactDistance(): String = "${formatKilometers(distanceMeters)} км"
+internal fun Strings.exactDistance(meters: Long): String = "${language.formatKilometers(meters)} $kilometers"
 
 /** С годом: прошлый период может начаться в другом году. */
-internal fun Totals.fullDates(): String = "${formatDate(dates.start)}–${formatDate(dates.endInclusive)}"
-
-private const val SAME_LENGTH = "Оба периода одной длины и заканчиваются в один и тот же день недели."
+internal fun Strings.fullDates(totals: Totals): String =
+    "${language.formatDate(totals.dates.start)}–${language.formatDate(totals.dates.endInclusive)}"
 
 /** Настоящий знак минуса и явный плюс: видно, что это изменение, а не само значение. */
 private fun signed(value: Long, format: (Long) -> String): String {

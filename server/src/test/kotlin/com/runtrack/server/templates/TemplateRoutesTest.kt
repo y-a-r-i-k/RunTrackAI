@@ -6,6 +6,7 @@ import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
 import com.runtrack.domain.template.suits
+import com.runtrack.i18n.Language
 import com.runtrack.server.DEFAULT_WEB_ORIGIN
 import com.runtrack.server.putJson
 import com.runtrack.server.serverTest
@@ -26,7 +27,8 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
 class TemplateRoutesTest {
-    private val own = builtInTemplates.first().copy(id = "own", title = "Моя разминка")
+    private val builtIns = builtInTemplates(Language.DEFAULT)
+    private val own = builtIns.first().copy(id = "own", title = "Моя разминка")
 
     @Test
     fun templatesRequireSignIn() = serverTest {
@@ -38,7 +40,7 @@ class TemplateRoutesTest {
     @Test
     fun ownerCreatesChangesAndDeletesTemplate() = serverTest {
         val anna = signedInBrowser()
-        assertEquals(TemplateLibrary(builtInTemplates, own = emptyList()), anna.library())
+        assertEquals(TemplateLibrary(builtIns, own = emptyList()), anna.library())
 
         // Повтор того же запроса не создаёт второй шаблон
         repeat(2) { assertEquals(HttpStatusCode.OK, anna.save(own).status) }
@@ -50,7 +52,7 @@ class TemplateRoutesTest {
 
         assertEquals(HttpStatusCode.NoContent, anna.delete("/templates/own").status)
         assertEquals(HttpStatusCode.NotFound, anna.delete("/templates/own").status)
-        assertEquals(TemplateLibrary(builtInTemplates, own = emptyList()), anna.library())
+        assertEquals(TemplateLibrary(builtIns, own = emptyList()), anna.library())
     }
 
     @Test
@@ -68,11 +70,11 @@ class TemplateRoutesTest {
     @Test
     fun builtInTemplateCannotBeChangedOrDeleted() = serverTest {
         val anna = signedInBrowser()
-        val builtIn = builtInTemplates.first()
+        val builtIn = builtIns.first()
 
         assertEquals(HttpStatusCode.Conflict, anna.save(builtIn.copy(title = "Взломано")).status)
         assertEquals(HttpStatusCode.NotFound, anna.delete("/templates/${builtIn.id}").status)
-        assertEquals(TemplateLibrary(builtInTemplates, own = emptyList()), anna.library())
+        assertEquals(TemplateLibrary(builtIns, own = emptyList()), anna.library())
     }
 
     @Test
@@ -124,10 +126,35 @@ class TemplateRoutesTest {
     }
 
     @Test
+    fun builtInTemplatesComeInRequestedLanguage() = serverTest {
+        val anna = signedInBrowser()
+        suspend fun titles(query: String) = Json.decodeFromString<TemplateLibrary>(anna.get("/templates$query").bodyAsText()).builtIn.map { it.title }
+
+        assertEquals(builtInTemplates(Language.RUSSIAN).map { it.title }, titles("?language=ru"))
+        // Неизвестный язык не ошибка: покажем английский
+        listOf("", "?language=ja", "?language=%3Cscript%3E").forEach { assertEquals(builtIns.map { it.title }, titles(it), it) }
+    }
+
+    /** Заодно проверяет длину и символы: каждый шаблон проходит проверку модели. */
+    @Test
+    fun translationChangesOnlyWords() {
+        Language.entries.forEach { language ->
+            val translated = builtInTemplates(language)
+            assertEquals(builtIns.map { it.id to it.level }, translated.map { it.id to it.level }, language.code)
+            assertEquals(
+                builtIns.flatMap { it.steps }.map { it.copy(title = "-", hint = "") },
+                translated.flatMap { it.steps }.map { it.copy(title = "-", hint = "") },
+                language.code,
+            )
+            assertEquals(builtIns.size, translated.map { it.title }.toSet().size, language.code)
+        }
+    }
+
+    @Test
     fun builtInTemplatesHaveUniqueIdsAndCoverEveryLevel() {
-        assertEquals(builtInTemplates.size, builtInTemplates.map { it.id }.toSet().size)
+        assertEquals(builtIns.size, builtIns.map { it.id }.toSet().size)
         TemplateLevel.entries.forEach { level ->
-            assertTrue(builtInTemplates.count { it.suits(level) } >= 4, "Мало шаблонов: $level")
+            assertTrue(builtIns.count { it.suits(level) } >= 4, "Мало шаблонов: $level")
         }
     }
 

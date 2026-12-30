@@ -4,6 +4,7 @@ import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.WorkoutTemplate
 import com.runtrack.domain.template.suits
+import com.runtrack.error.AppError
 
 /** Всё, что видно в разделе «Тренировки». */
 data class TemplatesState(
@@ -14,7 +15,7 @@ data class TemplatesState(
     val opened: WorkoutTemplate? = null,
     /** Открытая форма. null, если сейчас ничего не создают и не меняют. */
     val editor: TemplateEditor? = null,
-    val error: String? = null,
+    val error: AppError? = null,
     val isBusy: Boolean = false,
 ) {
     // Вычисляем, а не храним: так список не может разойтись с фильтром

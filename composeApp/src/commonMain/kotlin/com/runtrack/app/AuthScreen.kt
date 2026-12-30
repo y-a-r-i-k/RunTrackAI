@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.auth.AuthState
 import com.runtrack.auth.CredentialRules
 
@@ -37,6 +38,7 @@ import com.runtrack.auth.CredentialRules
 @Composable
 internal fun AuthScreen(
     state: AuthState.SignedOut,
+    languageMenu: @Composable () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onRegister: (email: String, password: String) -> Unit,
 ) {
@@ -51,14 +53,15 @@ internal fun AuthScreen(
     }
 
     CenteredScreen {
+        languageMenu()
         // Поля не выключаем на время запроса: иначе после ошибки курсор пропал бы из поля пароля
         Text("RunTrack AI", style = MaterialTheme.typography.headlineMedium)
-        Text(if (isRegistration) "Регистрация" else "Вход", style = MaterialTheme.typography.titleMedium)
+        Text(if (isRegistration) strings.signUpTitle else strings.signInTitle, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Почта") },
+            label = { Text(strings.email) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
@@ -66,21 +69,21 @@ internal fun AuthScreen(
         OutlinedSecureTextField(
             state = password,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Пароль") },
+            label = { Text(strings.password) },
             supportingText = if (isRegistration) {
-                { Text("Не короче ${CredentialRules.MIN_PASSWORD_LENGTH} символов") }
+                { Text(strings.passwordHint(CredentialRules.MIN_PASSWORD_LENGTH)) }
             } else {
                 null
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onKeyboardAction = { submit() },
         )
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) }
         Button(onClick = ::submit, modifier = Modifier.fillMaxWidth(), enabled = canSubmit) {
-            Text(if (isRegistration) "Создать аккаунт" else "Войти")
+            Text(if (isRegistration) strings.createAccount else strings.signIn)
         }
         TextButton(onClick = { isRegistration = !isRegistration }, enabled = !state.isBusy) {
-            Text(if (isRegistration) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться")
+            Text(if (isRegistration) strings.haveAccount else strings.noAccount)
         }
     }
 }

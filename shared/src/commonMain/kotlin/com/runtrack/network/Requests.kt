@@ -1,6 +1,7 @@
 package com.runtrack.network
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.error.AppError
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpResponseValidator
@@ -34,13 +35,13 @@ internal suspend inline fun <reified T> HttpClient.putJson(url: String, body: T)
 
 internal suspend fun HttpResponse.toFailure(): GatewayResult.Failure =
     if (status == HttpStatusCode.TooManyRequests) {
-        GatewayResult.Failure("Слишком много попыток. Подождите минуту")
+        GatewayResult.Failure(AppError.TooManyAttempts)
     } else {
-        GatewayResult.Failure(serverReason() ?: "Сервер ответил ошибкой ${status.value}")
+        GatewayResult.Failure(serverReason() ?: AppError.ServerStatus(status.value))
     }
 
-/** Причина словами, если сервер её прислал. */
-private suspend fun HttpResponse.serverReason(): String? =
+/** null, если сервер причину не прислал или она появилась позже, чем эта версия приложения. */
+private suspend fun HttpResponse.serverReason(): AppError? =
     try {
         body<ErrorResponse>().error
     } catch (e: CancellationException) {
@@ -57,5 +58,5 @@ internal suspend fun <T> request(block: suspend () -> GatewayResult<T>): Gateway
         throw e
     } catch (_: Throwable) {
         // Throwable, а не Exception: в браузере сбой сети приходит как Error
-        GatewayResult.Failure("Не получилось связаться с сервером")
+        GatewayResult.Failure(AppError.NoConnection)
     }

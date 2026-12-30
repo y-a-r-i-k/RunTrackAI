@@ -1,6 +1,7 @@
 package com.runtrack.domain.ai
 
 import com.runtrack.domain.model.Workout
+import com.runtrack.error.AppError
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -16,5 +17,5 @@ sealed interface ParseResult {
 
     @Serializable
     @SerialName("failure")
-    data class Failure(val reason: String) : ParseResult
+    data class Failure(val reason: AppError) : ParseResult
 }

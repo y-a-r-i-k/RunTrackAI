@@ -29,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.plan.toPlan
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.error.AppError
 import com.runtrack.templates.TemplatesState
 
 /** Раздел «Тренировки»: список шаблонов или шаги открытого шаблона. */
@@ -53,6 +55,8 @@ internal fun TemplatesScreen(
     // Создаём здесь, а не в списке: после возврата из шаблона прокрутка останется на месте
     val listState = rememberLazyListState()
     val opened = state.opened
+    // Содержимое списка описывает обычная функция, а не composable, поэтому слова берём заранее
+    val words = strings
 
     if (opened != null) {
         BackHandler(onClose)
@@ -61,8 +65,8 @@ internal fun TemplatesScreen(
     }
 
     TemplatesScaffold(
-        title = "Тренировки",
-        actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text("Обновить") } },
+        title = strings.workouts,
+        actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text(strings.refresh) } },
     ) { contentModifier ->
         LazyColumn(
             modifier = contentModifier,
@@ -72,11 +76,11 @@ internal fun TemplatesScreen(
         ) {
             item { LevelFilter(state.level, onLevelChange) }
             state.error?.let { error ->
-                item { Text(error, color = MaterialTheme.colorScheme.error) }
+                item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
-            item { Button(onClick = onCreate, enabled = !state.isBusy) { Text("Создать шаблон") } }
-            templateGroup("Мои", state.visibleOwn, onOpen)
-            templateGroup("Готовые", state.visibleBuiltIn, onOpen)
+            item { Button(onClick = onCreate, enabled = !state.isBusy) { Text(strings.createTemplate) } }
+            templateGroup(words.myTemplates, state.visibleOwn, onOpen)
+            templateGroup(words.readyTemplates, state.visibleBuiltIn, onOpen)
         }
     }
 }
@@ -100,7 +104,7 @@ private fun LevelFilter(selected: TemplateLevel, onChange: (TemplateLevel) -> Un
             FilterChip(
                 selected = level == selected,
                 onClick = { onChange(level) },
-                label = { Text(if (level == TemplateLevel.ANY) "Все" else level.title()) },
+                label = { Text(if (level == TemplateLevel.ANY) strings.allLevels else strings.level(level)) },
             )
         }
     }
@@ -111,7 +115,7 @@ private fun TemplateSummary(template: WorkoutTemplate, modifier: Modifier = Modi
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(template.title, style = MaterialTheme.typography.titleMedium)
         if (template.description.isNotEmpty()) Text(template.description)
-        Text(template.summary(), style = MaterialTheme.typography.bodySmall)
+        Text(strings.summary(template), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -120,7 +124,7 @@ private fun TemplateDetails(
     template: WorkoutTemplate,
     isOwn: Boolean,
     isBusy: Boolean,
-    error: String?,
+    error: AppError?,
     onClose: () -> Unit,
     onEdit: () -> Unit,
     onCopy: () -> Unit,
@@ -130,9 +134,9 @@ private fun TemplateDetails(
     var isDeleting by remember { mutableStateOf(false) }
     if (isDeleting) {
         ConfirmDialog(
-            title = "Удалить шаблон?",
-            text = "Вернуть его будет нельзя.",
-            confirm = "Удалить",
+            title = strings.deleteTemplateQuestion,
+            text = strings.templateCannotBeRestored,
+            confirm = strings.delete,
             onConfirm = {
                 isDeleting = false
                 onDelete()
@@ -143,7 +147,7 @@ private fun TemplateDetails(
 
     TemplatesScaffold(
         title = template.title,
-        navigation = { TextButton(onClick = onClose) { Text("Назад") } },
+        navigation = { TextButton(onClick = onClose) { Text(strings.back) } },
     ) { contentModifier ->
         LazyColumn(
             modifier = contentModifier,
@@ -153,22 +157,22 @@ private fun TemplateDetails(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (template.description.isNotEmpty()) Text(template.description)
-                    Text(template.summary(), style = MaterialTheme.typography.bodySmall)
+                    Text(strings.summary(template), style = MaterialTheme.typography.bodySmall)
                 }
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     template.toPlan()?.let { plan ->
-                        Button(onClick = { onRecord(plan) }, enabled = !isBusy) { Text("Записать результат") }
+                        Button(onClick = { onRecord(plan) }, enabled = !isBusy) { Text(strings.recordResult) }
                     }
                     if (isOwn) {
-                        OutlinedButton(onClick = onEdit, enabled = !isBusy) { Text("Изменить") }
-                        OutlinedButton(onClick = { isDeleting = true }, enabled = !isBusy) { Text("Удалить") }
+                        OutlinedButton(onClick = onEdit, enabled = !isBusy) { Text(strings.edit) }
+                        OutlinedButton(onClick = { isDeleting = true }, enabled = !isBusy) { Text(strings.delete) }
                     }
-                    OutlinedButton(onClick = onCopy, enabled = !isBusy) { Text(if (isOwn) "Сделать копию" else "Скопировать к себе") }
+                    OutlinedButton(onClick = onCopy, enabled = !isBusy) { Text(if (isOwn) strings.duplicate else strings.copyToMine) }
                 }
             }
-            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            error?.let { item { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) } }
             itemsIndexed(template.steps) { index, step -> StepCard(number = index + 1, step) }
         }
     }
@@ -179,7 +183,7 @@ private fun StepCard(number: Int, step: TemplateStep) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("$number. ${step.title}", style = MaterialTheme.typography.titleMedium)
-            Text(step.describe())
+            Text(strings.describe(step))
             if (step.hint.isNotEmpty()) Text(step.hint, style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -8,6 +8,7 @@ import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.unsupportedFormatReason
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.isWorkoutId
+import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import com.runtrack.network.ParseRequest
 import com.runtrack.server.auth.userId
@@ -47,7 +48,7 @@ fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, im
             if (repository.save(call.userId(), workout)) {
                 call.respond(HttpStatusCode.Created, workout)
             } else {
-                call.respond(HttpStatusCode.Conflict, ErrorResponse("Тренировка с таким id уже существует"))
+                call.respond(HttpStatusCode.Conflict, ErrorResponse(AppError.WorkoutExists))
             }
         }
 
@@ -57,13 +58,14 @@ fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, im
             if (isWorkoutId(id) && repository.delete(call.userId(), id)) {
                 call.respond(HttpStatusCode.NoContent)
             } else {
-                call.respond(HttpStatusCode.NotFound, ErrorResponse("Такой тренировки нет"))
+                call.respond(HttpStatusCode.NotFound, ErrorResponse(AppError.WorkoutNotFound))
             }
         }
 
         // Только разбирает, но не сохраняет: бегун сначала проверяет, верно ли его поняли
         post("/parse") {
-            val result = parser.parse(call.receive<ParseRequest>().text)
+            val request = call.receive<ParseRequest>()
+            val result = parser.parse(request.text, request.language)
             val status = when (result) {
                 is ParseResult.Success -> HttpStatusCode.OK
                 is ParseResult.Failure -> HttpStatusCode.UnprocessableEntity

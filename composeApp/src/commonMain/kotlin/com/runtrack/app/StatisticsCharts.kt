@@ -23,10 +23,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.strings
 import com.runtrack.domain.statistics.ChartAxis
 import com.runtrack.domain.statistics.WeekStatistics
 import com.runtrack.domain.statistics.distanceAxis
 import com.runtrack.domain.statistics.paceAxis
+import com.runtrack.i18n.formatDayAndMonth
 import kotlin.math.ceil
 
 // Графики рисуем сами на Canvas: их два и они простые, отдельная библиотека ради них не нужна
@@ -94,6 +96,7 @@ private fun WeekChart(
     tickFraction: (Long) -> Float,
     drawData: Plot.() -> Unit,
 ) {
+    val language = strings.language
     val textMeasurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -124,19 +127,19 @@ private fun WeekChart(
             val label = textMeasurer.measure(tickLabel(tick), labelStyle)
             drawText(label, topLeft = Offset(area.left - 8.dp.toPx() - label.size.width, y - label.size.height / 2))
         }
-        drawDates(plot, weeks, textMeasurer, labelStyle)
+        drawDates(plot, weeks.map { language.formatDayAndMonth(it.monday) }, textMeasurer, labelStyle)
         plot.drawData()
     }
 }
 
 /** Подписывает столько недель, сколько помещается без наложения, начиная с последней. */
-private fun DrawScope.drawDates(plot: Plot, weeks: List<WeekStatistics>, textMeasurer: TextMeasurer, style: TextStyle) {
-    val labels = weeks.map { textMeasurer.measure(it.monday.dayAndMonth(), style) }
+private fun DrawScope.drawDates(plot: Plot, dates: List<String>, textMeasurer: TextMeasurer, style: TextStyle) {
+    val labels = dates.map { textMeasurer.measure(it, style) }
     val labelWidth = labels.maxOf { it.size.width }
     // Крайнюю подпись сдвигаем внутрь, иначе она вылезет за край графика. Соседней нужно на столько же больше места
     val shift = ((labelWidth - plot.weekWidth) / 2).coerceAtLeast(0f)
     val step = ceil((labelWidth + shift + 8.dp.toPx()) / plot.weekWidth).toInt()
-    for (index in weeks.lastIndex downTo 0 step step) {
+    for (index in dates.lastIndex downTo 0 step step) {
         val label = labels[index]
         val left = (plot.centerX(index) - label.size.width / 2).coerceAtMost(size.width - label.size.width)
         drawText(label, topLeft = Offset(left, plot.area.bottom + 6.dp.toPx()))

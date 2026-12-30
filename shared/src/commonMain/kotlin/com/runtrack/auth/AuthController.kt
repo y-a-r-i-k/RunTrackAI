@@ -1,6 +1,7 @@
 package com.runtrack.auth
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.error.AppError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,7 +50,7 @@ class AuthController(private val gateway: AuthGateway) {
     /** Сервер больше не узнаёт нас: например, прошло 30 дней. */
     fun onSessionExpired() {
         if (_state.value is AuthState.SignedIn) {
-            _state.value = AuthState.SignedOut(error = "Вход больше не действует. Войдите ещё раз")
+            _state.value = AuthState.SignedOut(error = AppError.SessionExpired)
         }
     }
 

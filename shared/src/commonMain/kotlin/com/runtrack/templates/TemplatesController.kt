@@ -4,13 +4,19 @@ import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.i18n.Language
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /** Логика раздела «Тренировки». Устроена как DiaryController: не знает ни о Compose, ни о HTTP. */
-class TemplatesController(private val gateway: TemplateGateway) {
+class TemplatesController(
+    private val gateway: TemplateGateway,
+    /** Функция, а не значение: язык меняют, пока приложение открыто. */
+    private val language: () -> Language,
+) {
 
     private val _state = MutableStateFlow(TemplatesState())
     val state: StateFlow<TemplatesState> = _state.asStateFlow()
@@ -80,10 +86,20 @@ class TemplatesController(private val gateway: TemplateGateway) {
     }
 
     suspend fun refresh() = whenIdle {
-        when (val result = gateway.loadTemplates()) {
-            is GatewayResult.Success -> _state.update { it.copy(library = result.value) }
+        when (val result = gateway.loadTemplates(language())) {
+            is GatewayResult.Success -> _state.update { state ->
+                // Открытый готовый шаблон тоже должен сменить язык
+                val opened = result.value.builtIn.find { it.id == state.opened?.id } ?: state.opened
+                state.copy(library = result.value, opened = opened)
+            }
             is GatewayResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
+    }
+
+    /** Перечитывает шаблоны на новом языке. Если идёт другой запрос, ждёт его: пропустить обновление нельзя. */
+    suspend fun onLanguageChange() {
+        _state.first { !it.isBusy }
+        refresh()
     }
 
     private fun openEditor(editor: TemplateEditor) {

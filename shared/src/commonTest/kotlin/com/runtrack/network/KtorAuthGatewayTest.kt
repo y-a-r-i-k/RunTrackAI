@@ -2,6 +2,7 @@ package com.runtrack.network
 
 import com.runtrack.auth.Credentials
 import com.runtrack.diary.GatewayResult
+import com.runtrack.error.AppError
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,14 +25,14 @@ class KtorAuthGatewayTest {
 
     @Test
     fun showsReasonFromServer() = runTest {
-        val taken = KtorAuthGateway("http://test", server(HttpStatusCode.Conflict, """{"error":"Почта занята"}"""))
-        assertEquals(GatewayResult.Failure("Почта занята"), taken.register(credentials))
+        val taken = KtorAuthGateway("http://test", server(HttpStatusCode.Conflict, """{"error":{"type":"email_taken"}}"""))
+        assertEquals(GatewayResult.Failure(AppError.EmailTaken), taken.register(credentials))
 
         val broken = KtorAuthGateway("http://test", server(HttpStatusCode.BadGateway, "<html>"))
-        assertEquals(GatewayResult.Failure("Сервер ответил ошибкой 502"), broken.signIn(credentials))
+        assertEquals(GatewayResult.Failure(AppError.ServerStatus(502)), broken.signIn(credentials))
 
         val limited = KtorAuthGateway("http://test", server(HttpStatusCode.TooManyRequests, ""))
-        assertEquals(GatewayResult.Failure("Слишком много попыток. Подождите минуту"), limited.signIn(credentials))
+        assertEquals(GatewayResult.Failure(AppError.TooManyAttempts), limited.signIn(credentials))
     }
 
     @Test

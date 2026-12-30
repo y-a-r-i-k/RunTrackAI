@@ -2,6 +2,7 @@ package com.runtrack.server.auth
 
 import com.runtrack.auth.CredentialRules
 import com.runtrack.auth.Credentials
+import com.runtrack.error.AppError
 import com.runtrack.server.repository.AccountRepository
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -58,7 +59,7 @@ class AuthService(
 
 sealed interface AuthResult {
     data class Success(val user: User, val token: SessionToken) : AuthResult
-    data class InvalidInput(val reason: String) : AuthResult
+    data class InvalidInput(val reason: AppError) : AuthResult
     data object EmailTaken : AuthResult
 
     /** Одна причина на оба случая: не подсказываем, что именно неверно, почта или пароль. */

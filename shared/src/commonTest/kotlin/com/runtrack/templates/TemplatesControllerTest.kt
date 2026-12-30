@@ -7,6 +7,8 @@ import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.template.WorkoutTemplate
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,8 +25,21 @@ class TemplatesControllerTest {
     private val builtIn = listOf(template("warm-up", TemplateLevel.ANY), template("first-run", TemplateLevel.BEGINNER))
     private val own = listOf(template("own-1", TemplateLevel.ADVANCED), template("own-2", TemplateLevel.BEGINNER))
     private val gateway = FakeGateway(TemplateLibrary(builtIn, own))
-    private val controller = TemplatesController(gateway)
+    private val controller = TemplatesController(gateway, language = { language })
+    private var language = Language.ENGLISH
     private val state get() = controller.state.value
+
+    @Test
+    fun languageChangeTranslatesListAndOpenedTemplate() = runTest {
+        controller.refresh()
+        controller.open(controller.state.value.library.builtIn.first())
+
+        language = Language.RUSSIAN
+        controller.onLanguageChange()
+
+        assertEquals("по-русски", controller.state.value.opened?.description)
+        assertEquals(controller.state.value.library.builtIn.first(), controller.state.value.opened)
+    }
 
     @Test
     fun filterShowsChosenLevelAndCommonTemplates() = runTest {
@@ -53,10 +68,10 @@ class TemplatesControllerTest {
     @Test
     fun failedRefreshShowsErrorAndKeepsOldList() = runTest {
         controller.refresh()
-        gateway.failure = GatewayResult.Failure("нет сети")
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
         controller.refresh()
 
-        assertEquals("нет сети", state.error)
+        assertEquals(AppError.NoConnection, state.error)
         assertEquals(own, state.library.own)
         assertFalse(state.isBusy)
     }
@@ -97,10 +112,10 @@ class TemplatesControllerTest {
         controller.startNew()
         fillForm("Моя пробежка")
         val editor = state.editor
-        gateway.failure = GatewayResult.Failure("нет сети")
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
         controller.save()
 
-        assertEquals("нет сети", state.error)
+        assertEquals(AppError.NoConnection, state.error)
         assertEquals(editor, state.editor)
 
         gateway.failure = null
@@ -143,9 +158,9 @@ class TemplatesControllerTest {
         controller.refresh()
         controller.open(own.first())
 
-        gateway.failure = GatewayResult.Failure("нет сети")
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
         controller.delete()
-        assertEquals("нет сети", state.error)
+        assertEquals(AppError.NoConnection, state.error)
         assertEquals(own, state.library.own)
         assertEquals(own.first(), state.opened)
 
@@ -184,7 +199,10 @@ class TemplatesControllerTest {
         val saved = mutableListOf<WorkoutTemplate>()
         val deleted = mutableListOf<String>()
 
-        override suspend fun loadTemplates() = failure ?: GatewayResult.Success(library)
+        override suspend fun loadTemplates(language: Language): GatewayResult<TemplateLibrary> {
+            val translated = library.builtIn.map { if (language == Language.RUSSIAN) it.copy(description = "по-русски") else it }
+            return failure ?: GatewayResult.Success(library.copy(builtIn = translated))
+        }
 
         override suspend fun save(template: WorkoutTemplate): GatewayResult<WorkoutTemplate> {
             gate?.await()

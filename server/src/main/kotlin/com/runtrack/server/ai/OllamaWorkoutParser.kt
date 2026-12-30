@@ -5,6 +5,8 @@ import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.ai.workoutFromSegments
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -45,7 +47,8 @@ class OllamaWorkoutParser(
         install(HttpTimeout) { requestTimeoutMillis = 60_000 }
     }
 
-    override suspend fun parse(text: String): ParseResult =
+    // Язык модели не называем: она определяет его сама
+    override suspend fun parse(text: String, language: Language): ParseResult =
         try {
             val reply = askModel(text)
             ParseResult.Success(workoutFromSegments(reply.type, reply.segments, reply.feeling))
@@ -55,10 +58,10 @@ class OllamaWorkoutParser(
         } catch (e: IllegalArgumentException) {
             // Модель ответила, но JSON неверный или числа не прошли проверку в домене
             log.warn("Непригодный ответ модели: {}", e.message)
-            ParseResult.Failure("ИИ не смог разобрать тренировку. Укажите отрезки и время")
+            ParseResult.Failure(AppError.AiNotUnderstood)
         } catch (e: Exception) {
             log.warn("Ollama недоступна: {}", e.message)
-            ParseResult.Failure("ИИ-сервис сейчас недоступен")
+            ParseResult.Failure(AppError.AiUnavailable)
         }
 
     private suspend fun askModel(text: String): ModelReply {
@@ -102,7 +105,7 @@ class OllamaWorkoutParser(
 
     private companion object {
         const val SYSTEM_PROMPT = """
-Ты разбираешь записи бегуна в JSON. Не считай итоговые суммы и ничего не придумывай.
+Ты разбираешь записи бегуна в JSON. Запись может быть на любом языке. Не считай итоговые суммы и ничего не придумывай.
 segments: серии отрезков. reps - повторы, distanceMeters - длина одного отрезка в метрах,
 timeSecMin и timeSecMax - время одного отрезка в секундах, restSec - отдых в секундах (0, если не указан).
 Обычная пробежка - это один отрезок с reps = 1.
