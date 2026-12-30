@@ -6,6 +6,7 @@ import com.runtrack.domain.model.WorkoutType
 import com.runtrack.server.auth.UserId
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -55,6 +56,11 @@ class PostgresWorkoutRepository(private val database: AppDatabase) : WorkoutRepo
             this[SegmentsTable.restSec] = segment.restSec
         }
         true
+    }
+
+    // Отрезки база удалит сама: в V1 у них стоит ON DELETE CASCADE
+    override suspend fun delete(owner: UserId, id: String): Boolean = database.query {
+        WorkoutsTable.deleteWhere { (WorkoutsTable.id eq id) and (ownerId eq owner.value) } > 0
     }
 
     private fun ResultRow.toWorkout(segments: List<Segment>) = Workout(

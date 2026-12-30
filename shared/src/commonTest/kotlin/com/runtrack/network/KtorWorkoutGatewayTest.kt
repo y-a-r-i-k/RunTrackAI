@@ -44,6 +44,13 @@ class KtorWorkoutGatewayTest {
     }
 
     @Test
+    fun alreadyDeletedWorkoutIsNotAnError() = runTest {
+        assertIs<GatewayResult.Success<Unit>>(gateway(HttpStatusCode.NoContent, "").delete("1"))
+        assertIs<GatewayResult.Success<Unit>>(gateway(HttpStatusCode.NotFound, "{}").delete("1"))
+        assertIs<GatewayResult.Failure>(gateway(HttpStatusCode.InternalServerError, "{}").delete("1"))
+    }
+
+    @Test
     fun rejectedGpxKeepsServerReason() = runTest {
         val gateway = gateway(HttpStatusCode.UnprocessableEntity, """{"type":"failure","reason":"Не GPX"}""")
 

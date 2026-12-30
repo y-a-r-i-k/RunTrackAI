@@ -96,6 +96,25 @@ class PostgresWorkoutRepositoryTest : PostgresTest() {
     }
 
     @Test
+    fun deletesOnlyOwnWorkoutWithItsSegments() = runBlocking {
+        val storage = newStorage()
+        val anna = storage.newUser("anna@example.com")
+        val boris = storage.newUser("boris@example.com")
+        val other = intervals.copy(id = "other")
+        storage.workouts.save(anna, intervals)
+        storage.workouts.save(anna, other)
+
+        assertEquals(false, storage.workouts.delete(boris, intervals.id))
+        assertEquals(true, storage.workouts.delete(anna, intervals.id))
+        assertEquals(false, storage.workouts.delete(anna, intervals.id))
+        assertEquals(listOf(other), storage.workouts.findAll(anna))
+
+        // Тот же id можно сохранить снова: от старых отрезков ничего не осталось
+        storage.workouts.save(anna, intervals.copy(segments = emptyList()))
+        assertEquals(emptyList(), storage.workouts.findAll(anna).first { it.id == intervals.id }.segments)
+    }
+
+    @Test
     fun newestWorkoutsComeFirst() = runBlocking {
         val storage = newStorage()
         val repository = storage.workouts

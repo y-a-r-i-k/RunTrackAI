@@ -7,7 +7,7 @@ import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.toWorkout
 import com.runtrack.domain.gpx.unsupportedFormatReason
-import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.model.Workout
 import com.runtrack.network.ParseRequest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,21 +44,39 @@ class DiaryController(
 
     suspend fun parse() = whenIdle {
         when (val result = gateway.parse(_state.value.text)) {
-            is ParseResult.Success -> _state.update { it.copy(draft = result.workout) }
+            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false)) }
             is ParseResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
 
-    /** Файл не знает, лёгкая это была пробежка или темповая, поэтому тип выбирает бегун. */
-    fun onDraftTypeChange(type: WorkoutType) {
-        _state.update { it.copy(draft = it.draft?.copy(type = type)) }
+    fun onDraftChange(form: WorkoutForm) {
+        // Пока форма сохраняется, менять её поздно: на сервер уже ушли прежние значения
+        _state.update { if (it.isBusy || it.draft == null) it else it.copy(draft = form) }
+    }
+
+    /** Открывает сохранённую тренировку для правки. */
+    fun edit(workout: Workout) {
+        _state.update { if (it.isBusy) it else it.copy(draft = WorkoutForm(workout, isSaved = true), error = null) }
+    }
+
+    suspend fun delete(workout: Workout) = whenIdle {
+        when (val result = gateway.delete(workout.id)) {
+            is GatewayResult.Success -> _state.update { state ->
+                state.copy(
+                    workouts = state.workouts.filterNot { it.id == workout.id },
+                    // Иначе открытая правка вернула бы удалённую тренировку
+                    draft = state.draft?.takeUnless { it.source.id == workout.id },
+                )
+            }
+            is GatewayResult.Failure -> _state.update { it.copy(error = result.reason) }
+        }
     }
 
     suspend fun importFile(file: PickedFile) = whenIdle {
         // Черновик от прошлого файла или фразы убираем, чтобы не принять его за новый
         _state.update { it.copy(draft = null) }
         when (val result = file.send()) {
-            is GpxImportResult.Success -> _state.update { it.copy(draft = result.run.toWorkout(timeZone)) }
+            is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false)) }
             is GpxImportResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
@@ -80,19 +98,27 @@ class DiaryController(
     }
 
     suspend fun saveDraft() = whenIdle {
-        val draft = _state.value.draft ?: return@whenIdle
-        when (val result = gateway.save(draft)) {
+        val form = _state.value.draft ?: return@whenIdle
+        val workout = form.toWorkout() ?: return@whenIdle
+        when (val result = gateway.save(workout)) {
             is GatewayResult.Success -> _state.update { state ->
                 state.copy(
-                    // Новая идёт первой и среди тренировок того же дня: sortedByDescending не меняет порядок равных
-                    workouts = (listOf(result.value) + state.workouts).sortedByDescending { it.date },
-                    text = "",
+                    workouts = state.workouts.withSaved(result.value),
+                    // После правки старой тренировки начатая фраза ещё пригодится
+                    text = if (form.isSaved) state.text else "",
                     draft = null,
                 )
             }
             // Черновик остаётся: после сбоя сети не нужно вводить фразу заново
             is GatewayResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
+    }
+
+    /** Порядок как на сервере: новая первой в своём дне, исправленная на прежнем месте. */
+    private fun List<Workout>.withSaved(saved: Workout): List<Workout> {
+        val updated = if (any { it.id == saved.id }) map { if (it.id == saved.id) saved else it } else listOf(saved) + this
+        // sortedByDescending не меняет порядок равных
+        return updated.sortedByDescending { it.date }
     }
 
     /** Одновременно выполняется только один запрос. */

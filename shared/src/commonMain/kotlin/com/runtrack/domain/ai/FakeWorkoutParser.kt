@@ -1,61 +1,210 @@
 package com.runtrack.domain.ai
 
 import com.runtrack.domain.model.Segment
+import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import kotlin.math.abs
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
 
 /**
- * Парсер без ИИ: понимает только шаблон «6x200 по 29, отдых 2 мин».
- * Нужен, чтобы тесты и демо работали без запущенной модели.
+ * Парсер без ИИ: работает по шаблонам и не требует запущенной модели.
+ * Понимает серии («6x200 по 29, отдых 2 мин») и обычные пробежки («вчера 10 км за 55 минут, тяжело»).
+ *
+ * Незнакомые слова он пропускает, а незнакомое число считает ошибкой:
+ * лучше честно отказать, чем молча потерять часть тренировки.
  */
-class FakeWorkoutParser : WorkoutParser {
+class FakeWorkoutParser(
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) },
+) : WorkoutParser {
 
     override suspend fun parse(text: String): ParseResult {
-        // matchEntire, а не find: лучше честно отказать, чем молча разобрать половину фразы
-        val match = PATTERN.matchEntire(text.trim())
-            ?: return ParseResult.Failure("Не удалось разобрать текст. Пример: 6x200 по 29, отдых 2 мин")
-
+        val phrase = text.lowercase().replace('ё', 'е')
         return try {
-            ParseResult.Success(workoutFromSegments(WorkoutType.INTERVALS, listOf(toSegment(match))))
+            parseIntervals(phrase) ?: parseRun(phrase)
         } catch (_: IllegalArgumentException) {
             // Фраза понятна, но числа не прошли проверку в модели, например «99x99999 по 29»
-            ParseResult.Failure("Слишком большие числа. Проверьте отрезки и время")
+            ParseResult.Failure("Слишком большие числа. Проверьте дистанцию и время")
         }
     }
 
-    private fun toSegment(match: MatchResult): Segment {
-        val (reps, distance, timeFrom, timeTo, rest, restUnit) = match.destructured
-        val firstTime = toSeconds(timeFrom)
-        val secondTime = if (timeTo.isEmpty()) firstTime else toSeconds(timeTo)
+    /** null, если серий во фразе нет. */
+    private fun parseIntervals(phrase: String): ParseResult? {
+        val matches = INTERVALS.findAll(phrase).toList()
+        if (matches.isEmpty()) return null
+        unknownNumber(INTERVALS.replace(phrase, " "))?.let { return it }
+
+        val segments = matches.map { toSegment(it) ?: return ParseResult.Failure("Укажите отдых временем, например: отдых 2 мин") }
+        val type = findType(phrase) ?: WorkoutType.INTERVALS
+        return ParseResult.Success(workoutFromSegments(type, segments, findFeeling(phrase), findDate(phrase)))
+    }
+
+    private fun parseRun(phrase: String): ParseResult {
+        // Найденное вырезаем, чтобы в конце увидеть, не осталось ли непонятных чисел.
+        // Темп ищем первым: «5:30/км» похоже и на время, и на дистанцию
+        val (pace, withoutPace) = phrase.cut(PACE)
+        val (time, withoutTime) = withoutPace.cutFirstOf(HOURS, MINUTES, HALF_HOUR, CLOCK)
+        val (distance, rest) = withoutTime.cutFirstOf(KILOMETERS, METERS)
+
+        if (distance == null || (time == null && pace == null)) return ParseResult.Failure(HELP)
+        unknownNumber(rest)?.let { return it }
+
+        val meters = distance.toMeters()
+        val paceSec = pace?.let { clockToSeconds(CLOCK.find(it.value)?.value ?: return ParseResult.Failure(HELP)) }
+        val durationByPace = paceSec?.let { (it.toLong() * meters / 1000).toInt() }
+        val durationSec = time?.toSeconds(meters) ?: durationByPace ?: return ParseResult.Failure(HELP)
+
+        if (!isPlausible(durationSec, meters)) {
+            return ParseResult.Failure("Темп получился неправдоподобным. Проверьте дистанцию и время")
+        }
+        if (durationByPace != null && abs(durationSec - durationByPace) * 20L > durationByPace) {
+            // Допускаем 5 %: темп обычно называют округлённо
+            return ParseResult.Failure("Время и темп не сходятся. Оставьте что-то одно")
+        }
+        return ParseResult.Success(
+            Workout(
+                id = Uuid.random().toString(),
+                date = findDate(phrase),
+                type = findType(phrase) ?: WorkoutType.EASY,
+                distanceMeters = meters,
+                durationSec = durationSec,
+                feeling = findFeeling(phrase),
+            ),
+        )
+    }
+
+    /** null, если отдых указан метрами («отдых 200 м»): сколько он длился, мы не знаем. */
+    private fun toSegment(match: MatchResult): Segment? {
+        val (reps, kilometers, meters, timeFrom, timeTo, rest, restUnit) = match.destructured
+        val firstTime = clockToSeconds(timeFrom)
+        val secondTime = if (timeTo.isEmpty()) firstTime else clockToSeconds(timeTo)
+        if (restUnit == "м" && rest.toInt() > MAX_REST_MINUTES) return null
 
         return Segment(
             reps = reps.toInt(),
-            distanceMeters = distance.toInt(),
+            distanceMeters = if (kilometers.isEmpty()) meters.toInt() else kilometers.toInt() * 1000,
             timeSecMin = minOf(firstTime, secondTime),
             timeSecMax = maxOf(firstTime, secondTime),
             restSec = when {
                 rest.isEmpty() -> 0
-                restUnit.startsWith("м", ignoreCase = true) -> rest.toInt() * 60
+                restUnit.startsWith("м") -> rest.toInt() * 60
                 else -> rest.toInt()
             },
         )
     }
 
-    /** «29» → 29, «3:30» → 210. */
-    private fun toSeconds(time: String): Int {
-        val parts = time.split(":").map(String::toInt)
-        return if (parts.size == 2) parts[0] * 60 + parts[1] else parts[0]
+    private fun findDate(phrase: String): LocalDate = when {
+        "позавчера" in phrase -> today().minus(2, DateTimeUnit.DAY)
+        "вчера" in phrase -> today().minus(1, DateTimeUnit.DAY)
+        else -> today()
     }
 
+    private fun findType(phrase: String): WorkoutType? = when {
+        "длительн" in phrase -> WorkoutType.LONG
+        "темпов" in phrase -> WorkoutType.TEMPO
+        "соревнован" in phrase || "забег" in phrase || "гонк" in phrase -> WorkoutType.RACE
+        "интервал" in phrase -> WorkoutType.INTERVALS
+        else -> null
+    }
+
+    private fun findFeeling(phrase: String): Int? {
+        val match = FEELING.find(phrase) ?: return null
+        val (not, very, word) = match.destructured
+        return when {
+            // «Не тяжело» может значить и «нормально», и «легко». Не угадываем
+            not.isNotEmpty() -> null
+            word == "нормально" -> 3
+            word == "тяжело" -> if (very.isEmpty()) 2 else 1
+            else -> if (very.isEmpty()) 4 else 5
+        }
+    }
+
+    private fun unknownNumber(rest: String): ParseResult.Failure? =
+        NUMBER.find(rest)?.let { ParseResult.Failure("Не понял число ${it.value}. $HELP") }
+
+    private fun MatchResult.toMeters(): Int =
+        // «10,5 км» собираем из целых чисел: дробные в компьютере неточны
+        if (groups.size == 3) number(1) * 1000 + groupValues[2].padEnd(3, '0').toInt() else number(1)
+
+    private fun MatchResult.toSeconds(meters: Int): Int {
+        if (value.startsWith("полчаса")) return 30 * 60
+        if (value.contains(':')) {
+            val seconds = clockToSeconds(value)
+            // «10 км за 1:05» это час и пять минут, а не 65 секунд: понять это помогает темп
+            val asHours = seconds * 60
+            return if (value.count { it == ':' } == 1 && !isPlausible(seconds, meters) && isPlausible(asHours, meters)) {
+                asHours
+            } else {
+                seconds
+            }
+        }
+        // В HOURS три числа (часы, минуты, секунды), в MINUTES два. «Час» без числа значит один
+        val parts = groupValues.drop(1)
+        return if (parts.size == 3) {
+            (parts[0].toIntOrNull() ?: 1) * 3600 + (parts[1].toIntOrNull() ?: 0) * 60 + (parts[2].toIntOrNull() ?: 0)
+        } else {
+            parts[0].toInt() * 60 + (parts[1].toIntOrNull() ?: 0)
+        }
+    }
+
+    private fun MatchResult.number(group: Int): Int = groupValues[group].toInt()
+
+    /** «29» → 29, «3:30» → 210, «1:05:00» → 3900. */
+    private fun clockToSeconds(time: String): Int = time.split(":").fold(0) { total, part -> total * 60 + part.toInt() }
+
+    private fun isPlausible(durationSec: Int, meters: Int): Boolean =
+        meters > 0 && durationSec * 1000L / meters in PLAUSIBLE_PACE
+
+    private fun String.cut(pattern: Regex): Pair<MatchResult?, String> {
+        val match = pattern.find(this) ?: return null to this
+        return match to replaceRange(match.range, " ")
+    }
+
+    private fun String.cutFirstOf(vararg patterns: Regex): Pair<MatchResult?, String> =
+        patterns.firstNotNullOfOrNull { pattern -> cut(pattern).takeIf { it.first != null } } ?: (null to this)
+
     private companion object {
+        const val HELP = "Примеры: 6x200 по 29, отдых 2 мин; 10 км за 55 минут"
+
+        /** От 2:00 до 30:00 на километр: быстрее мировых рекордов не бегают, а медленнее уже прогулка. */
+        val PLAUSIBLE_PACE = 120L..1800L
+
+        /** Больше «м» после отдыха похоже на метры, а не на минуты. */
+        const val MAX_REST_MINUTES = 15
+
+        // Конец слова. Обычный \b на разных платформах по-разному понимает русские буквы
+        const val END = "(?![а-я])"
         const val TIME = """[1-9]\d{0,2}(?::[0-5]\d)?"""
+        const val MINUTE = "(?:минуты|минуту|минут|мин)$END"
+        const val SECOND = "(?:секунды|секунду|секунд|сек|с)$END"
 
         // Собрано по частям, чтобы каждую группу можно было прочитать отдельно
-        val PATTERN = Regex(
-            """([1-9]\d?)\s*[xх×*]\s*""" +                                   // повторы и знак «x» (латиница или кириллица)
-                """([1-9]\d{1,4})\s*м?\s+""" +                               // длина отрезка в метрах
-                """по\s+($TIME)(?:\s*[-–]\s*($TIME))?\s*(?:секунд|сек|с)?""" + // время или диапазон времени
-                """(?:\s*,?\s*отдых\s+(\d{1,3})\s*(минуты|минут|мин|м|секунд|сек|с)?)?\.?""", // отдых необязателен
-            RegexOption.IGNORE_CASE,
+        val INTERVALS = Regex(
+            """(?<!\d)([1-9]\d?)\s*[xх×*]\s*""" +                             // повторы и знак «x» (латиница или кириллица)
+                """(?:([1-9]\d?)\s*км|([1-9]\d{1,4})\s*м?)\s+""" +           // длина отрезка: километры или метры
+                """по\s+($TIME)(?:\s*[-–]\s*($TIME))?(?:\s*$SECOND)?""" +    // время или диапазон времени
+                """(?:\s*,?\s*(?:с\s+)?отдых(?:ом)?\s+(\d{1,3})\s*(минуты|минут|мин|м|секунд|сек|с)?$END)?""", // отдых необязателен
         )
+
+        val PACE = Regex(
+            """(?:(?<![а-я])(?:по|темпе|темпом|темп)[\s:–-]+)\d{1,2}:[0-5]\d(?![\d:])(?:\s*(?:мин)?\s*(?:/|на)?\s*км$END)?""" +
+                """|(?<![\d:])\d{1,2}:[0-5]\d\s*(?:мин)?\s*/\s*км$END""",
+        )
+        val HOURS = Regex(
+            """(?:(?<!\d)(\d{1,2})\s*(?:часов|часа|час|ч)|(?<![а-я])час)$END""" +
+                """(?:\s*(?:и\s+)?(\d{1,2})\s*(?:$MINUTE|м$END))?(?:\s*(\d{1,2})\s*$SECOND)?""",
+        )
+        val MINUTES = Regex("""(?<!\d)(\d{1,3})\s*$MINUTE(?:\s*(\d{1,2})\s*$SECOND)?""")
+        val HALF_HOUR = Regex("полчаса$END")
+        val CLOCK = Regex("""(?<![\d:])\d{1,3}:[0-5]\d(?::[0-5]\d)?(?![\d:])""")
+        val KILOMETERS = Regex("""(?<!\d)(?<!\d[.,])(\d{1,3})(?:[.,](\d{1,3}))?\s*(?:километр[а-я]*|км$END)""")
+        val METERS = Regex("""(?<!\d)(?<!\d[.,])(\d{3,6})\s*(?:метр[а-я]*|м$END)""")
+        val FEELING = Regex("""(?<![а-я])(не\s+)?(очень\s+)?(тяжело|нормально|легко)$END""")
+        val NUMBER = Regex("""\d+(?:[.,:]\d+)*""")
     }
 }

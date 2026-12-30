@@ -7,6 +7,7 @@ import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.unsupportedFormatReason
 import com.runtrack.domain.model.Workout
+import com.runtrack.domain.model.isWorkoutId
 import com.runtrack.network.ErrorResponse
 import com.runtrack.network.ParseRequest
 import com.runtrack.server.auth.userId
@@ -21,6 +22,7 @@ import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
@@ -46,6 +48,16 @@ fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, im
                 call.respond(HttpStatusCode.Created, workout)
             } else {
                 call.respond(HttpStatusCode.Conflict, ErrorResponse("Тренировка с таким id уже существует"))
+            }
+        }
+
+        delete("/{id}") {
+            val id = call.parameters["id"].orEmpty()
+            // О чужой тренировке отвечаем так же, как о несуществующей: иначе ответ выдал бы, что такой id есть
+            if (isWorkoutId(id) && repository.delete(call.userId(), id)) {
+                call.respond(HttpStatusCode.NoContent)
+            } else {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("Такой тренировки нет"))
             }
         }
 

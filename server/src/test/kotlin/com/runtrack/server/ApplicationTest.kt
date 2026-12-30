@@ -4,6 +4,7 @@ import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.server.gpx.gpx
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.options
 import io.ktor.client.request.header
@@ -40,6 +41,25 @@ class ApplicationTest {
 
         assertEquals(HttpStatusCode.Created, browser.postJson("/workouts", body).status)
         assertContains(browser.get("/workouts").bodyAsText(), """"id":"1"""")
+    }
+
+    @Test
+    fun onlyOwnerDeletesWorkout() = serverTest {
+        val anna = signedInBrowser("anna@example.com")
+        val boris = signedInBrowser("boris@example.com")
+        val body = """{"id":"1","date":"2026-12-20","type":"EASY","distanceMeters":5000,"durationSec":1500}"""
+        anna.postJson("/workouts", body)
+
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("/workouts/1").status)
+        // Чужая, несуществующая и испорченный id: ответ одинаковый
+        listOf("1", "2", "%00", "1'%20OR%20'1'='1").forEach {
+            assertEquals(HttpStatusCode.NotFound, boris.delete("/workouts/$it").status, it)
+        }
+        assertContains(anna.get("/workouts").bodyAsText(), """"id":"1"""")
+
+        assertEquals(HttpStatusCode.NoContent, anna.delete("/workouts/1").status)
+        assertEquals("[]", anna.get("/workouts").bodyAsText())
+        assertEquals(HttpStatusCode.NotFound, anna.delete("/workouts/1").status)
     }
 
     @Test
