@@ -36,11 +36,16 @@ internal object DutchStrings : Strings {
     override val diary = "Dagboek"
     override val statistics = "Statistieken"
     override val workouts = "Trainingen"
+    override val profile = "Profiel"
 
     override val howWasRun = "Hoe ging je loop?"
     override fun phrasePlaceholder(run: String, series: String) = "$run of $series"
     override val parse = "Uitlezen"
     override val uploadGpx = "GPX uploaden"
+    override val recordWorkout = "Training noteren"
+    override val inWords = "Beschrijf in woorden"
+    override val fromFile = "Of upload een bestand"
+    override val gpxHint = "Een GPX-bestand van je horloge of app, tot 10 MB. Je kunt alles controleren voordat je opslaat."
     override val noWorkouts = "Nog geen trainingen. Noteer je eerste!"
     override val editWorkout = "Training bewerken"
     override val checkDraft = "Controleer of alles klopt"
@@ -161,6 +166,7 @@ internal object DutchStrings : Strings {
 
     override val totals = "Totalen"
     override val thenAndNow = "Toen en nu"
+    override val byWeeks = "Per week"
     override val noWorkoutsInPeriod =
         "Geen trainingen in deze periode. Noteer een loop in het dagboek, dan verschijnen hier grafieken."
     override val volume = "Volume"
@@ -168,7 +174,6 @@ internal object DutchStrings : Strings {
     override val pace = "Tempo"
     override val week = "Week"
     override val showCalculation = "Berekening tonen"
-    override fun workoutsAndTime(count: Int, time: String) = "Trainingen: $count, tijd: $time"
     override val tapNumberHint = "Tik op een onderstreept getal om de formule en de trainingen erachter te zien."
     override val volumeByWeek = "Volume per week, km"
     override val paceByWeek = "Tempo, min/km (hoger is sneller)"

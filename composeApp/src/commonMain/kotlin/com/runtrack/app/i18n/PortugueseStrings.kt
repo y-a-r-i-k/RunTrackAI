@@ -36,11 +36,16 @@ internal object PortugueseStrings : Strings {
     override val diary = "Diário"
     override val statistics = "Estatísticas"
     override val workouts = "Treinos"
+    override val profile = "Perfil"
 
     override val howWasRun = "Como foi a corrida?"
     override fun phrasePlaceholder(run: String, series: String) = "$run ou $series"
     override val parse = "Interpretar"
     override val uploadGpx = "Enviar GPX"
+    override val recordWorkout = "Registrar treino"
+    override val inWords = "Descreva em palavras"
+    override val fromFile = "Ou envie um arquivo"
+    override val gpxHint = "Um arquivo GPX do relógio ou aplicativo, de até 10 MB. Você pode conferir tudo antes de salvar."
     override val noWorkouts = "Ainda não há treinos. Registre o primeiro!"
     override val editWorkout = "Editar treino"
     override val checkDraft = "Confira se está tudo certo"
@@ -161,6 +166,7 @@ internal object PortugueseStrings : Strings {
 
     override val totals = "Totais"
     override val thenAndNow = "Antes e agora"
+    override val byWeeks = "Por semana"
     override val noWorkoutsInPeriod =
         "Não há treinos neste período. Registre uma corrida no diário e os gráficos aparecerão aqui."
     override val volume = "Volume"
@@ -168,7 +174,6 @@ internal object PortugueseStrings : Strings {
     override val pace = "Ritmo"
     override val week = "Semana"
     override val showCalculation = "Mostrar o cálculo"
-    override fun workoutsAndTime(count: Int, time: String) = "Treinos: $count, tempo: $time"
     override val tapNumberHint = "Toque em um número sublinhado para ver a fórmula e os treinos que o formam."
     override val volumeByWeek = "Volume semanal, km"
     override val paceByWeek = "Ritmo, min/km (mais alto é mais rápido)"

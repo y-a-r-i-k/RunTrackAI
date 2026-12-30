@@ -65,11 +65,11 @@ internal fun TemplateFormScreen(
 
     TemplatesScaffold(
         title = if (editor.isNew) strings.newTemplate else strings.editTemplate,
-        navigation = { TextButton(onClick = leave, enabled = !isBusy) { Text(strings.back) } },
+        navigation = { BackButton(leave, enabled = !isBusy) },
     ) { contentModifier ->
         LazyColumn(
             // imePadding поднимает форму над клавиатурой телефона
-            modifier = contentModifier.imePadding(),
+            modifier = contentModifier.imePadding().readableWidth(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
