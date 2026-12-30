@@ -42,7 +42,7 @@ fun Application.module(
     storage: Storage,
     webOrigin: String = DEFAULT_WEB_ORIGIN,
     authService: AuthService = AuthService(storage.accounts),
-    importFormats: Set<TrackFormat> = setOf(TrackFormat.GPX),
+    importFormats: Set<TrackFormat> = TrackFormat.entries.toSet(),
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя

@@ -40,7 +40,7 @@ internal object FrenchStrings : Strings {
     override val howWasRun = "Comment était la course ?"
     override fun phrasePlaceholder(run: String, series: String) = "$run ou $series"
     override val parse = "Analyser"
-    override val uploadGpx = "Importer un GPX"
+    override val uploadGpx = "Importer un GPX / FIT"
     override val noWorkouts = "Aucune séance pour l’instant. Notez la première !"
     override val editWorkout = "Modifier la séance"
     override val checkDraft = "Vérifiez que tout est correct"
@@ -292,6 +292,8 @@ internal object FrenchStrings : Strings {
     override val fileTooLarge = "Le fichier dépasse 10 Mo"
     override val fileUnreadable = "Impossible de lire le fichier"
     override val notGpx = "Ce n’est pas un fichier GPX, ou il est endommagé"
+    override val notFit = "Ce n’est pas un fichier FIT, ou il est endommagé"
+    override val notRunning = "La montre a enregistré un autre sport. Seules les courses peuvent être importées"
     override val gpxSeveralTracks = "Le fichier contient plusieurs séances. Importez-les une par une"
     override val gpxNoTime =
         "Le fichier ne contient pas d’heures. Il s’agit sans doute d’un itinéraire, pas d’une course enregistrée"

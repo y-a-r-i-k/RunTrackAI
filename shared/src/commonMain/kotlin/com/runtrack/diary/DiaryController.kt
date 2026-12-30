@@ -122,7 +122,7 @@ class DiaryController(
         // Быстрый отказ до отправки. Это только удобство: переименованный файл сюда пройдёт,
         // поэтому содержимое проверяет сервер
         val format = TrackFormat.fromFileName(name) ?: return GpxImportResult.Failure(unsupportedFormatReason())
-        if (sizeBytes > MAX_GPX_BYTES) return GpxImportResult.Failure(AppError.FileTooLarge)
+        if (sizeBytes != null && sizeBytes > MAX_GPX_BYTES) return GpxImportResult.Failure(AppError.FileTooLarge)
         val bytes = try {
             readBytes()
         } catch (e: CancellationException) {
@@ -131,6 +131,8 @@ class DiaryController(
             // Файл могли удалить или перенести между выбором и чтением
             return GpxImportResult.Failure(AppError.FileUnreadable)
         }
+        // Размер могли не назвать или назвать неверно
+        if (bytes.size > MAX_GPX_BYTES) return GpxImportResult.Failure(AppError.FileTooLarge)
         return gateway.importTrack(format, bytes)
     }
 

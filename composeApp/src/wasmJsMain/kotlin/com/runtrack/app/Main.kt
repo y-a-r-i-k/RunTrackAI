@@ -7,5 +7,5 @@ import androidx.compose.ui.window.ComposeViewport
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     // TODO: при публикации брать адрес из настроек сборки
-    ComposeViewport { App(serverUrl = "http://localhost:8080", pickGpxFile = ::pickGpxFile) }
+    ComposeViewport { App(serverUrl = "http://localhost:8080") }
 }

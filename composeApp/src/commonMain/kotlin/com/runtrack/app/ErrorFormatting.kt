@@ -56,6 +56,8 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.FileTooLarge -> fileTooLarge
     AppError.FileUnreadable -> fileUnreadable
     AppError.NotGpx -> notGpx
+    AppError.NotFit -> notFit
+    AppError.NotRunning -> notRunning
     AppError.GpxSeveralTracks -> gpxSeveralTracks
     AppError.GpxNoTime -> gpxNoTime
     AppError.GpxWrongTime -> gpxWrongTime

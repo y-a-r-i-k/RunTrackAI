@@ -146,6 +146,13 @@ sealed interface AppError {
     @Serializable @SerialName("not_gpx")
     data object NotGpx : AppError
 
+    @Serializable @SerialName("not_fit")
+    data object NotFit : AppError
+
+    /** Часы записали другой вид спорта. */
+    @Serializable @SerialName("not_running")
+    data object NotRunning : AppError
+
     @Serializable @SerialName("gpx_several_tracks")
     data object GpxSeveralTracks : AppError
 
