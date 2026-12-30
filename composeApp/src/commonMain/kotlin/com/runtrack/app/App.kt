@@ -109,13 +109,29 @@ private fun SignedInContent(
             )
         },
         templates = {
-            TemplatesScreen(
-                state = templatesState,
-                onLevelChange = templates::chooseLevel,
-                onOpen = templates::open,
-                onClose = templates::close,
-                onRefresh = { scope.launch { templates.refresh() } },
-            )
+            val editor = templatesState.editor
+            if (editor != null) {
+                TemplateFormScreen(
+                    editor = editor,
+                    error = templatesState.error,
+                    isBusy = templatesState.isBusy,
+                    onChange = templates::changeForm,
+                    onSave = { scope.launch { templates.save() } },
+                    onClose = templates::closeEditor,
+                )
+            } else {
+                TemplatesScreen(
+                    state = templatesState,
+                    onLevelChange = templates::chooseLevel,
+                    onOpen = templates::open,
+                    onClose = templates::close,
+                    onRefresh = { scope.launch { templates.refresh() } },
+                    onCreate = templates::startNew,
+                    onEdit = templates::startEdit,
+                    onCopy = templates::startCopy,
+                    onDelete = { scope.launch { templates.delete() } },
+                )
+            }
         },
     )
 }

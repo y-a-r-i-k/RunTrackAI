@@ -67,6 +67,31 @@ class MalformedInputTest {
         }
     }
 
+    @Test
+    fun templatesRejectBrokenBodyAndWrongFields() = serverTest {
+        val browser = signedInBrowser()
+        fun template(title: String = "\"Бег\"", level: String = "\"ANY\"", steps: String = "[${step()}]") =
+            """{"id":"1","title":$title,"description":"","category":"TEMPO","level":$level,"steps":$steps}"""
+        suspend fun put(body: String) = browser.putJson("/templates/1", body).status
+
+        val bodies = brokenBodies + listOf(
+            template(title = "null"), template(title = "\" \""), template(title = "\"\\u0000\""),
+            template(title = "\"${"a".repeat(101)}\""), template(level = "\"HACK\""), template(level = "0"),
+            template(steps = "null"), template(steps = "{}"), template(steps = "[]"), template(steps = "[null]"),
+            template(steps = List(51) { step() }.toString()),
+            template(steps = "[${step(amount = "0")}]"), template(steps = "[${step(amount = "1.5")}]"),
+            template(steps = "[${step(amount = "99999999999")}]"), template(steps = "[${step(unit = "MILES")}]"),
+            template().replace("\"id\":\"1\"", "\"id\":\"1\",\"ownerId\":\"2\""),
+        )
+        bodies.forEach { assertBadRequest("/templates/1", it, put(it)) }
+
+        // Сам образец верный, значит отказы выше вызваны именно испорченным полем. Код в тексте остаётся текстом
+        assertEquals(HttpStatusCode.OK, put(template()))
+        assertEquals(HttpStatusCode.OK, put(template(title = "\"<script>alert(1)</script>'; DROP TABLE users; --\"")))
+    }
+
+    private fun step(amount: String = "60", unit: String = "SECONDS") = """{"title":"Бег","amount":$amount,"unit":"$unit"}"""
+
     private fun assertBadRequest(path: String, body: String, status: HttpStatusCode) =
         assertEquals(HttpStatusCode.BadRequest, status, "$path: $body")
 }

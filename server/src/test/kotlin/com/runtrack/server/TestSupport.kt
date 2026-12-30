@@ -8,6 +8,7 @@ import com.runtrack.server.repository.inMemoryStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -36,6 +37,11 @@ suspend fun ApplicationTestBuilder.signedInBrowser(email: String = "runner@examp
     }
 
 suspend fun HttpClient.postJson(path: String, json: String): HttpResponse = post(path) {
+    contentType(ContentType.Application.Json)
+    setBody(json)
+}
+
+suspend fun HttpClient.putJson(path: String, json: String): HttpResponse = put(path) {
     contentType(ContentType.Application.Json)
     setBody(json)
 }

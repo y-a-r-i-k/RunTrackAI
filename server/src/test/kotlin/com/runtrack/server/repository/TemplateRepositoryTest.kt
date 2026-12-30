@@ -31,7 +31,7 @@ class PostgresTemplateRepositoryTest : PostgresTest() {
     fun deletingUserDeletesTemplates() = runBlocking {
         val storage = newStorage()
         val anna = storage.newUser()
-        storage.templates.add(anna, template)
+        storage.templates.save(anna, template)
 
         execute("DELETE FROM users")
 
@@ -56,14 +56,24 @@ private val template = WorkoutTemplate(
 /** Один набор проверок на обе реализации: память и база обязаны вести себя одинаково. */
 private suspend fun checkTemplateRepository(templates: TemplateRepository, anna: UserId, boris: UserId) {
     val second = template.copy(id = "own-2", title = "Второй")
-    assertTrue(templates.add(anna, template))
-    assertTrue(templates.add(anna, second))
+    assertTrue(templates.save(anna, template))
+    assertTrue(templates.save(anna, second))
 
     // Все поля, порядок шагов и порядок шаблонов сохранились
     assertEquals(listOf(template, second), templates.findAll(anna))
     assertEquals(emptyList(), templates.findAll(boris))
 
-    assertFalse(templates.add(boris, template.copy(title = "Чужой")), "id занят")
+    assertFalse(templates.save(boris, template.copy(title = "Чужой", steps = template.steps.take(1))), "id занят")
+    assertFalse(templates.delete(boris, template.id), "чужой шаблон")
     assertEquals(listOf(template, second), templates.findAll(anna))
     assertEquals(emptyList(), templates.findAll(boris))
+
+    // Правка меняет и сам шаблон, и шаги, но не место в списке. Второй шаблон не задет
+    val changed = template.copy(title = "Правка", level = TemplateLevel.ANY, steps = template.steps.reversed().take(2))
+    assertTrue(templates.save(anna, changed))
+    assertEquals(listOf(changed, second), templates.findAll(anna))
+
+    assertTrue(templates.delete(anna, template.id))
+    assertFalse(templates.delete(anna, template.id), "уже удалён")
+    assertEquals(listOf(second), templates.findAll(anna))
 }
