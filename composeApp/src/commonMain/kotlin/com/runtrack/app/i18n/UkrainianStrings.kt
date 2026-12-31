@@ -315,4 +315,14 @@ internal object UkrainianStrings : Strings {
     override val gpxNoMovement = "У файлі немає руху"
     override val gpxTooFar = "Дистанція понад 500 км"
     override val gpxTooFast = "Надто швидко для бігу. Перевірте, що у файлі пробіжка"
+
+    override val typeLabel = "Тип"
+    override val segmentsLabel = "Відрізки"
+    override val planLabel = "План"
+    override val exportDiary = "Завантажити щоденник у CSV"
+    override val downloadReport = "Завантажити звіт"
+    override val reportTitle = "Звіт про тренування"
+    override val reportPrintHint = "Щоб отримати PDF, відкрийте друк у браузері та виберіть збереження в PDF."
+    override val fileNotSaved = "Файл не збережено"
+    override val tryAgain = "Спробуйте ще раз."
 }

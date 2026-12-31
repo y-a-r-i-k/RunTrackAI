@@ -316,4 +316,14 @@ internal object PolishStrings : Strings {
     override val gpxNoMovement = "W pliku nie ma ruchu"
     override val gpxTooFar = "Dystans przekracza 500 km"
     override val gpxTooFast = "Za szybko jak na bieg. Sprawdź, czy plik zawiera bieg"
+
+    override val typeLabel = "Rodzaj"
+    override val segmentsLabel = "Odcinki"
+    override val planLabel = "Plan"
+    override val exportDiary = "Pobierz dziennik jako CSV"
+    override val downloadReport = "Pobierz raport"
+    override val reportTitle = "Raport z treningów"
+    override val reportPrintHint = "Aby uzyskać PDF, otwórz drukowanie w przeglądarce i wybierz zapis do PDF."
+    override val fileNotSaved = "Plik nie został zapisany"
+    override val tryAgain = "Spróbuj ponownie."
 }

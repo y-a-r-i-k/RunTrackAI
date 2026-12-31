@@ -316,4 +316,14 @@ internal object TurkishStrings : Strings {
     override val gpxNoMovement = "Dosyada hareket yok"
     override val gpxTooFar = "Mesafe 500 km’den fazla"
     override val gpxTooFast = "Koşu için fazla hızlı. Dosyada bir koşu olduğunu kontrol edin"
+
+    override val typeLabel = "Tür"
+    override val segmentsLabel = "Tekrarlar"
+    override val planLabel = "Plan"
+    override val exportDiary = "Günlüğü CSV olarak indir"
+    override val downloadReport = "Raporu indir"
+    override val reportTitle = "Antrenman raporu"
+    override val reportPrintHint = "PDF almak için tarayıcıda Yazdır’ı açın ve PDF olarak kaydetmeyi seçin."
+    override val fileNotSaved = "Dosya kaydedilmedi"
+    override val tryAgain = "Lütfen tekrar deneyin."
 }

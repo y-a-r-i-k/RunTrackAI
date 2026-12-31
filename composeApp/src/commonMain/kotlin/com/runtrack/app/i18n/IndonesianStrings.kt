@@ -320,4 +320,14 @@ internal object IndonesianStrings : Strings {
     override val gpxNoMovement = "Tidak ada pergerakan dalam berkas"
     override val gpxTooFar = "Jarak lebih dari 500 km"
     override val gpxTooFast = "Terlalu cepat untuk lari. Pastikan berkas berisi lari"
+
+    override val typeLabel = "Jenis"
+    override val segmentsLabel = "Interval"
+    override val planLabel = "Rencana"
+    override val exportDiary = "Unduh catatan sebagai CSV"
+    override val downloadReport = "Unduh laporan"
+    override val reportTitle = "Laporan latihan"
+    override val reportPrintHint = "Untuk mendapatkan PDF, buka Cetak di browser lalu pilih simpan sebagai PDF."
+    override val fileNotSaved = "File tidak tersimpan"
+    override val tryAgain = "Silakan coba lagi."
 }

@@ -319,4 +319,14 @@ internal object DutchStrings : Strings {
     override val gpxNoMovement = "Er is geen beweging in het bestand"
     override val gpxTooFar = "De afstand is meer dan 500 km"
     override val gpxTooFast = "Te snel voor hardlopen. Controleer of het bestand een loop bevat"
+
+    override val typeLabel = "Soort"
+    override val segmentsLabel = "Intervallen"
+    override val planLabel = "Plan"
+    override val exportDiary = "Dagboek als CSV downloaden"
+    override val downloadReport = "Rapport downloaden"
+    override val reportTitle = "Trainingsrapport"
+    override val reportPrintHint = "Open Afdrukken in de browser en kies opslaan als pdf om een pdf te krijgen."
+    override val fileNotSaved = "Het bestand is niet opgeslagen"
+    override val tryAgain = "Probeer het opnieuw."
 }

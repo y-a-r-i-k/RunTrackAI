@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.export.ExportButton
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
@@ -76,6 +77,7 @@ internal fun StatisticsScreen(
     view: StatisticsView,
     onViewChange: (StatisticsView) -> Unit,
     onRefresh: () -> Unit,
+    onExport: () -> Unit,
 ) {
     // Пересчитываем, только когда изменились тренировки или период, а не при каждой перерисовке
     val statistics = remember(state.workouts, period) {
@@ -108,7 +110,13 @@ internal fun StatisticsScreen(
             Column {
                 TopAppBar(
                     title = { Text(strings.statistics) },
-                    actions = { RefreshButton(onRefresh, enabled = !state.isBusy) },
+                    actions = {
+                        // Отчёт строится за выбранный период, поэтому там, где периода нет, нет и кнопки
+                        if (view.hasPeriod) {
+                            ExportButton(strings.downloadReport, onExport, enabled = !state.isBusy && statistics.totals.workoutCount > 0)
+                        }
+                        RefreshButton(onRefresh, enabled = !state.isBusy)
+                    },
                 )
                 // Прокручиваемый ряд не растягивает вкладки на весь монитор и не рвёт длинные слова на телефоне
                 PrimaryScrollableTabRow(selectedTabIndex = view.ordinal, edgePadding = 0.dp) {

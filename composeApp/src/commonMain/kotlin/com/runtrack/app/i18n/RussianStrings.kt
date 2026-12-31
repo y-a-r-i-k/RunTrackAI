@@ -315,4 +315,14 @@ internal object RussianStrings : Strings {
     override val gpxNoMovement = "В файле нет движения"
     override val gpxTooFar = "Дистанция больше 500 км"
     override val gpxTooFast = "Слишком быстро для бега. Проверьте, что в файле пробежка"
+
+    override val typeLabel = "Тип"
+    override val segmentsLabel = "Отрезки"
+    override val planLabel = "План"
+    override val exportDiary = "Скачать дневник в CSV"
+    override val downloadReport = "Скачать отчёт"
+    override val reportTitle = "Отчёт о тренировках"
+    override val reportPrintHint = "Чтобы получить PDF, откройте печать в браузере и выберите сохранение в PDF."
+    override val fileNotSaved = "Файл не сохранился"
+    override val tryAgain = "Попробуйте ещё раз."
 }
