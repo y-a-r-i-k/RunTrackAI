@@ -1,7 +1,7 @@
 package com.runtrack.domain.goal
 
 import com.runtrack.domain.model.Workout
-import com.runtrack.domain.statistics.mondayOfWeek
+import com.runtrack.domain.week.weekOf
 import com.runtrack.i18n.parseKilometers
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -61,7 +61,7 @@ fun goalProgress(workouts: List<Workout>, goals: List<Goal>, period: GoalPeriod,
 
 /** Календарная неделя с понедельника или календарный месяц, в который попадает [date]. */
 internal fun GoalPeriod.datesAround(date: LocalDate): LocalDateRange = when (this) {
-    GoalPeriod.WEEK -> date.mondayOfWeek().let { it..it.plus(6, DateTimeUnit.DAY) }
+    GoalPeriod.WEEK -> weekOf(date)
     GoalPeriod.MONTH -> LocalDate(date.year, date.month, 1).let {
         // В месяцах разное число дней, поэтому последний день ищем от начала следующего
         it..it.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
