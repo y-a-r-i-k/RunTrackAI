@@ -6,6 +6,7 @@ import com.runtrack.server.ai.createWorkoutParser
 import com.runtrack.server.auth.AuthService
 import com.runtrack.server.auth.authRoutes
 import com.runtrack.server.auth.configureAuth
+import com.runtrack.server.goals.goalRoutes
 import com.runtrack.server.gpx.importFormats
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
@@ -67,6 +68,7 @@ fun Application.module(
         authenticate {
             workoutRoutes(parser, storage.workouts, importFormats)
             templateRoutes(storage.templates)
+            goalRoutes(storage.goals)
         }
     }
 }
