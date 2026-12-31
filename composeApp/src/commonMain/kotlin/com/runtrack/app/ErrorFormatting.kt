@@ -29,6 +29,7 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.RunnerNotFound -> community.runnerNotFound
     AppError.ModeratorOnly -> community.moderatorOnly
     AppError.TopicIncomplete -> community.topicIncomplete
+    AppError.CityNotFound -> community.cityNotFound
 
     AppError.NoConnection -> noConnection
     AppError.TooManyAttempts -> tooManyAttempts

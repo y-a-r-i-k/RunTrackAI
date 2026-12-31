@@ -61,11 +61,19 @@ internal fun CommunityProfileScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NicknameField(nickname) { nickname = it }
-                    ErrorText(state.error)
+                    // Пока открыт поиск города, ошибку показывает он
+                    if (state.cityPicker == null) ErrorText(state.error)
                     Button(
                         onClick = { scope.launch { controller.saveNickname(nickname) } },
                         enabled = !state.isBusy && nickname.trim() != current,
                     ) { Text(strings.save) }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(words.yourCity, style = MaterialTheme.typography.titleMedium)
+                    Text(words.yourCityHint, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CityButton(state.profile?.city, enabled = !state.isBusy, controller::openCityPicker)
                 }
             }
             item { Text(words.blockedRunners, style = MaterialTheme.typography.titleMedium) }
