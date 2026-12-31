@@ -17,7 +17,9 @@ import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -93,13 +95,13 @@ class SourceImportControllerTest {
         source.result = SourceResult.Success(listOf(run("a", 1), run("b", 2)))
         controller.load()
         gateway.failAfter = 1
-        controller.addSelected()
+        assertFalse(controller.addSelected())
 
         assertEquals(1, newRuns().size)
         assertEquals(AppError.NoConnection, diary.state.value.error)
 
         gateway.failAfter = null
-        controller.addSelected()
+        assertTrue(controller.addSelected())
         assertEquals(emptyList(), newRuns())
         assertEquals(2, gateway.saved.size)
     }

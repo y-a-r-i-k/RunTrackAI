@@ -69,9 +69,14 @@ class SourceImportController(
         _state.update { if (it.isBusy) it else it.copy(selectedIds = if (id in it.selectedIds) it.selectedIds - id else it.selectedIds + id) }
     }
 
-    suspend fun addSelected() = whenIdle {
-        val state = _state.value
-        diary.saveAll(state.newRuns(diary.state.value.workouts).filter { it.id in state.selectedIds })
+    /** true, если сохранились все выбранные. Причину неудачи показывает дневник. */
+    suspend fun addSelected(): Boolean {
+        whenIdle {
+            val state = _state.value
+            diary.saveAll(state.newRuns(diary.state.value.workouts).filter { it.id in state.selectedIds })
+        }
+        val saved = diary.state.value.workouts.map { it.id }.toSet()
+        return saved.containsAll(_state.value.selectedIds)
     }
 
     /** Второе нажатие, пока идёт первое, ничего не делает. */

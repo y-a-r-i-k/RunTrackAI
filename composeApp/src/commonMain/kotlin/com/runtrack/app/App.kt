@@ -181,7 +181,17 @@ private fun SignedInContent(
                 onDiscard = controller::discardDraft,
                 onClose = { isRecording = false },
                 fromPhone = {
-                    if (phoneSource != null && phoneImport != null) PhoneCard(phoneSource, phoneImport, state.workouts, state.isBusy)
+                    if (phoneSource != null && phoneImport != null) PhoneCard(
+                        source = phoneSource,
+                        controller = phoneImport,
+                        diary = state.workouts,
+                        isDiaryBusy = state.isBusy,
+                        onAdded = {
+                            openedWorkoutId = null
+                            section = Section.DIARY
+                            isRecording = false
+                        },
+                    )
                 },
             )
         } else when (section) {

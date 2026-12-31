@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -14,8 +16,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +38,26 @@ internal val HISTORY_DAYS = SourceImportController.HISTORY.inWholeDays.toInt()
 
 /** Пробежки с телефона: показать новые, выбрать и добавить в дневник. */
 @Composable
-internal fun PhoneCard(source: PhoneSource, controller: SourceImportController, diary: List<Workout>, isDiaryBusy: Boolean) {
+internal fun PhoneCard(
+    source: PhoneSource,
+    controller: SourceImportController,
+    diary: List<Workout>,
+    isDiaryBusy: Boolean,
+    onAdded: () -> Unit,
+) {
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
     val isBusy = state.isBusy || isDiaryBusy
     // После ответа читаем ещё раз. Второй раз сами не спрашиваем: если отказали, об этом скажет текст
     val requestAccess = source.rememberAccessRequest(onAnswer = { scope.launch { controller.load() } })
 
-    Card(Modifier.fillMaxWidth()) {
+    // Карточка внизу экрана, и ответ появился бы за его краем. Прокручиваем к нему сами
+    val visibility = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.found, state.problem) {
+        if (state.found != null || state.problem != null) visibility.bringIntoView()
+    }
+
+    Card(Modifier.fillMaxWidth().bringIntoViewRequester(visibility)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(strings.fromPhone, style = MaterialTheme.typography.titleMedium)
             Text(strings.healthHint(HISTORY_DAYS))
@@ -69,7 +85,7 @@ internal fun PhoneCard(source: PhoneSource, controller: SourceImportController, 
                     }
                     Text(strings.changeLaterHint, style = MaterialTheme.typography.bodySmall)
                     val selected = runs.count { it.id in state.selectedIds }
-                    Button(onClick = { scope.launch { controller.addSelected() } }, enabled = !isBusy && selected > 0) {
+                    Button(onClick = { scope.launch { if (controller.addSelected()) onAdded() } }, enabled = !isBusy && selected > 0) {
                         Text(strings.addSelected(selected))
                     }
                 }
