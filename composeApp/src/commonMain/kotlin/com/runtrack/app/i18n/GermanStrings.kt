@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -138,6 +139,19 @@ internal object GermanStrings : Strings {
     override val duplicate = "Duplizieren"
     override val copyToMine = "Zu meinen kopieren"
 
+    override val weekPlan = "Wochenplan"
+    override val templates = "Vorlagen"
+    override val weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+    override val today = "heute"
+    override val thisWeek = "Diese Woche"
+    override val previousWeek = "Vorherige Woche"
+    override val nextWeek = "Nächste Woche"
+    override val emptyWeekHint = "Für diese Woche ist noch nichts geplant. Tippe neben einem Tag auf „+“ und wähle ein Training."
+    override val chooseWorkout = "Training wählen"
+    override val done = "Erledigt"
+    override val moveTo = "Verschieben auf"
+    override val removeFromPlan = "Aus dem Plan entfernen"
+
     override val newTemplate = "Neue Vorlage"
     override val editTemplate = "Vorlage bearbeiten"
     override val leaveQuestion = "Ohne Speichern verlassen?"
@@ -235,6 +249,25 @@ internal object GermanStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Ziele und Rekorde"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Wochenziel"
+        GoalPeriod.MONTH -> "Monatsziel"
+    }
+    override val setGoal = "Ziel setzen"
+    override val removeGoal = "Ziel entfernen"
+    override fun doneOf(done: String, target: String) = "$done von $target"
+    override fun goalLeft(distance: String) = "noch $distance"
+    override val goalReached = "Ziel erreicht"
+    override fun goalLimits(min: Int, max: Int) = "Von $min bis $max km"
+    override val personalRecords = "Persönliche Rekorde"
+    override val longestRun = "Längster Lauf"
+    override val bestWeek = "Beste Woche"
+    override val bestMonth = "Bester Monat"
+    override val noRecords = "Deine Rekorde erscheinen hier nach dem ersten Lauf."
+    override val recordRules =
+        "Bestzeiten stammen aus Läufen mit fast gleicher Distanz (höchstens 1 % kürzer oder 5 % länger) und aus einzelnen Wiederholungen. Intervalle ohne erfasste Wiederholungen zählen nicht, weil ihre Zeit die Pausen enthält."
+
     override val whereFrom = "Woher die Zahl kommt"
     override val after = "Jetzt"
     override val before = "Vorher"
@@ -294,6 +327,7 @@ internal object GermanStrings : Strings {
     override val templateNotFound = "Vorlage nicht gefunden"
     override val templateIdMismatch = "Die ID in der Adresse passt nicht zur Vorlage"
     override fun tooManyTemplates(max: Int) = "Du kannst höchstens $max eigene Vorlagen haben"
+    override fun tooManyPlanned(max: Int) = "Du kannst höchstens $max Trainings pro Tag planen"
     override val templateTitleNeeded = "Gib einen Titel für die Vorlage ein"
 
     override val stepTitleNeeded = "gib einen Titel ein"
@@ -321,4 +355,14 @@ internal object GermanStrings : Strings {
     override val gpxNoMovement = "Die Datei enthält keine Bewegung"
     override val gpxTooFar = "Die Distanz ist größer als 500 km"
     override val gpxTooFast = "Zu schnell fürs Laufen. Prüfe, ob die Datei einen Lauf enthält"
+
+    override val typeLabel = "Art"
+    override val segmentsLabel = "Intervalle"
+    override val planLabel = "Plan"
+    override val exportDiary = "Tagebuch als CSV herunterladen"
+    override val downloadReport = "Bericht herunterladen"
+    override val reportTitle = "Trainingsbericht"
+    override val reportPrintHint = "Für ein PDF im Browser „Drucken“ öffnen und „Als PDF speichern“ wählen."
+    override val fileNotSaved = "Die Datei wurde nicht gespeichert"
+    override val tryAgain = "Bitte noch einmal versuchen."
 }

@@ -95,4 +95,4 @@ private fun List<Workout>.sumDistance(): Long = sumOf { it.distanceMeters.toLong
 
 private fun List<Workout>.sumDuration(): Long = sumOf { it.durationSec.toLong() }
 
-private fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)
+internal fun LocalDate.mondayOfWeek(): LocalDate = minus(dayOfWeek.isoDayNumber - 1, DateTimeUnit.DAY)

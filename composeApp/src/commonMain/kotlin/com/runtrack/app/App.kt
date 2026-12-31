@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLocale
 import com.runtrack.app.community.CommunitySection
+import com.runtrack.app.export.rememberExport
 import com.runtrack.app.i18n.LocalStrings
 import com.runtrack.app.i18n.strings
 import com.runtrack.app.i18n.stringsFor
@@ -27,13 +28,17 @@ import com.runtrack.diary.DiaryController
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
+import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorCommunityGateway
+import com.runtrack.network.KtorGoalGateway
 import com.runtrack.network.KtorTemplateGateway
+import com.runtrack.network.KtorWeekPlanGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
 import com.runtrack.templates.TemplatesController
+import com.runtrack.week.WeekPlanController
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -123,8 +128,12 @@ private fun SignedInContent(
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
+    val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
+    val goalsState by goals.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
+    val weekPlan = remember(client) { WeekPlanController(KtorWeekPlanGateway(serverUrl, client), today = ::today) }
+    var workoutsView by rememberSaveable { mutableStateOf(WorkoutsView.PLAN) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
     var openedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
     // Экран записи открывается поверх любого раздела, а «Назад» возвращает туда, откуда его открыли
@@ -132,6 +141,8 @@ private fun SignedInContent(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
+    LaunchedEffect(goals) { goals.refresh() }
+    LaunchedEffect(weekPlan) { weekPlan.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
 
@@ -143,6 +154,8 @@ private fun SignedInContent(
             controller.importFile(file)
         }
     }
+
+    val export = rememberExport(controller, period)
 
     val saveWorkout: () -> Unit = {
         scope.launch {
@@ -188,6 +201,7 @@ private fun SignedInContent(
                 onClose = { openedWorkoutId = null },
                 onRecord = { isRecording = true },
                 onRefresh = { scope.launch { controller.refresh() } },
+                onExport = export.saveDiary,
                 actions = WorkoutActions(
                     onEdit = controller::edit,
                     onDelete = { scope.launch { controller.delete(it) } },
@@ -198,17 +212,34 @@ private fun SignedInContent(
             )
             // Отдельный запрос не нужен: статистика считается из тех же тренировок, что и в дневнике
             Section.STATISTICS -> StatisticsScreen(
+                onExport = export.saveReport,
                 state = state,
                 isWide = isWide,
                 period = period,
                 onPeriodChange = { period = it },
                 view = statisticsView,
                 onViewChange = { statisticsView = it },
-                onRefresh = { scope.launch { controller.refresh() } },
+                goals = goalsState,
+                goalActions = GoalActions(
+                    onSave = { goal, onDone -> scope.launch { if (goals.save(goal)) onDone() } },
+                    onRemove = { period, onDone -> scope.launch { if (goals.delete(period)) onDone() } },
+                    onDismissError = goals::dismissError,
+                ),
+                onOpenWorkout = {
+                    openedWorkoutId = it.id
+                    section = Section.DIARY
+                },
+                onRefresh = {
+                    scope.launch { controller.refresh() }
+                    scope.launch { goals.refresh() }
+                },
             )
             Section.TEMPLATES -> TemplatesSection(
                 controller = templates,
+                weekPlan = weekPlan,
                 isWide = isWide,
+                view = workoutsView,
+                onViewChange = { workoutsView = it },
                 onRecord = { plan ->
                     controller.startResult(plan)
                     isRecording = true
@@ -220,12 +251,20 @@ private fun SignedInContent(
     }
 }
 
-/** Раздел «Тренировки»: список с открытым шаблоном или форма своего шаблона. */
+/** Раздел «Тренировки»: план на неделю, список шаблонов, открытый шаблон или форма своего. */
 @Composable
-private fun TemplatesSection(controller: TemplatesController, isWide: Boolean, onRecord: (WorkoutPlan) -> Unit) {
+private fun TemplatesSection(
+    controller: TemplatesController,
+    weekPlan: WeekPlanController,
+    isWide: Boolean,
+    view: WorkoutsView,
+    onViewChange: (WorkoutsView) -> Unit,
+    onRecord: (WorkoutPlan) -> Unit,
+) {
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
     val editor = state.editor
+    val tabs = @Composable { WorkoutsTabs(view, onViewChange) }
     if (editor != null) {
         TemplateFormScreen(
             editor = editor,
@@ -235,10 +274,31 @@ private fun TemplatesSection(controller: TemplatesController, isWide: Boolean, o
             onSave = { scope.launch { controller.save() } },
             onClose = controller::closeEditor,
         )
+    } else if (view == WorkoutsView.PLAN && state.opened == null) {
+        // Открытый из плана шаблон показывает ветка ниже, а «Назад» возвращает сюда
+        val planState by weekPlan.state.collectAsState()
+        WeekPlanScreen(
+            state = planState,
+            templates = state,
+            tabs = tabs,
+            actions = WeekPlanActions(
+                onShowWeek = { scope.launch { weekPlan.showWeek(it) } },
+                onRefresh = {
+                    scope.launch { weekPlan.refresh() }
+                    scope.launch { controller.refresh() }
+                },
+                onAdd = { template, day -> scope.launch { weekPlan.add(template, day) } },
+                onDone = { workout, isDone -> scope.launch { weekPlan.setDone(workout, isDone) } },
+                onMove = { workout, day -> scope.launch { weekPlan.move(workout, day) } },
+                onRemove = { scope.launch { weekPlan.remove(it) } },
+                onOpen = controller::open,
+            ),
+        )
     } else {
         TemplatesScreen(
             state = state,
             isWide = isWide,
+            tabs = tabs,
             onLevelChange = controller::chooseLevel,
             onOpen = controller::open,
             onClose = controller::close,

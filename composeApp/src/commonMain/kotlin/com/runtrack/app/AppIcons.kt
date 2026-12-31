@@ -15,10 +15,13 @@ internal object AppIcons {
     val Workouts = lineIcon("Workouts", "M12 21a7.5 7.5 0 1 0 0-15a7.5 7.5 0 0 0 0 15zM12 13.5v-4M9.5 3h5")
     val Community = lineIcon("Community", "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5")
     val Settings = lineIcon("Settings", "M4 7h8M18 7h2M15 10a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM4 17h2M12 17h8M9 20a3 3 0 1 0 0-6a3 3 0 0 0 0 6z")
-    val More = lineIcon("More", "M12 5v.01M12 12v.01M12 19v.01")
     val Check = lineIcon("Check", "M5 12.5l4.5 4.5l9.5-10")
     val Add = lineIcon("Add", "M12 5v14M5 12h14")
     val Refresh = lineIcon("Refresh", "M19.5 12a7.5 7.5 0 1 1-2.2-5.3l2.7 2.7M20 4.5v5h-5")
+    val Download = lineIcon("Download", "M12 4v11M7 10.5l5 5l5-5M5 20h14")
+    val Previous = lineIcon("Previous", "M15 5l-7 7l7 7")
+    val Next = lineIcon("Next", "M9 5l7 7l-7 7")
+    val More = lineIcon("More", "M12 5h.01M12 12h.01M12 19h.01")
     val Back = lineIcon("Back", "M20 12h-15M11 6l-6 6l6 6")
 }
 

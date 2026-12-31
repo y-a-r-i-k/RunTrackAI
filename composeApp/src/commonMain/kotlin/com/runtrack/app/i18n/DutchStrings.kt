@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -138,6 +139,19 @@ internal object DutchStrings : Strings {
     override val duplicate = "Dupliceren"
     override val copyToMine = "Naar mijn sjablonen kopiëren"
 
+    override val weekPlan = "Weekplan"
+    override val templates = "Sjablonen"
+    override val weekdays = listOf("Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag")
+    override val today = "vandaag"
+    override val thisWeek = "Deze week"
+    override val previousWeek = "Vorige week"
+    override val nextWeek = "Volgende week"
+    override val emptyWeekHint = "Er is nog niets gepland voor deze week. Tik op ‘+’ naast een dag en kies een training."
+    override val chooseWorkout = "Kies een training"
+    override val done = "Gedaan"
+    override val moveTo = "Verplaatsen naar"
+    override val removeFromPlan = "Uit het plan halen"
+
     override val newTemplate = "Nieuw sjabloon"
     override val editTemplate = "Sjabloon bewerken"
     override val leaveQuestion = "Weggaan zonder opslaan?"
@@ -234,6 +248,25 @@ internal object DutchStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Doelen en records"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Weekdoel"
+        GoalPeriod.MONTH -> "Maanddoel"
+    }
+    override val setGoal = "Doel instellen"
+    override val removeGoal = "Doel verwijderen"
+    override fun doneOf(done: String, target: String) = "$done van $target"
+    override fun goalLeft(distance: String) = "nog $distance"
+    override val goalReached = "Doel gehaald"
+    override fun goalLimits(min: Int, max: Int) = "Van $min tot $max km"
+    override val personalRecords = "Persoonlijke records"
+    override val longestRun = "Langste loop"
+    override val bestWeek = "Beste week"
+    override val bestMonth = "Beste maand"
+    override val noRecords = "Je records verschijnen hier na je eerste loop."
+    override val recordRules =
+        "Beste tijden komen uit lopen van bijna dezelfde afstand (hooguit 1% korter of 5% langer) en uit losse herhalingen. Intervallen zonder herhalingen tellen niet mee, omdat hun tijd ook de rust bevat."
+
     override val whereFrom = "Waar dit getal vandaan komt"
     override val after = "Nu"
     override val before = "Eerder"
@@ -293,6 +326,7 @@ internal object DutchStrings : Strings {
     override val templateNotFound = "Sjabloon niet gevonden"
     override val templateIdMismatch = "De id in het adres komt niet overeen met het sjabloon"
     override fun tooManyTemplates(max: Int) = "Je kunt hooguit $max eigen sjablonen hebben"
+    override fun tooManyPlanned(max: Int) = "Je kunt hooguit $max trainingen per dag plannen"
     override val templateTitleNeeded = "Vul een titel voor het sjabloon in"
 
     override val stepTitleNeeded = "vul een titel in"
@@ -320,4 +354,14 @@ internal object DutchStrings : Strings {
     override val gpxNoMovement = "Er is geen beweging in het bestand"
     override val gpxTooFar = "De afstand is meer dan 500 km"
     override val gpxTooFast = "Te snel voor hardlopen. Controleer of het bestand een loop bevat"
+
+    override val typeLabel = "Soort"
+    override val segmentsLabel = "Intervallen"
+    override val planLabel = "Plan"
+    override val exportDiary = "Dagboek als CSV downloaden"
+    override val downloadReport = "Rapport downloaden"
+    override val reportTitle = "Trainingsrapport"
+    override val reportPrintHint = "Open Afdrukken in de browser en kies opslaan als pdf om een pdf te krijgen."
+    override val fileNotSaved = "Het bestand is niet opgeslagen"
+    override val tryAgain = "Probeer het opnieuw."
 }

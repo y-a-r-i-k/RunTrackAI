@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -114,6 +115,22 @@ internal interface Strings : ErrorStrings {
     val duplicate: String
     val copyToMine: String
 
+    // План на неделю
+    val weekPlan: String
+    val templates: String
+
+    /** С понедельника по воскресенье. */
+    val weekdays: List<String>
+    val today: String
+    val thisWeek: String
+    val previousWeek: String
+    val nextWeek: String
+    val emptyWeekHint: String
+    val chooseWorkout: String
+    val done: String
+    val moveTo: String
+    val removeFromPlan: String
+
     // Форма шаблона
     val newTemplate: String
     val editTemplate: String
@@ -185,6 +202,22 @@ internal interface Strings : ErrorStrings {
     /** Вывод делаем только из того, что известно. Когда скорость и самочувствие спорят, говорим об обоих. */
     fun verdict(speed: Change, feeling: Change?): String
 
+    // Цели и рекорды
+    val goalsAndRecords: String
+    fun goalTitle(period: GoalPeriod): String
+    val setGoal: String
+    val removeGoal: String
+    fun doneOf(done: String, target: String): String
+    fun goalLeft(distance: String): String
+    val goalReached: String
+    fun goalLimits(min: Int, max: Int): String
+    val personalRecords: String
+    val longestRun: String
+    val bestWeek: String
+    val bestMonth: String
+    val noRecords: String
+    val recordRules: String
+
     // Откуда цифра
     val whereFrom: String
     val after: String
@@ -205,4 +238,15 @@ internal interface Strings : ErrorStrings {
     val percentsRounded: String
     val minusMeansFaster: String
     val samePeriodLength: String
+
+    // Экспорт
+    val typeLabel: String
+    val segmentsLabel: String
+    val planLabel: String
+    val exportDiary: String
+    val downloadReport: String
+    val reportTitle: String
+    val reportPrintHint: String
+    val fileNotSaved: String
+    val tryAgain: String
 }

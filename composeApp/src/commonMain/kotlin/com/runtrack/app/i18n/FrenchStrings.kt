@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -138,6 +139,20 @@ internal object FrenchStrings : Strings {
     override val duplicate = "Dupliquer"
     override val copyToMine = "Copier dans les miens"
 
+    override val weekPlan = "Plan de la semaine"
+    override val templates = "Modèles"
+    override val weekdays = listOf("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
+    override val today = "aujourd’hui"
+    override val thisWeek = "Cette semaine"
+    override val previousWeek = "Semaine précédente"
+    override val nextWeek = "Semaine suivante"
+    override val emptyWeekHint =
+        "Rien n’est encore prévu cette semaine. Appuyez sur « + » à côté d’un jour et choisissez une séance."
+    override val chooseWorkout = "Choisissez une séance"
+    override val done = "Fait"
+    override val moveTo = "Déplacer à"
+    override val removeFromPlan = "Retirer du plan"
+
     override val newTemplate = "Nouveau modèle"
     override val editTemplate = "Modifier le modèle"
     override val leaveQuestion = "Quitter sans enregistrer ?"
@@ -234,6 +249,25 @@ internal object FrenchStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Objectifs et records"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Objectif de la semaine"
+        GoalPeriod.MONTH -> "Objectif du mois"
+    }
+    override val setGoal = "Fixer un objectif"
+    override val removeGoal = "Supprimer l'objectif"
+    override fun doneOf(done: String, target: String) = "$done sur $target"
+    override fun goalLeft(distance: String) = "encore $distance"
+    override val goalReached = "Objectif atteint"
+    override fun goalLimits(min: Int, max: Int) = "De $min à $max km"
+    override val personalRecords = "Records personnels"
+    override val longestRun = "Course la plus longue"
+    override val bestWeek = "Meilleure semaine"
+    override val bestMonth = "Meilleur mois"
+    override val noRecords = "Vos records apparaîtront ici après votre première course."
+    override val recordRules =
+        "Les meilleurs temps viennent des courses de distance presque identique (jusqu'à 1 % plus courtes ou 5 % plus longues) et des répétitions seules. Les fractionnés enregistrés sans répétitions sont ignorés, car leur temps inclut le repos."
+
     override val whereFrom = "D’où vient ce nombre"
     override val after = "Maintenant"
     override val before = "Avant"
@@ -293,6 +327,7 @@ internal object FrenchStrings : Strings {
     override val templateNotFound = "Modèle introuvable"
     override val templateIdMismatch = "L’id de l’adresse ne correspond pas à celui du modèle"
     override fun tooManyTemplates(max: Int) = "Vous pouvez avoir au maximum $max modèles personnels"
+    override fun tooManyPlanned(max: Int) = "Vous pouvez prévoir au maximum $max séances par jour"
     override val templateTitleNeeded = "Saisissez le titre du modèle"
 
     override val stepTitleNeeded = "saisissez un titre"
@@ -321,4 +356,14 @@ internal object FrenchStrings : Strings {
     override val gpxNoMovement = "Aucun déplacement dans le fichier"
     override val gpxTooFar = "La distance dépasse 500 km"
     override val gpxTooFast = "Trop rapide pour de la course. Vérifiez que le fichier contient bien une course"
+
+    override val typeLabel = "Type"
+    override val segmentsLabel = "Fractions"
+    override val planLabel = "Plan"
+    override val exportDiary = "Télécharger le journal en CSV"
+    override val downloadReport = "Télécharger le rapport"
+    override val reportTitle = "Rapport d’entraînement"
+    override val reportPrintHint = "Pour obtenir un PDF, ouvrez Imprimer dans le navigateur et choisissez d’enregistrer en PDF."
+    override val fileNotSaved = "Le fichier n’a pas été enregistré"
+    override val tryAgain = "Réessayez."
 }
