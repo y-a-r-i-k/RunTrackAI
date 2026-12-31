@@ -7,7 +7,8 @@ import com.runtrack.error.AppError
  * Всё, чего здесь нет, отклоняется: перечислить разрешённое надёжнее, чем угадать всё опасное.
  */
 enum class TrackFormat(val extension: String, val contentType: String) {
-    GPX(extension = "gpx", contentType = "application/gpx+xml");
+    GPX(extension = "gpx", contentType = "application/gpx+xml"),
+    FIT(extension = "fit", contentType = "application/vnd.ant.fit");
 
     companion object {
         fun fromExtension(extension: String): TrackFormat? =

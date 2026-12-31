@@ -1,8 +1,11 @@
 package com.runtrack.server
 
+import com.runtrack.domain.ai.FakeWorkoutParser
 import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.server.gpx.fitFile
 import com.runtrack.server.gpx.gpx
+import com.runtrack.server.repository.inMemoryStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -23,6 +26,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -155,7 +159,7 @@ class ApplicationTest {
         listOf("image/png", "application/x-msdownload", "application/zip", "text/xml", "application/octet-stream")
             .forEach { assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, type = it).status, it) }
         // Адреса для других форматов тоже закрыты, даже если внутри настоящий GPX
-        listOf("png", "exe", "fit", "zip").forEach {
+        listOf("png", "exe", "tcx", "zip").forEach {
             assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(file, format = it).status, it)
         }
         assertEquals(HttpStatusCode.UnsupportedMediaType, browser.post("/workouts/import/gpx").status)
@@ -165,6 +169,35 @@ class ApplicationTest {
         assertEquals(HttpStatusCode.UnprocessableEntity, browser.postGpx(exe).status)
 
         assertEquals(HttpStatusCode.PayloadTooLarge, browser.postGpx(ByteArray(MAX_GPX_BYTES + 1)).status)
+    }
+
+    @Test
+    fun fitImportChecksTypeAndContent() = serverTest {
+        val browser = signedInBrowser()
+        val type = TrackFormat.FIT.contentType
+        val run = fitFile("run.fit")
+
+        val response = browser.postGpx(run, type, format = "fit")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertContains(response.bodyAsText(), """"distanceMeters":1002,"durationSec":300""")
+
+        assertEquals(HttpStatusCode.UnsupportedMediaType, browser.postGpx(run, format = "fit").status)
+        // Каждый формат проверяется своим разбором: выдать один за другой нельзя
+        assertEquals(HttpStatusCode.UnprocessableEntity, browser.postGpx(run).status)
+        assertEquals(HttpStatusCode.UnprocessableEntity, browser.postGpx(gpx().encodeToByteArray(), type, "fit").status)
+        assertEquals(HttpStatusCode.PayloadTooLarge, browser.postGpx(ByteArray(MAX_GPX_BYTES + 1), type, "fit").status)
+    }
+
+    @Test
+    fun disabledFormatIsRejected() = testApplication {
+        val storage = inMemoryStorage()
+        application {
+            module(FakeWorkoutParser(), storage, authService = fastAuthService(storage), importFormats = setOf(TrackFormat.GPX))
+        }
+        val response = signedInBrowser().postGpx(fitFile("run.fit"), TrackFormat.FIT.contentType, "fit")
+
+        assertEquals(HttpStatusCode.UnsupportedMediaType, response.status)
+        assertContains(response.bodyAsText(), """"supportedExtensions":["gpx"]""")
     }
 
     @Test

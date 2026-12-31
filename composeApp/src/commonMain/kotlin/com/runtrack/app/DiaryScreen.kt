@@ -56,7 +56,7 @@ internal fun DiaryScreen(
     onDraftChange: (WorkoutForm) -> Unit,
     onEdit: (Workout) -> Unit,
     onDelete: (Workout) -> Unit,
-    onImportGpx: (() -> Unit)?,
+    onImportFile: () -> Unit,
     onCancelResult: () -> Unit,
     onSignOut: () -> Unit,
     languageMenu: @Composable () -> Unit,
@@ -88,7 +88,7 @@ internal fun DiaryScreen(
             state.plan?.let { plan ->
                 item { PlanHeader(plan, state.isBusy, onCancelResult) }
             }
-            item { PhraseInput(state, onTextChange, onParse, onImportGpx) }
+            item { PhraseInput(state, onTextChange, onParse, onImportFile) }
             state.error?.let { error ->
                 item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
@@ -131,7 +131,7 @@ private fun PhraseInput(
     state: DiaryState,
     onTextChange: (String) -> Unit,
     onParse: () -> Unit,
-    onImportGpx: (() -> Unit)?,
+    onImportFile: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -145,9 +145,7 @@ private fun PhraseInput(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text(strings.parse) }
-            if (onImportGpx != null) {
-                OutlinedButton(onClick = onImportGpx, enabled = !state.isBusy) { Text(strings.uploadGpx) }
-            }
+            OutlinedButton(onClick = onImportFile, enabled = !state.isBusy) { Text(strings.uploadGpx) }
         }
     }
 }

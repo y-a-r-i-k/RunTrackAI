@@ -22,7 +22,6 @@ import com.runtrack.app.i18n.stringsFor
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
-import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
@@ -32,17 +31,15 @@ import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
 import com.runtrack.templates.TemplatesController
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экраны о них не знают.
  * Адрес сервера приходит снаружи: из браузера и из эмулятора он выглядит по-разному.
- *
- * [pickGpxFile] открывает окно выбора файла, у каждой платформы оно своё. null значит, что импорта
- * на платформе пока нет, и кнопка не показывается.
  */
 @Composable
-fun App(serverUrl: String, pickGpxFile: (suspend () -> PickedFile?)? = null) {
+fun App(serverUrl: String) {
     val storage = rememberLanguageStorage()
     val systemLanguage = LocalLocale.current.language
     var language by remember { mutableStateOf(initialLanguage(storage.load(), systemLanguage)) }
@@ -62,7 +59,7 @@ fun App(serverUrl: String, pickGpxFile: (suspend () -> PickedFile?)? = null) {
     }
 
     CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
-        MaterialTheme { AppContent(state, auth, httpClient, serverUrl, language, pickGpxFile, languageMenu) }
+        MaterialTheme { AppContent(state, auth, httpClient, serverUrl, language, languageMenu) }
     }
 }
 
@@ -73,7 +70,6 @@ private fun AppContent(
     httpClient: HttpClient,
     serverUrl: String,
     language: Language,
-    pickGpxFile: (suspend () -> PickedFile?)?,
     languageMenu: @Composable () -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
@@ -90,7 +86,7 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language, pickGpxFile, languageMenu, onSignOut = { scope.launch { auth.signOut() } })
+            SignedInContent(serverUrl, client, language, languageMenu, onSignOut = { scope.launch { auth.signOut() } })
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
         }
     }
@@ -105,7 +101,6 @@ private fun SignedInContent(
     serverUrl: String,
     client: HttpClient,
     language: Language,
-    pickGpxFile: (suspend () -> PickedFile?)?,
     languageMenu: @Composable () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -123,6 +118,14 @@ private fun SignedInContent(
     LaunchedEffect(controller) { controller.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
+    // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
+    val pickFile = rememberFilePicker { file ->
+        scope.launch {
+            // Android мог за это время создать экран заново, и тогда список ещё загружается. Ждём, а не теряем файл
+            controller.state.first { !it.isBusy }
+            controller.importFile(file)
+        }
+    }
 
     MainScreen(
         section = section,
@@ -137,10 +140,7 @@ private fun SignedInContent(
                 onDraftChange = controller::onDraftChange,
                 onEdit = controller::edit,
                 onDelete = { scope.launch { controller.delete(it) } },
-                // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
-                onImportGpx = pickGpxFile?.let { pick ->
-                    { scope.launch { pick()?.let { controller.importFile(it) } } }
-                },
+                onImportFile = pickFile,
                 onCancelResult = controller::cancelResult,
                 onRefresh = { scope.launch { controller.refresh() } },
                 onSignOut = onSignOut,

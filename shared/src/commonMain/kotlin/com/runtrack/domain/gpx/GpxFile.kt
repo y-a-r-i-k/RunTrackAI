@@ -1,6 +1,6 @@
 package com.runtrack.domain.gpx
 
-/** 10 МБ: запись марафона с точкой на каждую секунду занимает около 4 МБ. Одно ограничение на клиент и сервер. */
+/** 10 МБ: запись марафона в GPX с точкой на каждую секунду занимает около 4 МБ, в FIT ещё меньше. Одно ограничение на клиент и сервер. */
 const val MAX_GPX_BYTES = 10 * 1024 * 1024
 
 /**
@@ -9,6 +9,7 @@ const val MAX_GPX_BYTES = 10 * 1024 * 1024
  */
 class PickedFile(
     val name: String,
-    val sizeBytes: Long,
+    /** null, если хранилище не назвало размер заранее: так бывает у облачных дисков на Android. */
+    val sizeBytes: Long?,
     val readBytes: suspend () -> ByteArray,
 )

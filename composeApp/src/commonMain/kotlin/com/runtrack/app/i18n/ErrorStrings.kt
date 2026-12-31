@@ -61,6 +61,8 @@ internal interface ErrorStrings {
     val fileTooLarge: String
     val fileUnreadable: String
     val notGpx: String
+    val notFit: String
+    val notRunning: String
     val gpxSeveralTracks: String
     val gpxNoTime: String
     val gpxWrongTime: String

@@ -1,0 +1,183 @@
+package com.runtrack.server.gpx
+
+import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.summarizeTotals
+import com.runtrack.error.AppError
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/**
+ * Разбирает FIT, двоичный формат спортивных часов. Как и с GPX, имени файла не верим:
+ * проверяем подпись, длину и контрольную сумму, поэтому переименованный .exe не пройдёт.
+ *
+ * Итоги берём готовыми из записи session: часы сами вычли паузы, и числа совпадут с тем, что видел бегун.
+ * К тому же так читаются пробежки на дорожке, где координат нет.
+ *
+ * Формат: https://developer.garmin.com/fit/articles/fit-protocol/fit_protocol.html
+ */
+fun importFit(bytes: ByteArray): GpxImportResult {
+    val messages = fitRecords(bytes)?.let { readMessages(it) } ?: return GpxImportResult.Failure(AppError.NotFit)
+
+    // Тот же формат используют для планов, маршрутов и настроек часов
+    if (messages.none { it.number == FILE_ID && it.fields[FILE_TYPE] == ACTIVITY_FILE }) {
+        return GpxImportResult.Failure(AppError.GpxNoRun)
+    }
+    val sessions = messages.filter { it.number == SESSION }
+    // У триатлона в одном файле несколько видов спорта
+    if (sessions.size > 1) return GpxImportResult.Failure(AppError.GpxSeveralTracks)
+    val session = sessions.singleOrNull()?.fields ?: return GpxImportResult.Failure(AppError.GpxNoRun)
+
+    // Велосипед в горку едет со скоростью бегуна, по темпу его не отличить. Зато часы записали вид спорта
+    val sport = session[SPORT]
+    if (sport != null && sport != SPORT_GENERIC && sport != SPORT_RUNNING) return GpxImportResult.Failure(AppError.NotRunning)
+
+    val startedAt = session[START_TIME] ?: return GpxImportResult.Failure(AppError.GpxWrongDate)
+    // Маленькое число значит, что часы не знали даты и считали секунды от включения
+    if (startedAt < MIN_DATE_TIME) return GpxImportResult.Failure(AppError.GpxWrongDate)
+
+    return summarizeTotals(
+        startedAt = FIT_EPOCH + startedAt.seconds,
+        distanceMeters = (session[TOTAL_DISTANCE] ?: 0) / 100.0,
+        duration = (session[TOTAL_TIMER_TIME] ?: 0).milliseconds,
+    )
+}
+
+// Номера из таблицы Profile, которую публикует Garmin
+private const val FILE_ID = 0
+private const val FILE_TYPE = 0
+private const val ACTIVITY_FILE = 4L
+
+private const val SESSION = 18
+private const val START_TIME = 2
+private const val SPORT = 5
+private const val TOTAL_TIMER_TIME = 8
+private const val TOTAL_DISTANCE = 9
+
+private const val SPORT_GENERIC = 0L
+private const val SPORT_RUNNING = 1L
+
+/** Время в FIT это секунды от этой даты. */
+private val FIT_EPOCH = Instant.parse("1989-12-31T00:00:00Z")
+private const val MIN_DATE_TIME = 0x10000000L
+
+private const val CRC_SIZE = 2
+private val SIGNATURE = ".FIT".encodeToByteArray()
+
+/** Возвращает часть файла с записями или null, если это не FIT, он повреждён или к нему что-то дописано. */
+private fun fitRecords(bytes: ByteArray): ByteBuffer? {
+    // Заголовок бывает двух размеров: старый в 12 байт и нынешний в 14
+    val headerSize = bytes.firstOrNull()?.toInt()
+    if (headerSize != 12 && headerSize != 14) return null
+    if (bytes.size < headerSize + CRC_SIZE) return null
+
+    val file = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+    if (!bytes.copyOfRange(8, 12).contentEquals(SIGNATURE)) return null
+    // Длина обязана совпасть точно: так заметим и оборванный файл, и данные, приклеенные в конец
+    val dataSize = file.getInt(4).toUInt().toLong()
+    if (headerSize + dataSize + CRC_SIZE != bytes.size.toLong()) return null
+
+    val dataEnd = bytes.size - CRC_SIZE
+    if (file.getShort(dataEnd).toUShort().toInt() != fitCrc(bytes, dataEnd)) return null
+    return file.position(headerSize).limit(dataEnd)
+}
+
+/** Контрольная сумма CRC-16: если в файле изменился хоть один байт, она не сойдётся. */
+internal fun fitCrc(bytes: ByteArray, length: Int): Int {
+    var crc = 0
+    for (index in 0 until length) {
+        crc = crc xor (bytes[index].toInt() and 0xFF)
+        repeat(8) { crc = if (crc and 1 != 0) (crc shr 1) xor 0xA001 else crc shr 1 }
+    }
+    return crc
+}
+
+/** Даже в триатлоне нужных записей меньше десятка. Предел защищает от файла из миллионов пустых. */
+private const val MAX_MESSAGES = 100
+
+/** Коды типов enum и uint8. */
+private val ONE_BYTE_TYPES = setOf(0x00, 0x02)
+private const val UINT32 = 0x86
+
+private class FitField(val number: Int, val size: Int, val baseType: Int)
+
+/** Описание записи: какие в ней поля и сколько байт занимают. В FIT оно идёт раньше самих данных. */
+private class FitDefinition(val message: Int, val order: ByteOrder, val fields: List<FitField>, developerBytes: Int) {
+    val size = fields.sumOf { it.size } + developerBytes
+}
+
+private class FitMessage(val number: Int, val fields: Map<Int, Long>)
+
+/**
+ * Собирает только записи file_id и session, остальные пропускает: точек в файле десятки тысяч, а нужны итоги.
+ * null, если записи не сходятся с описаниями.
+ */
+private fun readMessages(data: ByteBuffer): List<FitMessage>? {
+    // Номер описания занимает 4 бита, поэтому их не больше 16 и память файл не раздует
+    val definitions = arrayOfNulls<FitDefinition>(16)
+    val messages = mutableListOf<FitMessage>()
+
+    while (data.hasRemaining()) {
+        val header = data.readByte()
+        val isCompressed = header and 0x80 != 0
+        if (!isCompressed && header and 0x40 != 0) {
+            definitions[header and 0x0F] = data.readDefinition(hasDeveloperFields = header and 0x20 != 0) ?: return null
+            continue
+        }
+        // Короткий заголовок хранит ещё и время, поэтому на номер описания в нём осталось 2 бита
+        val definition = definitions[if (isCompressed) header shr 5 and 0x03 else header and 0x0F] ?: return null
+        if (data.remaining() < definition.size) return null
+
+        val end = data.position() + definition.size
+        if (definition.message == FILE_ID || definition.message == SESSION) {
+            if (messages.size == MAX_MESSAGES) return null
+            messages += FitMessage(definition.message, data.readFields(definition))
+        }
+        data.position(end)
+    }
+    return messages
+}
+
+private fun ByteBuffer.readDefinition(hasDeveloperFields: Boolean): FitDefinition? {
+    if (remaining() < 5) return null
+    readByte() // зарезервирован
+    val order = if (readByte() == 1) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
+    val message = order(order).short.toUShort().toInt()
+
+    val fieldCount = readByte()
+    if (remaining() < fieldCount * 3) return null
+    val fields = List(fieldCount) { FitField(number = readByte(), size = readByte(), baseType = readByte()) }
+
+    // Поля сторонних приложений для часов. Нам они не нужны, но их длину надо знать, чтобы пропустить
+    var developerBytes = 0
+    if (hasDeveloperFields) {
+        if (!hasRemaining()) return null
+        val developerFieldCount = readByte()
+        if (remaining() < developerFieldCount * 3) return null
+        repeat(developerFieldCount) {
+            readByte() // номер поля
+            developerBytes += readByte()
+            readByte() // номер приложения
+        }
+    }
+    return FitDefinition(message, order, fields, developerBytes)
+}
+
+/** Все нужные нам поля занимают 1 байт (enum, а библиотека Garmin пишет uint8) или это uint32. Остальные пропускаем. */
+private fun ByteBuffer.readFields(definition: FitDefinition): Map<Int, Long> = buildMap {
+    order(definition.order)
+    definition.fields.forEach { field ->
+        val next = position() + field.size
+        when {
+            // Число из одних единиц в FIT значит «нет данных»
+            field.baseType in ONE_BYTE_TYPES && field.size == 1 -> readByte().takeIf { it != 0xFF }?.let { put(field.number, it.toLong()) }
+            field.baseType == UINT32 && field.size == 4 -> int.toUInt().takeIf { it != UInt.MAX_VALUE }?.let { put(field.number, it.toLong()) }
+        }
+        position(next)
+    }
+}
+
+/** В Kotlin байт со знаком, а в FIT без: 0xFF должно быть 255, а не -1. */
+private fun ByteBuffer.readByte(): Int = get().toInt() and 0xFF
