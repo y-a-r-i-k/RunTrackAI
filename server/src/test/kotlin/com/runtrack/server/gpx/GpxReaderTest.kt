@@ -107,7 +107,7 @@ class GpxReaderTest {
 
     @Test
     fun settingChoosesOnlyFromFormatsWeCanCheck() {
-        assertEquals(setOf(TrackFormat.GPX), importFormats(emptyMap()))
+        assertEquals(setOf(TrackFormat.GPX, TrackFormat.FIT), importFormats(emptyMap()))
         assertEquals(setOf(TrackFormat.GPX), importFormats(mapOf("IMPORT_FORMATS" to " GPX, ")))
         assertEquals(emptySet(), importFormats(mapOf("IMPORT_FORMATS" to "")))
         listOf("exe", "gpx,png", "*", ".gpx").forEach {

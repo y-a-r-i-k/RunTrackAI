@@ -51,14 +51,25 @@ fun summarizeTrack(segments: List<TrackSegment>, now: Instant = Clock.System.now
         return GpxImportResult.Failure(AppError.GpxTimeDisorder)
     }
 
-    val startedAt = points.first().time
+    return summarizeTotals(
+        startedAt = points.first().time,
+        distanceMeters = segments.sumOf { it.distanceMeters },
+        duration = segments.fold(Duration.ZERO) { total, segment -> total + segment.duration },
+        now = now,
+    )
+}
+
+/** Проверяет итоги на правдоподобие. Общая часть для GPX, где их считаем мы, и FIT, где их посчитали часы. */
+fun summarizeTotals(
+    startedAt: Instant,
+    distanceMeters: Double,
+    duration: Duration,
+    now: Instant = Clock.System.now(),
+): GpxImportResult {
     // Сутки запаса: часы на устройстве могут немного спешить
     if (startedAt !in GPS_EPOCH..now + 1.days) return GpxImportResult.Failure(AppError.GpxWrongDate)
-
-    val duration = segments.fold(Duration.ZERO) { total, segment -> total + segment.duration }
     if (duration > MAX_DURATION) return GpxImportResult.Failure(AppError.GpxTooLong)
 
-    val distanceMeters = segments.sumOf { it.distanceMeters }
     val durationSec = duration.inWholeSeconds.toInt()
     if (distanceMeters < 1 || durationSec < 1) return GpxImportResult.Failure(AppError.GpxNoMovement)
     if (distanceMeters > MAX_DISTANCE_METERS) return GpxImportResult.Failure(AppError.GpxTooFar)
@@ -69,7 +80,7 @@ fun summarizeTrack(segments: List<TrackSegment>, now: Instant = Clock.System.now
 }
 
 /**
- * Время в GPX записано по Гринвичу, а дата нужна местная: пробежка в час ночи по Москве
+ * Время в файле записано по Гринвичу, а дата нужна местная: пробежка в час ночи по Москве
  * иначе попала бы на вчера. Поэтому тренировку собирает клиент, он знает пояс бегуна.
  */
 fun ImportedRun.toWorkout(timeZone: TimeZone, type: WorkoutType = WorkoutType.EASY): Workout = Workout(

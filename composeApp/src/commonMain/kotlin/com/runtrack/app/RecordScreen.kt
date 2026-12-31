@@ -33,7 +33,7 @@ internal fun RecordScreen(
     state: DiaryState,
     onTextChange: (String) -> Unit,
     onParse: () -> Unit,
-    onImportGpx: (() -> Unit)?,
+    onImportFile: () -> Unit,
     onCancelPlan: () -> Unit,
     onDraftChange: (WorkoutForm) -> Unit,
     onSave: () -> Unit,
@@ -57,8 +57,8 @@ internal fun RecordScreen(
             state.error?.let { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) }
             if (draft != null) {
                 DraftCard(draft, state.isBusy, onDraftChange, onSave, onDiscard)
-            } else if (onImportGpx != null) {
-                FileCard(state.isBusy, onImportGpx)
+            } else {
+                FileCard(state.isBusy, onImportFile)
             }
         }
     }
@@ -98,12 +98,12 @@ private fun PhraseCard(state: DiaryState, onTextChange: (String) -> Unit, onPars
 }
 
 @Composable
-private fun FileCard(isBusy: Boolean, onImportGpx: () -> Unit) {
+private fun FileCard(isBusy: Boolean, onImportFile: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(strings.fromFile, style = MaterialTheme.typography.titleMedium)
             Text(strings.gpxHint)
-            OutlinedButton(onClick = onImportGpx, enabled = !isBusy) { Text(strings.uploadGpx) }
+            OutlinedButton(onClick = onImportFile, enabled = !isBusy) { Text(strings.uploadGpx) }
         }
     }
 }

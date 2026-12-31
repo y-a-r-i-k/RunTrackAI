@@ -91,10 +91,31 @@ class DiaryControllerTest {
     }
 
     @Test
+    fun fitIsSentAsFit() = runTest {
+        controller.importFile(PickedFile("Morning_Run.FIT", sizeBytes = 3) { ByteArray(3) })
+
+        assertNotNull(controller.state.value.draft)
+        assertEquals(TrackFormat.FIT, gateway.lastFormat)
+    }
+
+    /** Облачный диск на Android может не назвать размер или назвать его неверно. */
+    @Test
+    fun tooLargeFileIsNotSentEvenIfSizeIsUnknown() = runTest {
+        listOf(null, 3L).forEach { size ->
+            controller.importFile(PickedFile("run.fit", size) { ByteArray(MAX_GPX_BYTES + 1) })
+            assertEquals(AppError.FileTooLarge, controller.state.value.error)
+        }
+        assertEquals(0, gateway.importedFiles)
+
+        controller.importFile(PickedFile("run.fit", sizeBytes = null) { ByteArray(3) })
+        assertEquals(1, gateway.importedFiles)
+    }
+
+    @Test
     fun unsuitableFileIsNotEvenRead() = runTest {
         val otherNames = listOf(
             "photo.png", "photo.jpg", "virus.exe", "setup.msi", "run.bat", "script.js", "page.html", "image.svg",
-            "archive.zip", "run.gpx.gz", "app.apk", "report.pdf", "table.xlsx", "track.xml", "track.fit", "track.tcx",
+            "archive.zip", "run.gpx.gz", "app.apk", "report.pdf", "table.xlsx", "track.xml", "track.tcx", "run.fit.exe", "run.fit.zip",
             "run.gpx.exe", "run.gpx ", "run.gpx.", "rungpx", "gpx", "",
         )
         val files = otherNames.map { name -> PickedFile(name, sizeBytes = 3) { error("Файл прочитан") } } +
@@ -227,9 +248,11 @@ class DiaryControllerTest {
         val saved = mutableListOf<Workout>()
         var isOnline = true
         var importedFiles = 0
+        var lastFormat: TrackFormat? = null
 
         override suspend fun importTrack(format: TrackFormat, bytes: ByteArray): GpxImportResult {
             importedFiles++
+            lastFormat = format
             return GpxImportResult.Success(
                 ImportedRun(Instant.parse("2026-12-20T08:00:00Z"), distanceMeters = 5000, durationSec = 1500),
             )

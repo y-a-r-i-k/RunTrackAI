@@ -22,7 +22,6 @@ import com.runtrack.auth.Account
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
-import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
@@ -33,17 +32,15 @@ import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
 import com.runtrack.templates.TemplatesController
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * Общее приложение для Android и Web. Здесь выбираются конкретные реализации, экраны о них не знают.
  * Адрес сервера приходит снаружи: из браузера и из эмулятора он выглядит по-разному.
- *
- * [pickGpxFile] открывает окно выбора файла, у каждой платформы оно своё. null значит, что импорта
- * на платформе пока нет, и кнопка не показывается.
  */
 @Composable
-fun App(serverUrl: String, pickGpxFile: (suspend () -> PickedFile?)? = null) {
+fun App(serverUrl: String) {
     val storage = rememberLanguageStorage()
     val systemLanguage = LocalLocale.current.language
     var language by remember { mutableStateOf(initialLanguage(storage.load(), systemLanguage)) }
@@ -61,7 +58,7 @@ fun App(serverUrl: String, pickGpxFile: (suspend () -> PickedFile?)? = null) {
     }
 
     CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
-        RunTrackTheme { AppContent(state, auth, httpClient, serverUrl, language, pickGpxFile, changeLanguage) }
+        RunTrackTheme { AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) }
     }
 }
 
@@ -72,7 +69,6 @@ private fun AppContent(
     httpClient: HttpClient,
     serverUrl: String,
     language: Language,
-    pickGpxFile: (suspend () -> PickedFile?)?,
     onLanguageChange: (Language) -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
@@ -90,7 +86,7 @@ private fun AppContent(
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
             SignedInContent(
-                current.account, serverUrl, client, language, pickGpxFile, onLanguageChange,
+                current.account, serverUrl, client, language, onLanguageChange,
                 onSignOut = { scope.launch { auth.signOut() } },
             )
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
@@ -108,7 +104,6 @@ private fun SignedInContent(
     serverUrl: String,
     client: HttpClient,
     language: Language,
-    pickGpxFile: (suspend () -> PickedFile?)?,
     onLanguageChange: (Language) -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -128,6 +123,15 @@ private fun SignedInContent(
     LaunchedEffect(controller) { controller.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
+
+    // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
+    val pickFile = rememberFilePicker { file ->
+        scope.launch {
+            // Android мог за это время создать экран заново, и тогда список ещё загружается. Ждём, а не теряем файл
+            controller.state.first { !it.isBusy }
+            controller.importFile(file)
+        }
+    }
 
     val saveWorkout: () -> Unit = {
         scope.launch {
@@ -157,10 +161,7 @@ private fun SignedInContent(
                 state = state,
                 onTextChange = controller::onTextChange,
                 onParse = { scope.launch { controller.parse() } },
-                // Пока окно выбора открыто, экран не блокируем: файл могут и не выбрать
-                onImportGpx = pickGpxFile?.let { pick ->
-                    { scope.launch { pick()?.let { controller.importFile(it) } } }
-                },
+                onImportFile = pickFile,
                 onCancelPlan = controller::cancelResult,
                 onDraftChange = controller::onDraftChange,
                 onSave = saveWorkout,

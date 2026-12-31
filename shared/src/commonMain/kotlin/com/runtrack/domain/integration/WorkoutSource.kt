@@ -5,7 +5,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Порт внешнего источника тренировок.
- * TODO(февраль): адаптеры Health Connect (Android) и импорт файлов GPX/FIT.
+ * TODO(февраль): адаптер Health Connect (Android).
  */
 interface WorkoutSource {
     suspend fun loadSince(date: LocalDate): List<Workout>
