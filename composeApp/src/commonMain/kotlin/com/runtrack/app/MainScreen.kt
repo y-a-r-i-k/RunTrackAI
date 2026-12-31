@@ -38,14 +38,14 @@ internal enum class Section(val icon: ImageVector) {
     DIARY(AppIcons.Diary),
     STATISTICS(AppIcons.Statistics),
     TEMPLATES(AppIcons.Workouts),
-    PROFILE(AppIcons.Profile),
+    SETTINGS(AppIcons.Settings),
 }
 
 private fun Strings.sectionTitle(section: Section): String = when (section) {
     Section.DIARY -> diary
     Section.STATISTICS -> statistics
     Section.TEMPLATES -> workouts
-    Section.PROFILE -> profile
+    Section.SETTINGS -> settings
 }
 
 /** С этой ширины рядом помещаются меню и две колонки. Смотрим на ширину окна, а не на платформу: узкое окно браузера это тот же телефон. */
@@ -98,8 +98,8 @@ private fun SideMenu(selected: Section?, onSelect: (Section) -> Unit, onRecord: 
                 Text(strings.recordWorkout, Modifier.padding(start = 8.dp))
             }
             Section.entries.forEach { section ->
-                // Профиль не про бег, поэтому стоит отдельно, внизу
-                if (section == Section.PROFILE) Spacer(Modifier.weight(1f))
+                // Настройки не про бег, поэтому стоят отдельно, внизу
+                if (section == Section.SETTINGS) Spacer(Modifier.weight(1f))
                 NavigationDrawerItem(
                     label = { Text(strings.sectionTitle(section)) },
                     icon = { Icon(section.icon, contentDescription = null) },

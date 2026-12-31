@@ -36,7 +36,16 @@ internal object IndonesianStrings : Strings {
     override val diary = "Catatan"
     override val statistics = "Statistik"
     override val workouts = "Latihan"
-    override val profile = "Profil"
+    override val settings = "Pengaturan"
+
+    override val theme = "Tema"
+    override val themeSystem = "Ikuti sistem"
+    override val themeLight = "Terang"
+    override val themeDark = "Gelap"
+    override val mainColor = "Warna utama"
+    override val mainColorHint = "Warna lain akan menyesuaikan."
+    override val anyHue = "Rona apa pun"
+    override val account = "Akun"
 
     override val howWasRun = "Bagaimana larinya?"
     override fun phrasePlaceholder(run: String, series: String) = "$run atau $series"

@@ -43,7 +43,17 @@ internal interface Strings : ErrorStrings {
     val diary: String
     val statistics: String
     val workouts: String
-    val profile: String
+    val settings: String
+
+    // Настройки
+    val theme: String
+    val themeSystem: String
+    val themeLight: String
+    val themeDark: String
+    val mainColor: String
+    val mainColorHint: String
+    val anyHue: String
+    val account: String
 
     // Дневник
     val howWasRun: String

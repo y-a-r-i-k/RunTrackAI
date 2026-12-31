@@ -36,7 +36,16 @@ internal object DutchStrings : Strings {
     override val diary = "Dagboek"
     override val statistics = "Statistieken"
     override val workouts = "Trainingen"
-    override val profile = "Profiel"
+    override val settings = "Instellingen"
+
+    override val theme = "Thema"
+    override val themeSystem = "Zoals het systeem"
+    override val themeLight = "Licht"
+    override val themeDark = "Donker"
+    override val mainColor = "Hoofdkleur"
+    override val mainColorHint = "De andere kleuren passen zich aan."
+    override val anyHue = "Elke tint"
+    override val account = "Account"
 
     override val howWasRun = "Hoe ging je loop?"
     override fun phrasePlaceholder(run: String, series: String) = "$run of $series"

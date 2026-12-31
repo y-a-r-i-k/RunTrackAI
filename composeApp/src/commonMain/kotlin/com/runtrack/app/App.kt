@@ -41,9 +41,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun App(serverUrl: String) {
-    val storage = rememberLanguageStorage()
+    val storage = rememberSettingsStorage()
     val systemLanguage = LocalLocale.current.language
-    var language by remember { mutableStateOf(initialLanguage(storage.load(), systemLanguage)) }
+    var language by remember { mutableStateOf(storage.loadLanguage(systemLanguage)) }
+    var appearance by remember { mutableStateOf(storage.loadAppearance()) }
     LaunchedEffect(language) { announceLanguage(language) }
 
     val httpClient = remember { createHttpClient() }
@@ -54,11 +55,19 @@ fun App(serverUrl: String) {
 
     val changeLanguage = { chosen: Language ->
         language = chosen
-        storage.save(chosen)
+        storage.saveLanguage(chosen)
+    }
+    val changeAppearance = { chosen: Appearance ->
+        appearance = chosen
+        storage.saveAppearance(chosen)
     }
 
     CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
-        RunTrackTheme { AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) }
+        RunTrackTheme(appearance) {
+            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut ->
+                SettingsScreen(account, appearance, changeAppearance, changeLanguage, onSignOut)
+            }
+        }
     }
 }
 
@@ -70,6 +79,7 @@ private fun AppContent(
     serverUrl: String,
     language: Language,
     onLanguageChange: (Language) -> Unit,
+    settings: @Composable (Account, onSignOut: () -> Unit) -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
     val scope = rememberCoroutineScope()
@@ -85,10 +95,9 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(
-                current.account, serverUrl, client, language, onLanguageChange,
-                onSignOut = { scope.launch { auth.signOut() } },
-            )
+            SignedInContent(serverUrl, client, language) {
+                settings(current.account) { scope.launch { auth.signOut() } }
+            }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
         }
     }
@@ -100,12 +109,10 @@ private fun AppContent(
  */
 @Composable
 private fun SignedInContent(
-    account: Account,
     serverUrl: String,
     client: HttpClient,
     language: Language,
-    onLanguageChange: (Language) -> Unit,
-    onSignOut: () -> Unit,
+    settings: @Composable () -> Unit,
 ) {
     // Контроллеры создаются один раз, а язык должны видеть всегда свежий
     val currentLanguage by rememberUpdatedState(language)
@@ -203,7 +210,7 @@ private fun SignedInContent(
                     isRecording = true
                 },
             )
-            Section.PROFILE -> ProfileScreen(account, onLanguageChange, onSignOut)
+            Section.SETTINGS -> settings()
         }
     }
 }

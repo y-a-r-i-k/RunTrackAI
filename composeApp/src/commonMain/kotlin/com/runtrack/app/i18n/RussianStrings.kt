@@ -36,7 +36,16 @@ internal object RussianStrings : Strings {
     override val diary = "Дневник"
     override val statistics = "Статистика"
     override val workouts = "Тренировки"
-    override val profile = "Профиль"
+    override val settings = "Настройки"
+
+    override val theme = "Тема"
+    override val themeSystem = "Как в системе"
+    override val themeLight = "Светлая"
+    override val themeDark = "Тёмная"
+    override val mainColor = "Основной цвет"
+    override val mainColorHint = "Остальные цвета подстроятся под него."
+    override val anyHue = "Любой оттенок"
+    override val account = "Аккаунт"
 
     override val howWasRun = "Как побегали?"
     override fun phrasePlaceholder(run: String, series: String) = "$run или $series"

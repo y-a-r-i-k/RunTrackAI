@@ -36,7 +36,16 @@ internal object TurkishStrings : Strings {
     override val diary = "Günlük"
     override val statistics = "İstatistik"
     override val workouts = "Antrenmanlar"
-    override val profile = "Profil"
+    override val settings = "Ayarlar"
+
+    override val theme = "Tema"
+    override val themeSystem = "Sistemle aynı"
+    override val themeLight = "Açık"
+    override val themeDark = "Koyu"
+    override val mainColor = "Ana renk"
+    override val mainColorHint = "Diğer renkler ona uyum sağlar."
+    override val anyHue = "Herhangi bir ton"
+    override val account = "Hesap"
 
     override val howWasRun = "Koşu nasıldı?"
     override fun phrasePlaceholder(run: String, series: String) = "$run veya $series"

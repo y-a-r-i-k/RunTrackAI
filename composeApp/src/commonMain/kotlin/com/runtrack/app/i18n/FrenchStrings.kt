@@ -36,7 +36,16 @@ internal object FrenchStrings : Strings {
     override val diary = "Journal"
     override val statistics = "Statistiques"
     override val workouts = "Séances"
-    override val profile = "Profil"
+    override val settings = "Réglages"
+
+    override val theme = "Thème"
+    override val themeSystem = "Comme le système"
+    override val themeLight = "Clair"
+    override val themeDark = "Sombre"
+    override val mainColor = "Couleur principale"
+    override val mainColorHint = "Les autres couleurs s’y adapteront."
+    override val anyHue = "Toute autre teinte"
+    override val account = "Compte"
 
     override val howWasRun = "Comment était la course ?"
     override fun phrasePlaceholder(run: String, series: String) = "$run ou $series"

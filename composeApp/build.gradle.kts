@@ -21,6 +21,8 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_11 }
+        // Тесты общего кода экранов запускаются на компьютере, без эмулятора
+        withHostTest {}
     }
 
     @OptIn(ExperimentalWasmDsl::class)
@@ -46,6 +48,7 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
         }
+        commonTest.dependencies { implementation(libs.kotlin.test) }
         // Движок HTTP у каждой платформы свой, Ktor находит его сам
         androidMain.dependencies {
             implementation(libs.ktor.client.cio)

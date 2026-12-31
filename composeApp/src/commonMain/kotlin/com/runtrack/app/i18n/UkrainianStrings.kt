@@ -36,7 +36,16 @@ internal object UkrainianStrings : Strings {
     override val diary = "Щоденник"
     override val statistics = "Статистика"
     override val workouts = "Тренування"
-    override val profile = "Профіль"
+    override val settings = "Налаштування"
+
+    override val theme = "Тема"
+    override val themeSystem = "Як у системі"
+    override val themeLight = "Світла"
+    override val themeDark = "Темна"
+    override val mainColor = "Основний колір"
+    override val mainColorHint = "Інші кольори підлаштуються під нього."
+    override val anyHue = "Будь-який відтінок"
+    override val account = "Обліковий запис"
 
     override val howWasRun = "Як побігали?"
     override fun phrasePlaceholder(run: String, series: String) = "$run або $series"
