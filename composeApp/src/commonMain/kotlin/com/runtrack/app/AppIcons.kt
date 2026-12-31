@@ -18,6 +18,9 @@ internal object AppIcons {
     val Add = lineIcon("Add", "M12 5v14M5 12h14")
     val Refresh = lineIcon("Refresh", "M19.5 12a7.5 7.5 0 1 1-2.2-5.3l2.7 2.7M20 4.5v5h-5")
     val Download = lineIcon("Download", "M12 4v11M7 10.5l5 5l5-5M5 20h14")
+    val Previous = lineIcon("Previous", "M15 5l-7 7l7 7")
+    val Next = lineIcon("Next", "M9 5l7 7l-7 7")
+    val More = lineIcon("More", "M12 5h.01M12 12h.01M12 19h.01")
     val Back = lineIcon("Back", "M20 12h-15M11 6l-6 6l6 6")
 }
 

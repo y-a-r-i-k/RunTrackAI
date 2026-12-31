@@ -5,6 +5,7 @@ import com.runtrack.auth.CredentialRules
 import com.runtrack.domain.ai.phraseExamples
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.TemplateStep
+import com.runtrack.domain.week.PlannedWorkout
 import com.runtrack.error.AppError
 import com.runtrack.error.SeriesExample
 import com.runtrack.error.StepProblem
@@ -48,6 +49,7 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.TemplateNotFound -> templateNotFound
     AppError.TemplateIdMismatch -> templateIdMismatch
     AppError.TooManyTemplates -> tooManyTemplates(TemplateLibrary.MAX_OWN_TEMPLATES)
+    AppError.TooManyPlanned -> tooManyPlanned(PlannedWorkout.MAX_PER_DAY)
     AppError.TemplateTitleNeeded -> templateTitleNeeded
     is AppError.WrongTemplateStep -> "${step(error.number)}: ${describe(error.problem)}"
 

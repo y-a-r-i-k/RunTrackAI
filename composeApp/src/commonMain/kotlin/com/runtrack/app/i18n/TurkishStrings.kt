@@ -138,6 +138,20 @@ internal object TurkishStrings : Strings {
     override val duplicate = "Çoğalt"
     override val copyToMine = "Benimkilere kopyala"
 
+    override val weekPlan = "Haftalık plan"
+    override val templates = "Şablonlar"
+    override val weekdays = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+    override val today = "bugün"
+    override val thisWeek = "Bu hafta"
+    override val previousWeek = "Önceki hafta"
+    override val nextWeek = "Sonraki hafta"
+    override val emptyWeekHint =
+        "Bu hafta için henüz bir şey planlanmadı. Bir günün yanındaki “+” simgesine dokunup antrenman seçin."
+    override val chooseWorkout = "Antrenman seçin"
+    override val done = "Tamamlandı"
+    override val moveTo = "Şu güne taşı"
+    override val removeFromPlan = "Plandan çıkar"
+
     override val newTemplate = "Yeni şablon"
     override val editTemplate = "Şablonu düzenle"
     override val leaveQuestion = "Kaydetmeden çıkılsın mı?"
@@ -309,6 +323,7 @@ internal object TurkishStrings : Strings {
     override val templateNotFound = "Şablon bulunamadı"
     override val templateIdMismatch = "Adresteki id şablondakiyle uyuşmuyor"
     override fun tooManyTemplates(max: Int) = "En fazla $max kendi şablonunuz olabilir"
+    override fun tooManyPlanned(max: Int) = "Bir güne en fazla $max antrenman planlayabilirsiniz"
     override val templateTitleNeeded = "Şablon başlığını girin"
 
     override val stepTitleNeeded = "başlık girin"

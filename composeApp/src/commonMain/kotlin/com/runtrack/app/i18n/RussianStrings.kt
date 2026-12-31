@@ -138,6 +138,19 @@ internal object RussianStrings : Strings {
     override val duplicate = "Сделать копию"
     override val copyToMine = "Скопировать к себе"
 
+    override val weekPlan = "План на неделю"
+    override val templates = "Шаблоны"
+    override val weekdays = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+    override val today = "сегодня"
+    override val thisWeek = "Эта неделя"
+    override val previousWeek = "Предыдущая неделя"
+    override val nextWeek = "Следующая неделя"
+    override val emptyWeekHint = "На эту неделю пока ничего не запланировано. Нажмите «+» у нужного дня и выберите тренировку."
+    override val chooseWorkout = "Выберите тренировку"
+    override val done = "Выполнено"
+    override val moveTo = "Перенести на"
+    override val removeFromPlan = "Убрать из плана"
+
     override val newTemplate = "Новый шаблон"
     override val editTemplate = "Изменить шаблон"
     override val leaveQuestion = "Выйти без сохранения?"
@@ -308,6 +321,7 @@ internal object RussianStrings : Strings {
     override val templateNotFound = "Шаблон не найден"
     override val templateIdMismatch = "id в адресе и в шаблоне не совпадают"
     override fun tooManyTemplates(max: Int) = "Своих шаблонов может быть не больше $max"
+    override fun tooManyPlanned(max: Int) = "На один день можно поставить не больше $max тренировок"
     override val templateTitleNeeded = "Введите название шаблона"
 
     override val stepTitleNeeded = "введите название"

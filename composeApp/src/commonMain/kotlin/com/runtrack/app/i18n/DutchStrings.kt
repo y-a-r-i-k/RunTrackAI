@@ -138,6 +138,19 @@ internal object DutchStrings : Strings {
     override val duplicate = "Dupliceren"
     override val copyToMine = "Naar mijn sjablonen kopiëren"
 
+    override val weekPlan = "Weekplan"
+    override val templates = "Sjablonen"
+    override val weekdays = listOf("Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag")
+    override val today = "vandaag"
+    override val thisWeek = "Deze week"
+    override val previousWeek = "Vorige week"
+    override val nextWeek = "Volgende week"
+    override val emptyWeekHint = "Er is nog niets gepland voor deze week. Tik op ‘+’ naast een dag en kies een training."
+    override val chooseWorkout = "Kies een training"
+    override val done = "Gedaan"
+    override val moveTo = "Verplaatsen naar"
+    override val removeFromPlan = "Uit het plan halen"
+
     override val newTemplate = "Nieuw sjabloon"
     override val editTemplate = "Sjabloon bewerken"
     override val leaveQuestion = "Weggaan zonder opslaan?"
@@ -312,6 +325,7 @@ internal object DutchStrings : Strings {
     override val templateNotFound = "Sjabloon niet gevonden"
     override val templateIdMismatch = "De id in het adres komt niet overeen met het sjabloon"
     override fun tooManyTemplates(max: Int) = "Je kunt hooguit $max eigen sjablonen hebben"
+    override fun tooManyPlanned(max: Int) = "Je kunt hooguit $max trainingen per dag plannen"
     override val templateTitleNeeded = "Vul een titel voor het sjabloon in"
 
     override val stepTitleNeeded = "vul een titel in"

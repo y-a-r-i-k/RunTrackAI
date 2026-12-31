@@ -138,6 +138,19 @@ internal object EnglishStrings : Strings {
     override val duplicate = "Duplicate"
     override val copyToMine = "Copy to mine"
 
+    override val weekPlan = "Week plan"
+    override val templates = "Templates"
+    override val weekdays = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    override val today = "today"
+    override val thisWeek = "This week"
+    override val previousWeek = "Previous week"
+    override val nextWeek = "Next week"
+    override val emptyWeekHint = "Nothing is planned for this week yet. Tap “+” next to a day and choose a workout."
+    override val chooseWorkout = "Choose a workout"
+    override val done = "Done"
+    override val moveTo = "Move to"
+    override val removeFromPlan = "Remove from plan"
+
     override val newTemplate = "New template"
     override val editTemplate = "Edit template"
     override val leaveQuestion = "Leave without saving?"
@@ -310,6 +323,7 @@ internal object EnglishStrings : Strings {
     override val templateNotFound = "Template not found"
     override val templateIdMismatch = "The id in the address does not match the template"
     override fun tooManyTemplates(max: Int) = "You can have at most $max templates of your own"
+    override fun tooManyPlanned(max: Int) = "You can plan at most $max workouts per day"
     override val templateTitleNeeded = "Enter a template title"
 
     override val stepTitleNeeded = "enter a title"

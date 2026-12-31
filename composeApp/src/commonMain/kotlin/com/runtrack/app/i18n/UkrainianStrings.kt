@@ -138,6 +138,20 @@ internal object UkrainianStrings : Strings {
     override val duplicate = "Зробити копію"
     override val copyToMine = "Скопіювати до себе"
 
+    override val weekPlan = "План на тиждень"
+    override val templates = "Шаблони"
+    override val weekdays = listOf("Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя")
+    override val today = "сьогодні"
+    override val thisWeek = "Цей тиждень"
+    override val previousWeek = "Попередній тиждень"
+    override val nextWeek = "Наступний тиждень"
+    override val emptyWeekHint =
+        "На цей тиждень ще нічого не заплановано. Натисніть «+» біля потрібного дня й виберіть тренування."
+    override val chooseWorkout = "Виберіть тренування"
+    override val done = "Виконано"
+    override val moveTo = "Перенести на"
+    override val removeFromPlan = "Прибрати з плану"
+
     override val newTemplate = "Новий шаблон"
     override val editTemplate = "Змінити шаблон"
     override val leaveQuestion = "Вийти без збереження?"
@@ -308,6 +322,7 @@ internal object UkrainianStrings : Strings {
     override val templateNotFound = "Шаблон не знайдено"
     override val templateIdMismatch = "id в адресі й у шаблоні не збігаються"
     override fun tooManyTemplates(max: Int) = "Власних шаблонів може бути не більше $max"
+    override fun tooManyPlanned(max: Int) = "На один день можна поставити не більше $max тренувань"
     override val templateTitleNeeded = "Введіть назву шаблону"
 
     override val stepTitleNeeded = "введіть назву"

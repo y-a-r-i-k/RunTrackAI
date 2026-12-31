@@ -138,6 +138,20 @@ internal object FrenchStrings : Strings {
     override val duplicate = "Dupliquer"
     override val copyToMine = "Copier dans les miens"
 
+    override val weekPlan = "Plan de la semaine"
+    override val templates = "Modèles"
+    override val weekdays = listOf("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
+    override val today = "aujourd’hui"
+    override val thisWeek = "Cette semaine"
+    override val previousWeek = "Semaine précédente"
+    override val nextWeek = "Semaine suivante"
+    override val emptyWeekHint =
+        "Rien n’est encore prévu cette semaine. Appuyez sur « + » à côté d’un jour et choisissez une séance."
+    override val chooseWorkout = "Choisissez une séance"
+    override val done = "Fait"
+    override val moveTo = "Déplacer à"
+    override val removeFromPlan = "Retirer du plan"
+
     override val newTemplate = "Nouveau modèle"
     override val editTemplate = "Modifier le modèle"
     override val leaveQuestion = "Quitter sans enregistrer ?"
@@ -312,6 +326,7 @@ internal object FrenchStrings : Strings {
     override val templateNotFound = "Modèle introuvable"
     override val templateIdMismatch = "L’id de l’adresse ne correspond pas à celui du modèle"
     override fun tooManyTemplates(max: Int) = "Vous pouvez avoir au maximum $max modèles personnels"
+    override fun tooManyPlanned(max: Int) = "Vous pouvez prévoir au maximum $max séances par jour"
     override val templateTitleNeeded = "Saisissez le titre du modèle"
 
     override val stepTitleNeeded = "saisissez un titre"
