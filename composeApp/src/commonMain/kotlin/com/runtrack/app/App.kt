@@ -86,6 +86,7 @@ private fun AppContent(
 
     when (val current = state) {
         AuthState.Checking -> LoadingScreen()
+        is AuthState.CheckFailed -> CheckFailedScreen(current.error, onRetry = { scope.launch { auth.restore() } })
         is AuthState.SignedOut -> AuthScreen(
             state = current,
             languageMenu = { LanguageMenu(onLanguageChange) },
