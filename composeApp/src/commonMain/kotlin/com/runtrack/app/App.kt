@@ -121,10 +121,6 @@ private fun SignedInContent(
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
-    val phoneSource = rememberPhoneSource()
-    val phoneImport = remember(controller, phoneSource, account) {
-        phoneSource?.let { SourceImportController(it, controller, accountKey = account.email) }
-    }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
@@ -157,6 +153,11 @@ private fun SignedInContent(
                 isRecording = false
             }
         }
+    }
+
+    val phoneSource = rememberPhoneSource()
+    val phoneImport = remember(controller, phoneSource, account) {
+        phoneSource?.let { SourceImportController(it, controller, accountKey = account.email) }
     }
 
     MainScreen(

@@ -108,5 +108,5 @@ private fun <T> ChoiceChips(
 }
 
 /** «10,0 км · 55:00 · 5:30 мин/км». */
-internal fun Strings.totals(workout: Workout): String =
+private fun Strings.totals(workout: Workout): String =
     "${formatDistance(workout.distanceMeters)} · ${formatDuration(workout.durationSec)} · ${formatDuration(workout.paceSecPerKm)} $minutesPerKilometer"

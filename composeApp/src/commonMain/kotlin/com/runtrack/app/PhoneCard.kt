@@ -106,7 +106,7 @@ private fun RunRow(run: Workout, isSelected: Boolean, isSimilar: Boolean, isBusy
         Checkbox(checked = isSelected, onCheckedChange = null, enabled = !isBusy)
         Column {
             Text(strings.language.formatDate(run.date))
-            Text(strings.totals(run), style = MaterialTheme.typography.bodyMedium)
+            Text(strings.distanceInTime(strings.formatDistance(run.distanceMeters), formatDuration(run.durationSec)), style = MaterialTheme.typography.bodyMedium)
             if (isSimilar) Text(strings.similarInDiary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
