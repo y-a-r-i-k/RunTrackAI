@@ -36,6 +36,7 @@ internal object FrenchStrings : Strings {
     override val diary = "Journal"
     override val statistics = "Statistiques"
     override val workouts = "Séances"
+    override val routes = "Parcours"
     override val settings = "Réglages"
 
     override val theme = "Thème"
@@ -254,6 +255,21 @@ internal object FrenchStrings : Strings {
     override val minusMeansFaster = "Le signe moins signifie plus rapide : chaque kilomètre prend moins de temps."
     override val samePeriodLength = "Les deux périodes ont la même durée et se terminent le même jour de la semaine."
 
+    override val startAddress = "Adresse ou lieu de départ"
+    override val startHint = "Ou touchez la carte"
+    override val startPoint = "Départ"
+    override val pointOnMap = "point sur la carte"
+    override val findPlace = "Rechercher"
+    override val fewerHills = "Moins de côtes"
+    override val withoutStairs = "Sans escaliers"
+    override val buildRoute = "Créer un parcours"
+    override val anotherRoute = "Autre option"
+    override val climb = "Dénivelé positif"
+    override val routeHint = "Le parcours est une boucle : il commence et finit au même endroit. Sa longueur peut légèrement varier. L’adresse et le point de départ sont envoyés à OpenRouteService."
+    override val zoomIn = "Zoomer"
+    override val zoomOut = "Dézoomer"
+    override fun distanceRange(min: Int, max: Int) = "De $min à $max km"
+
     override val invalidEmail = "Vérifiez l’adresse e-mail"
     override fun passwordTooShort(min: Int) = "Le mot de passe doit contenir au moins $min caractères"
     override fun passwordTooLong(max: Int) = "Le mot de passe ne doit pas dépasser $max caractères"
@@ -300,6 +316,12 @@ internal object FrenchStrings : Strings {
     override fun stepCount(max: Int) = "les mouvements doivent être de 1 à $max"
     override fun stepReps(max: Int) = "les répétitions doivent être de 1 à $max"
     override fun stepRest(max: String) = "indiquez le repos comme 1:30 ou 2, maximum $max"
+
+    override val routesNotConfigured = "Les parcours ne sont pas encore connectés : il manque la clé OpenRouteService sur le serveur"
+    override val routesUnavailable = "Le service de parcours est indisponible pour le moment"
+    override val routesLimitReached = "Le service de parcours a reçu trop de demandes. Réessayez plus tard"
+    override val routeNotFound = "Impossible de créer un parcours d’ici. Choisissez un point plus proche d’une route ou une autre distance"
+    override val placeNotFound = "Lieu introuvable. Précisez l’adresse"
 
     override fun onlyFormats(formats: String) = "Seuls les fichiers $formats peuvent être importés"
     override val importOff = "L’import de fichiers est désactivé"

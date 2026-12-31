@@ -36,6 +36,7 @@ internal object TurkishStrings : Strings {
     override val diary = "Günlük"
     override val statistics = "İstatistik"
     override val workouts = "Antrenmanlar"
+    override val routes = "Rotalar"
     override val settings = "Ayarlar"
 
     override val theme = "Tema"
@@ -251,6 +252,21 @@ internal object TurkishStrings : Strings {
     override val minusMeansFaster = "Eksi işareti daha hızlı demektir: bir kilometre daha az sürer."
     override val samePeriodLength = "İki dönem aynı uzunluktadır ve haftanın aynı gününde biter."
 
+    override val startAddress = "Başlangıç adresi veya yeri"
+    override val startHint = "Ya da haritaya dokunun"
+    override val startPoint = "Başlangıç"
+    override val pointOnMap = "haritadaki nokta"
+    override val findPlace = "Bul"
+    override val fewerHills = "Daha az yokuş"
+    override val withoutStairs = "Merdivensiz"
+    override val buildRoute = "Rota oluştur"
+    override val anotherRoute = "Başka seçenek"
+    override val climb = "Tırmanış"
+    override val routeHint = "Rota bir döngüdür: aynı noktada başlar ve biter. Uzunluk biraz farklı olabilir. Adres ve başlangıç noktası OpenRouteService hizmetine gönderilir."
+    override val zoomIn = "Yakınlaştır"
+    override val zoomOut = "Uzaklaştır"
+    override fun distanceRange(min: Int, max: Int) = "$min ile $max km arası"
+
     override val invalidEmail = "E-posta adresini kontrol edin"
     override fun passwordTooShort(min: Int) = "Şifre en az $min karakter olmalı"
     override fun passwordTooLong(max: Int) = "Şifre en fazla $max karakter olabilir"
@@ -297,6 +313,12 @@ internal object TurkishStrings : Strings {
     override fun stepCount(max: Int) = "hareket sayısı 1 ile $max arasında olmalı"
     override fun stepReps(max: Int) = "tekrar 1 ile $max arasında olmalı"
     override fun stepRest(max: String) = "dinlenmeyi 1:30 veya 2 gibi yazın, en fazla $max"
+
+    override val routesNotConfigured = "Rotalar henüz bağlı değil: sunucuda OpenRouteService anahtarı yok"
+    override val routesUnavailable = "Rota hizmeti şu anda kullanılamıyor"
+    override val routesLimitReached = "Rota hizmeti çok fazla istek aldı. Daha sonra tekrar deneyin"
+    override val routeNotFound = "Buradan rota oluşturulamıyor. Yola daha yakın bir nokta veya başka bir uzunluk seçin"
+    override val placeNotFound = "Böyle bir yer bulunamadı. Adresi daha ayrıntılı yazın"
 
     override fun onlyFormats(formats: String) = "Yalnızca $formats dosyaları yüklenebilir"
     override val importOff = "Dosya yükleme kapalı"

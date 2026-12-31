@@ -2,6 +2,7 @@ package com.runtrack.server
 
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.domain.route.RoutePlanner
 import com.runtrack.server.ai.createWorkoutParser
 import com.runtrack.server.auth.AuthService
 import com.runtrack.server.auth.authRoutes
@@ -9,6 +10,8 @@ import com.runtrack.server.auth.configureAuth
 import com.runtrack.server.gpx.importFormats
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
+import com.runtrack.server.routes.createRoutePlanner
+import com.runtrack.server.routes.plannerRoutes
 import com.runtrack.server.templates.templateRoutes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -30,7 +33,11 @@ fun main() {
     val storage = createStorage(System.getenv())
     val importFormats = importFormats(System.getenv())
 
-    embeddedServer(Netty, port = port) { module(parser, storage, webOrigin, importFormats = importFormats) }.start(wait = true)
+    val planner = createRoutePlanner(System.getenv())
+
+    embeddedServer(Netty, port = port) {
+        module(parser, storage, webOrigin, importFormats = importFormats, planner = planner)
+    }.start(wait = true)
 }
 
 /** Адрес Web-клиента при локальном запуске. */
@@ -43,6 +50,8 @@ fun Application.module(
     webOrigin: String = DEFAULT_WEB_ORIGIN,
     authService: AuthService = AuthService(storage.accounts),
     importFormats: Set<TrackFormat> = TrackFormat.entries.toSet(),
+    /** null, если ключа нет: остальное приложение должно работать и без маршрутов. */
+    planner: RoutePlanner? = null,
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
@@ -67,6 +76,7 @@ fun Application.module(
         authenticate {
             workoutRoutes(parser, storage.workouts, importFormats)
             templateRoutes(storage.templates)
+            plannerRoutes(planner)
         }
     }
 }

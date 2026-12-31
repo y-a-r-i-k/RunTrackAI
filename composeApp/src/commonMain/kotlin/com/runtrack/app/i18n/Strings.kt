@@ -43,6 +43,7 @@ internal interface Strings : ErrorStrings {
     val diary: String
     val statistics: String
     val workouts: String
+    val routes: String
     val settings: String
 
     // Настройки
@@ -202,4 +203,20 @@ internal interface Strings : ErrorStrings {
     val percentsRounded: String
     val minusMeansFaster: String
     val samePeriodLength: String
+
+    // Маршруты
+    val startAddress: String
+    val startHint: String
+    val startPoint: String
+    val pointOnMap: String
+    val findPlace: String
+    val fewerHills: String
+    val withoutStairs: String
+    val buildRoute: String
+    val anotherRoute: String
+    val climb: String
+    val routeHint: String
+    val zoomIn: String
+    val zoomOut: String
+    fun distanceRange(min: Int, max: Int): String
 }

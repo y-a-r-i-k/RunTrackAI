@@ -3,6 +3,7 @@ package com.runtrack.server.auth
 import com.runtrack.auth.Account
 import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
+import com.runtrack.server.routes.ROUTES_LIMIT
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.auth.HttpAuthHeader
@@ -37,10 +38,16 @@ fun Application.configureAuth(service: AuthService) {
             authenticate { credential -> SessionToken.parse(credential.token)?.let { service.findUser(it) } }
         }
     }
+    // Плагин подключается к приложению один раз, поэтому все ограничения перечислены здесь
     // Не больше 10 попыток в минуту с одного адреса: пароль не подобрать перебором
     install(RateLimit) {
         register(AUTH_LIMIT) {
             rateLimiter(limit = 10, refillPeriod = 1.minutes)
+            requestKey { call -> call.request.origin.remoteHost }
+        }
+        // Запросы к движку маршрутов ограничены на весь сервер, один человек не должен потратить их все
+        register(ROUTES_LIMIT) {
+            rateLimiter(limit = 20, refillPeriod = 1.minutes)
             requestKey { call -> call.request.origin.remoteHost }
         }
     }

@@ -36,6 +36,7 @@ internal object PolishStrings : Strings {
     override val diary = "Dziennik"
     override val statistics = "Statystyki"
     override val workouts = "Treningi"
+    override val routes = "Trasy"
     override val settings = "Ustawienia"
 
     override val theme = "Motyw"
@@ -251,6 +252,21 @@ internal object PolishStrings : Strings {
     override val minusMeansFaster = "Minus oznacza szybciej: kilometr zajmuje mniej czasu."
     override val samePeriodLength = "Oba okresy są tej samej długości i kończą się tego samego dnia tygodnia."
 
+    override val startAddress = "Adres lub miejsce startu"
+    override val startHint = "Albo dotknij mapy"
+    override val startPoint = "Start"
+    override val pointOnMap = "punkt na mapie"
+    override val findPlace = "Szukaj"
+    override val fewerHills = "Mniej podbiegów"
+    override val withoutStairs = "Bez schodów"
+    override val buildRoute = "Wyznacz trasę"
+    override val anotherRoute = "Inny wariant"
+    override val climb = "Suma podejść"
+    override val routeHint = "Trasa jest pętlą: zaczyna się i kończy w tym samym miejscu. Długość może się nieco różnić. Adres i punkt startu są wysyłane do OpenRouteService."
+    override val zoomIn = "Przybliż"
+    override val zoomOut = "Oddal"
+    override fun distanceRange(min: Int, max: Int) = "Od $min do $max km"
+
     override val invalidEmail = "Sprawdź adres e-mail"
     override fun passwordTooShort(min: Int) = "Hasło musi mieć co najmniej $min znaków"
     override fun passwordTooLong(max: Int) = "Hasło może mieć najwyżej $max znaków"
@@ -297,6 +313,12 @@ internal object PolishStrings : Strings {
     override fun stepCount(max: Int) = "liczba ruchów od 1 do $max"
     override fun stepReps(max: Int) = "powtórzeń od 1 do $max"
     override fun stepRest(max: String) = "podaj przerwę jako 1:30 lub 2, najwyżej $max"
+
+    override val routesNotConfigured = "Trasy nie są jeszcze podłączone: na serwerze brakuje klucza OpenRouteService"
+    override val routesUnavailable = "Usługa tras jest teraz niedostępna"
+    override val routesLimitReached = "Usługa tras otrzymała zbyt wiele zapytań. Spróbuj później"
+    override val routeNotFound = "Stąd nie da się wyznaczyć trasy. Wybierz punkt bliżej drogi albo inną długość"
+    override val placeNotFound = "Nie znaleziono takiego miejsca. Podaj dokładniejszy adres"
 
     override fun onlyFormats(formats: String) = "Można wczytać tylko pliki $formats"
     override val importOff = "Import plików jest wyłączony"

@@ -55,6 +55,13 @@ internal interface ErrorStrings {
     fun stepReps(max: Int): String
     fun stepRest(max: String): String
 
+    // Маршруты
+    val routesNotConfigured: String
+    val routesUnavailable: String
+    val routesLimitReached: String
+    val routeNotFound: String
+    val placeNotFound: String
+
     // Импорт файла
     fun onlyFormats(formats: String): String
     val importOff: String

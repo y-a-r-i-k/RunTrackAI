@@ -131,6 +131,25 @@ sealed interface AppError {
     @Serializable @SerialName("wrong_template_step")
     data class WrongTemplateStep(val number: Int, val problem: StepProblem) : AppError
 
+    // Маршруты
+
+    /** На сервере нет ключа движка маршрутизации. */
+    @Serializable @SerialName("routes_not_configured")
+    data object RoutesNotConfigured : AppError
+
+    @Serializable @SerialName("routes_unavailable")
+    data object RoutesUnavailable : AppError
+
+    /** Движок ограничивает число запросов по нашему ключу. */
+    @Serializable @SerialName("routes_limit_reached")
+    data object RoutesLimitReached : AppError
+
+    @Serializable @SerialName("route_not_found")
+    data object RouteNotFound : AppError
+
+    @Serializable @SerialName("place_not_found")
+    data object PlaceNotFound : AppError
+
     // Импорт файла
 
     /** Пустой список значит, что импорт выключен. */
