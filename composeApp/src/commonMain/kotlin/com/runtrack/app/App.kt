@@ -47,7 +47,7 @@ fun App(serverUrl: String) {
     var appearance by remember { mutableStateOf(storage.loadAppearance()) }
     LaunchedEffect(language) { announceLanguage(language) }
 
-    val httpClient = remember { createHttpClient() }
+    val httpClient = rememberHttpClient()
     val auth = remember(serverUrl) { AuthController(KtorAuthGateway(serverUrl, httpClient)) }
     val state by auth.state.collectAsState()
 
