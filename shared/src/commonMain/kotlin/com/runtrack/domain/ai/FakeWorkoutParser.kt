@@ -1,5 +1,6 @@
 package com.runtrack.domain.ai
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -67,14 +68,18 @@ class FakeWorkoutParser(
     private fun parseRun(phrase: String, date: LocalDate, grammar: PhraseGrammar): ParseResult {
         // Найденное вырезаем, чтобы в конце увидеть, не осталось ли непонятных чисел.
         // Темп ищем первым: «5:30/км» похоже и на время, и на дистанцию
-        val (pace, withoutPace) = phrase.cut(grammar.pace) { clockToSeconds(PhraseGrammar.clock.find(it.value)?.value.orEmpty()) }
+        val (pace, withoutPace) = phrase.cut(grammar.pace) {
+            RunPace(clockToSeconds(PhraseGrammar.clock.find(it.value)?.value.orEmpty()), grammar.paceUnit(it.value))
+        }
         val (time, withoutTime) = withoutPace.cutTime(grammar)
-        val (meters, rest) = withoutTime.cutDistance(grammar)
+        val (distance, rest) = withoutTime.cutDistance(grammar)
 
-        if (meters == null || (time == null && pace == null)) return ParseResult.Failure(AppError.PhraseNotUnderstood)
+        if (distance == null || (time == null && pace == null)) return ParseResult.Failure(AppError.PhraseNotUnderstood)
         unknownNumber(rest)?.let { return it }
 
-        val durationByPace = pace?.let { (it.toLong() * meters / 1000).toInt() }
+        val meters = distance.meters
+        // «6 миль по 8:30»: темп без единиц относится к тому же, в чём названа дистанция
+        val durationByPace = pace?.let { (pace.unit ?: distance.unit).durationSec(pace.seconds, meters) }
         val durationSec = time?.toSeconds(meters) ?: durationByPace ?: return ParseResult.Failure(AppError.PhraseNotUnderstood)
 
         if (!isPlausible(durationSec, meters)) return ParseResult.Failure(AppError.ImplausiblePace)
@@ -124,7 +129,9 @@ class FakeWorkoutParser(
 
         return Segment(
             reps = match.number("reps"),
-            distanceMeters = if (match.text("km").isEmpty()) match.number("meters") else match.number("km") * 1000,
+            distanceMeters = match.numberOrNull("km")?.let { it * 1000 }
+                ?: match.numberOrNull("miles")?.let { DistanceUnit.MILES.toMeters(it * 1000L).toInt() }
+                ?: match.number("meters"),
             timeSecMin = times.minOrNull() ?: minOf(firstTime, secondTime),
             timeSecMax = times.maxOrNull() ?: maxOf(firstTime, secondTime),
             restSec = if (rest.isEmpty()) {
@@ -183,6 +190,10 @@ class FakeWorkoutParser(
         }
     }
 
+    private class RunPace(val seconds: Int, val unit: DistanceUnit?)
+
+    private class RunDistance(val meters: Int, val unit: DistanceUnit)
+
     private fun String.cutTime(grammar: PhraseGrammar): Pair<RunTime?, String> = cutFirst(
         // «Полтора часа» и «полчаса» раньше «часа», иначе «half an hour» стало бы часом
         { cut(grammar.oneAndHalfHours) { RunTime(90 * 60) } },
@@ -199,11 +210,17 @@ class FakeWorkoutParser(
         { cut(PhraseGrammar.clock) { RunTime(clockToSeconds(it.value), clock = it.value) } },
     )
 
-    private fun String.cutDistance(grammar: PhraseGrammar): Pair<Int?, String> = cutFirst(
+    private fun String.cutDistance(grammar: PhraseGrammar): Pair<RunDistance?, String> = cutFirst(
         // «10,5 км» собираем из целых чисел: дробные в компьютере неточны
-        { cut(grammar.kilometers) { it.number("whole") * 1000 + it.text("fraction").padEnd(3, '0').toInt() } },
-        { cut(grammar.meters) { it.number("whole") } },
+        { cut(grammar.kilometers) { it.toDistance(DistanceUnit.KILOMETERS) } },
+        { cut(grammar.miles) { it.toDistance(DistanceUnit.MILES) } },
+        { cut(grammar.meters) { RunDistance(it.number("whole"), DistanceUnit.KILOMETERS) } },
     )
+
+    private fun MatchResult.toDistance(unit: DistanceUnit): RunDistance {
+        val thousandths = number("whole") * 1000L + text("fraction").padEnd(3, '0').toInt()
+        return RunDistance(unit.toMeters(thousandths).toInt(), unit)
+    }
 
     /** Находит шаблон, превращает его в значение и убирает из фразы. */
     private fun <T : Any> String.cut(pattern: Regex, toValue: (MatchResult) -> T): Pair<T?, String> {

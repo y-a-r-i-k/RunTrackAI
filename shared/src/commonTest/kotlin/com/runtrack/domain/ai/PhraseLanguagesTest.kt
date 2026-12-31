@@ -1,5 +1,6 @@
 package com.runtrack.domain.ai
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -24,8 +25,10 @@ class PhraseLanguagesTest {
     @Test
     fun examplesOnScreenAreUnderstood() = runTest {
         Language.entries.forEach { language ->
-            val run = parse(language.phraseExamples.run, language)
+            val run = parse(language.phraseExamples.run(DistanceUnit.KILOMETERS), language)
             assertEquals(10_000 to 3_300, run.distanceMeters to run.durationSec, language.code)
+            val inMiles = parse(language.phraseExamples.run(DistanceUnit.MILES), language)
+            assertEquals(9_656 to 3_300, inMiles.distanceMeters to inMiles.durationSec, language.code)
             assertEquals(listOf(Segment(6, 200, 29, 29, 120)), parse(language.phraseExamples.series, language).segments, language.code)
         }
     }
@@ -132,7 +135,7 @@ class PhraseLanguagesTest {
     @Test
     fun refusesInsteadOfGuessingInAnyLanguage() = runTest {
         listOf(
-            "", "10 km", "5 miles in 40 minutes", "warm up 2 km, 6x200 in 29", "10 km in 55 minutes, heart rate 150",
+            "", "10 km", "6 miles", "5 miles in 4 minutes", "warm up 2 km, 6x200 in 29", "10 km in 55 minutes, heart rate 150",
             "6x200 in 29, 30, 31", "6x200 in 29, rest 200 m", "10 km in 5 minutes", "10 km in 55 minutes at 4:00",
             // Секунды вместо минут: километр за 4 секунды
             "6x1000 in 4",

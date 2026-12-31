@@ -3,6 +3,7 @@ package com.runtrack.app.export
 import com.runtrack.app.i18n.EnglishStrings
 import com.runtrack.app.i18n.RussianStrings
 import com.runtrack.app.i18n.stringsFor
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -19,7 +20,7 @@ class DiaryCsvTest {
 
     @Test
     fun `русская таблица с точкой с запятой и дробной запятой`() {
-        val csv = RussianStrings.diaryCsv(listOf(run))
+        val csv = RussianStrings(DistanceUnit.KILOMETERS).diaryCsv(listOf(run))
 
         assertEquals(
             "\uFEFFДата;Тип;Дистанция, км;Время;Темп, мин/км;Самочувствие, 1–5;Отрезки;План\r\n".withQuotedCommas() +
@@ -30,15 +31,23 @@ class DiaryCsvTest {
 
     @Test
     fun `английская таблица с запятой и дробной точкой`() {
-        val row = EnglishStrings.diaryCsv(listOf(run)).lines()[1]
+        val row = EnglishStrings(DistanceUnit.KILOMETERS).diaryCsv(listOf(run)).lines()[1]
 
         assertEquals("2026-12-29,Easy,10.5,0:57:45,0:05:30,4,,", row)
     }
 
     @Test
+    fun `в милях и дистанция, и темп, и заголовки`() {
+        val (header, row) = EnglishStrings(DistanceUnit.MILES).diaryCsv(listOf(run)).lines()
+
+        assertTrue("\"Distance, mi\"" in header && "\"Pace, min/mi\"" in header, header)
+        assertEquals("2026-12-29,Easy,6.524,0:57:45,0:08:51,4,,", row)
+    }
+
+    @Test
     fun `время каждого повтора не теряется`() {
         val series = Segment(reps = 3, distanceMeters = 200, timeSecMin = 28, timeSecMax = 31, restSec = 120, repTimesSec = listOf(28, 30, 31))
-        val csv = RussianStrings.diaryCsv(listOf(run.copy(segments = listOf(series))))
+        val csv = RussianStrings(DistanceUnit.KILOMETERS).diaryCsv(listOf(run.copy(segments = listOf(series))))
 
         assertTrue("\"3 × 200 м по 0:28–0:31, отдых 2:00 (0:28, 0:30, 0:31)\"" in csv, csv)
     }
@@ -47,7 +56,7 @@ class DiaryCsvTest {
     fun `название плана не становится формулой и не рвёт ячейку`() {
         fun cellFor(title: String): String {
             val plan = WorkoutPlan(title, listOf(PlannedSeries(reps = 1, distanceMeters = 200)))
-            return RussianStrings.diaryCsv(listOf(run.copy(plan = plan))).lines()[1].substringAfter(";4;;")
+            return RussianStrings(DistanceUnit.KILOMETERS).diaryCsv(listOf(run.copy(plan = plan))).lines()[1].substringAfter(";4;;")
         }
 
         assertEquals("'=1+1", cellFor("=1+1"))
@@ -59,7 +68,7 @@ class DiaryCsvTest {
     fun `у каждого языка в строке столько же ячеек, сколько в заголовке`() {
         for (language in Language.entries) {
             val separator = if (language.decimalSeparator == ',') ';' else ','
-            val (header, row) = stringsFor(language).diaryCsv(listOf(run)).lines()
+            val (header, row) = stringsFor(language, DistanceUnit.KILOMETERS).diaryCsv(listOf(run)).lines()
             assertEquals(header.cellCount(separator), row.cellCount(separator), language.name)
         }
     }

@@ -1,8 +1,9 @@
 package com.runtrack.domain.goal
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.week.weekOf
-import com.runtrack.i18n.parseKilometers
+import com.runtrack.i18n.parseDistance
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
@@ -19,18 +20,22 @@ enum class GoalPeriod { WEEK, MONTH }
 data class Goal(val period: GoalPeriod, val distanceMeters: Int) {
     // Как и в Workout: проверка в модели не пропустит неверную цель и в обход экрана
     init {
-        require(distanceMeters in MIN_KILOMETERS * 1000..MAX_KILOMETERS * 1000) { "Недопустимая цель" }
+        require(distanceMeters in MIN_METERS..MAX_METERS) { "Недопустимая цель" }
     }
 
     companion object {
-        const val MIN_KILOMETERS = 1
-        const val MAX_KILOMETERS = 1_000
+        private const val MIN_METERS = 1_000
+        private const val MAX_METERS = 1_000_000
+
+        /** Границы целым числом в выбранных единицах: 1–1000 км или 1–621 миля. */
+        fun limits(unit: DistanceUnit): IntRange = 1..(unit.toThousandths(MAX_METERS.toLong()) / 1000).toInt()
 
         /** Цель из текста «30» или «30,5». null, если это не число или оно вне границ. */
-        fun fromKilometers(period: GoalPeriod, text: String): Goal? =
-            parseKilometers(text)
-                ?.takeIf { it in MIN_KILOMETERS * 1000..MAX_KILOMETERS * 1000 }
-                ?.let { Goal(period, it) }
+        fun fromText(period: GoalPeriod, text: String, unit: DistanceUnit): Goal? {
+            val limits = limits(unit)
+            val meters = unit.toMeters(limits.first * 1000L)..unit.toMeters(limits.last * 1000L)
+            return parseDistance(text, unit)?.takeIf { it in meters }?.let { Goal(period, it) }
+        }
     }
 }
 
@@ -46,6 +51,17 @@ data class GoalProgress(
 
     /** Может быть больше 100. Дробную часть отбрасываем: 99,9% это ещё не выполненная цель. */
     val percent: Long? get() = targetMeters?.let { doneMeters * 100 / it }
+
+    /**
+     * Сколько пробежали, в тысячных [unit], с одной цифрой после запятой.
+     * Округляем вниз: «30 из 30» должно появиться, только когда цель выполнена.
+     */
+    fun shownDone(unit: DistanceUnit): Long {
+        val done = unit.toThousandths(doneMeters)
+        // Тысячная мили длиннее метра, поэтому за метр до цели числа могли бы уже совпасть
+        val limit = if (targetMeters == null || isReached) done else unit.toThousandths(targetMeters.toLong()) - 1
+        return minOf(done, limit) / 100 * 100
+    }
 }
 
 fun goalProgress(workouts: List<Workout>, goals: List<Goal>, period: GoalPeriod, today: LocalDate): GoalProgress {

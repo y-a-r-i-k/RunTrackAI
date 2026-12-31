@@ -86,10 +86,11 @@ internal fun StatisticsScreen(
     onRefresh: () -> Unit,
     onExport: () -> Unit,
 ) {
-    // Пересчитываем, только когда изменились тренировки или период, а не при каждой перерисовке
-    val statistics = remember(state.workouts, period) {
+    // Пересчитываем, только когда изменились тренировки, период или единицы, а не при каждой перерисовке
+    val unit = strings.unit
+    val statistics = remember(state.workouts, period, unit) {
         val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
-        trainingStatistics(state.workouts, today, period)
+        trainingStatistics(state.workouts, today, period, unit)
     }
 
     val comparisons = remember(state.workouts) {
@@ -204,13 +205,13 @@ private fun Summary(statistics: TrainingStatistics, isWide: Boolean, onExplain: 
             trend = strings.describeDistanceTrend(trend.distancePercent),
             trendRef = trend.distancePercent?.let { FigureRef.DistanceChange },
         ),
-        totals.paceSecPerKm?.let { pace ->
+        totals.paceSec?.let { pace ->
             Figure(
-                label = "${strings.pace}, ${strings.minutesPerKilometer}",
+                label = strings.paceLabel(),
                 value = formatPace(pace),
                 ref = FigureRef.Pace(),
-                trend = strings.describePaceTrend(trend.paceSecPerKm),
-                trendRef = trend.paceSecPerKm?.let { FigureRef.PaceChange },
+                trend = strings.describePaceTrend(trend.paceSec),
+                trendRef = trend.paceSec?.let { FigureRef.PaceChange },
             )
         },
         Figure(strings.time, strings.formatHours(totals.durationSec), FigureRef.Duration()),
@@ -289,11 +290,11 @@ private fun Charts(
         ) {
             DistanceChart(weeks, selected, onSelect)
         }
-        if (weeks.any { it.totals.paceSecPerKm != null }) {
-            val pace = week.totals.paceSecPerKm
+        if (weeks.any { it.totals.paceSec != null }) {
+            val pace = week.totals.paceSec
             ChartCard(
                 title = strings.paceByWeek,
-                selection = "${strings.dates(week)}: ${pace?.let { "${formatPace(it)} ${strings.minutesPerKilometer}" } ?: strings.noData}",
+                selection = "${strings.dates(week)}: ${pace?.let { "${formatPace(it)} ${strings.paceUnit}" } ?: strings.noData}",
                 modifier = Modifier.weight(1f),
                 onExplain = pace?.let { { onExplain(FigureRef.Pace(week.monday)) } },
             ) {
@@ -321,7 +322,7 @@ private fun WeekTable(weeks: List<WeekStatistics>, onExplain: (FigureRef) -> Uni
         Column(Modifier.padding(16.dp)) {
             TableRow(strings.week, MaterialTheme.typography.labelLarge, Cell(strings.volume), Cell(strings.time), Cell(strings.pace))
             weeks.asReversed().filter { it.totals.workoutCount > 0 }.forEach { week ->
-                val pace = week.totals.paceSecPerKm
+                val pace = week.totals.paceSec
                 TableRow(
                     strings.dates(week),
                     MaterialTheme.typography.bodyMedium,

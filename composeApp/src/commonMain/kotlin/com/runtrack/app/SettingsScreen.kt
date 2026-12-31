@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.auth.Account
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.i18n.Language
 import kotlin.math.roundToInt
 
@@ -58,6 +59,7 @@ internal fun SettingsScreen(
     account: Account,
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
+    onUnitChange: (DistanceUnit) -> Unit,
     onLanguageChange: (Language) -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -71,6 +73,9 @@ internal fun SettingsScreen(
             }
             SettingsCard(strings.mainColor) {
                 HuePicker(appearance.hue) { onAppearanceChange(appearance.copy(hue = it)) }
+            }
+            SettingsCard(strings.unitLabel) {
+                Choice(DistanceUnit.entries, strings.unit, { strings.unitTitle(it) }, onUnitChange)
             }
             SettingsCard(strings.languageLabel) {
                 Choice(Language.entries, strings.language, { it.nativeName }, onLanguageChange)

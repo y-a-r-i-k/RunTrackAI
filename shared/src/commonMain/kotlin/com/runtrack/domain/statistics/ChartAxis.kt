@@ -11,13 +11,13 @@ data class ChartAxis(val from: Long, val to: Long, val step: Long) {
     fun fraction(value: Long): Float = (value - from).toFloat() / (to - from)
 }
 
-/** Ось объёма идёт от нуля: иначе высота столбцов обманывала бы. */
-fun distanceAxis(maxMeters: Long): ChartAxis = chartAxis(0, maxMeters, distanceSteps)
+/** Ось объёма в тысячных километра или мили. Идёт от нуля: иначе высота столбцов обманывала бы. */
+fun distanceAxis(maxThousandths: Long): ChartAxis = chartAxis(0, maxThousandths, distanceSteps)
 
 /** Темп от нуля не показываем: разница в 10 секунд была бы незаметна. */
 fun paceAxis(paces: List<Long>): ChartAxis = chartAxis(paces.min(), paces.max(), paceSteps)
 
-/** 1, 2, 5, 10, 20, 50… км. */
+/** 1, 2, 5, 10, 20, 50… км или миль. */
 private val distanceSteps = generateSequence(1_000L) { it * 10 }.flatMap { listOf(it, it * 2, it * 5) }
 
 /** 15 и 30 секунд, потом минута, две, четыре… */

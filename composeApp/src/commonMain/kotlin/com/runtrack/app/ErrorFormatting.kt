@@ -3,6 +3,7 @@ package com.runtrack.app
 import com.runtrack.app.i18n.Strings
 import com.runtrack.auth.CredentialRules
 import com.runtrack.domain.ai.phraseExamples
+import com.runtrack.domain.gpx.MAX_TRACK_METERS
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.domain.week.PlannedWorkout
@@ -69,7 +70,7 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.GpxWrongDate -> gpxWrongDate
     AppError.GpxTooLong -> gpxTooLong
     AppError.GpxNoMovement -> gpxNoMovement
-    AppError.GpxTooFar -> gpxTooFar
+    AppError.GpxTooFar -> gpxTooFar(formatDistance(MAX_TRACK_METERS))
     AppError.GpxTooFast -> gpxTooFast
 }
 
@@ -88,7 +89,7 @@ private fun formatMinutes(totalSec: Int): String = formatPace(totalSec.toLong())
 private fun Strings.examples(): String = forExample(phraseExamplesText())
 
 /** «10 км за 55 минут или 6x200 по 29, отдых 2 мин». */
-internal fun Strings.phraseExamplesText(): String = language.phraseExamples.let { phrasePlaceholder(it.run, it.series) }
+internal fun Strings.phraseExamplesText(): String = language.phraseExamples.let { phrasePlaceholder(it.run(unit), it.series) }
 
 /** «Например: 6x200 по 1:00». */
 internal fun Strings.phraseExample(example: SeriesExample): String {

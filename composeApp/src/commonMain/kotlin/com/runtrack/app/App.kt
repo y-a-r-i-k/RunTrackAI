@@ -23,6 +23,7 @@ import com.runtrack.auth.Account
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
 import com.runtrack.diary.DiaryController
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
@@ -49,6 +50,7 @@ fun App(serverUrl: String) {
     val storage = rememberSettingsStorage()
     val systemLanguage = LocalLocale.current.language
     var language by remember { mutableStateOf(storage.loadLanguage(systemLanguage)) }
+    var unit by remember { mutableStateOf(storage.loadUnit()) }
     var appearance by remember { mutableStateOf(storage.loadAppearance()) }
     LaunchedEffect(language) { announceLanguage(language) }
 
@@ -62,15 +64,19 @@ fun App(serverUrl: String) {
         language = chosen
         storage.saveLanguage(chosen)
     }
+    val changeUnit = { chosen: DistanceUnit ->
+        unit = chosen
+        storage.saveUnit(chosen)
+    }
     val changeAppearance = { chosen: Appearance ->
         appearance = chosen
         storage.saveAppearance(chosen)
     }
 
-    CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
+    CompositionLocalProvider(LocalStrings provides remember(language, unit) { stringsFor(language, unit) }) {
         RunTrackTheme(appearance) {
             AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut ->
-                SettingsScreen(account, appearance, changeAppearance, changeLanguage, onSignOut)
+                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut)
             }
         }
     }
@@ -119,9 +125,10 @@ private fun SignedInContent(
     language: Language,
     settings: @Composable () -> Unit,
 ) {
-    // Контроллеры создаются один раз, а язык должны видеть всегда свежий
+    // Контроллеры создаются один раз, а язык и единицы должны видеть всегда свежие
     val currentLanguage by rememberUpdatedState(language)
-    val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
+    val currentUnit by rememberUpdatedState(strings.unit)
+    val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }, unit = { currentUnit }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
     val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }

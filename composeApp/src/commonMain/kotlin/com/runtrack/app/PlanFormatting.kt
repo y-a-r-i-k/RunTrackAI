@@ -11,8 +11,8 @@ internal fun Strings.describe(series: PlannedSeries): String =
 /** «В среднем 0:31, темп 2:35 мин/км». null, если таких отрезков не бегали. */
 internal fun Strings.averageTitle(result: DistanceComparison): String? {
     val time = result.averageSec ?: return null
-    val pace = result.paceSecPerKm ?: return null
-    return averageRep(formatDuration(time), "${formatDuration(pace)} $minutesPerKilometer")
+    val pace = result.paceSec(unit) ?: return null
+    return averageRep(formatDuration(time), "${formatPace(pace)} $paceUnit")
 }
 
 /** Где просел темп. null, если об этом нельзя судить: время каждого отрезка неизвестно или он один. */

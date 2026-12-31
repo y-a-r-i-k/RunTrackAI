@@ -38,7 +38,7 @@ internal fun rememberExport(controller: DiaryController, period: StatisticsPerio
     val saveReport = rememberFileSaver(
         ExportFormat.HTML,
         content = {
-            trainingStatistics(controller.loadedWorkouts(), today(), period)
+            trainingStatistics(controller.loadedWorkouts(), today(), period, words.unit)
                 .takeIf { it.totals.workoutCount > 0 }
                 ?.let(words::statisticsReport)
         },

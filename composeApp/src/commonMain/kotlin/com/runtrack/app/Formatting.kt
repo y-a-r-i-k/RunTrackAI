@@ -1,8 +1,10 @@
 package com.runtrack.app
 
 import com.runtrack.app.i18n.Strings
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
-import com.runtrack.i18n.formatRoundedKilometers
+import com.runtrack.i18n.formatExactDistance
+import com.runtrack.i18n.formatRoundedDistance
 
 // Подписи живут в UI: домену всё равно, на каком языке его показывают.
 // Функции с получателем Strings зависят от языка, остальные одинаковы везде
@@ -10,11 +12,25 @@ import com.runtrack.i18n.formatRoundedKilometers
 /** «Самочувствие: тяжело». */
 internal fun Strings.feelingLine(value: Int): String = "$feeling: ${feelingTitle(value).lowercase()}"
 
-/** 8200 → «8,2 км». */
+/** 8200 м → «8,2 км» или «5,1 ми». */
 internal fun Strings.formatDistance(meters: Int): String = formatDistance(meters.toLong())
 
 /** Сумма за период может не поместиться в Int. */
-internal fun Strings.formatDistance(meters: Long): String = "${language.formatRoundedKilometers(meters)} $kilometers"
+internal fun Strings.formatDistance(meters: Long, unit: DistanceUnit = this.unit): String =
+    "${language.formatRoundedDistance(meters, unit)} ${shortUnit(unit)}"
+
+/** «Дистанция, км»: подпись поля или столбца. */
+internal fun Strings.distanceLabel(unit: DistanceUnit = this.unit): String = "$distance, ${shortUnit(unit)}"
+
+/** «Темп, мин/км». */
+internal fun Strings.paceLabel(): String = "$pace, $paceUnit"
+
+/** «200 м». Отрезки меряют кругами стадиона, поэтому и с милями они в метрах, кроме ровной мили: «1 ми». */
+internal fun Strings.repLength(meters: Int): String {
+    val isWholeMiles = unit == DistanceUnit.MILES && meters >= DistanceUnit.MILES.toMeters(1_000) &&
+        unit.toThousandths(meters.toLong()) % 1000 == 0L
+    return if (isWholeMiles) "${language.formatExactDistance(meters.toLong(), unit)} $distanceUnit" else "$meters ${this.meters}"
+}
 
 /** 330 → «5:30», 5280 → «1:28:00». */
 internal fun formatDuration(totalSec: Int): String = formatDuration(totalSec.toLong())
@@ -30,12 +46,12 @@ internal fun formatDuration(totalSec: Long): String {
 internal fun Strings.describe(segment: Segment): String {
     val from = formatDuration(segment.timeSecMin)
     val time = if (segment.timeSecMin == segment.timeSecMax) from else "$from–${formatDuration(segment.timeSecMax)}"
-    return seriesInTime("${segment.reps} × ${segment.distanceMeters} $meters", time) + restPart(segment.restSec)
+    return seriesInTime("${segment.reps} × ${repLength(segment.distanceMeters)}", time) + restPart(segment.restSec)
 }
 
 /** «6 × 200 м, отдых 2:00». */
 internal fun Strings.describeSeries(reps: Int, distanceMeters: Int, restSec: Int): String =
-    "$reps × $distanceMeters $meters${restPart(restSec)}"
+    "$reps × ${repLength(distanceMeters)}${restPart(restSec)}"
 
 /** «, отдых 2:00» или пусто, если отдыха не было. */
 internal fun Strings.restPart(restSec: Int): String = if (restSec > 0) ", ${rest(formatDuration(restSec))}" else ""
