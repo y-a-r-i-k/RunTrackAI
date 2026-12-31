@@ -10,6 +10,7 @@ import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.ReportedPost
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 private val now = Instant.parse("2026-12-31T10:00:00Z")
+private val kazan = City(551487, "RU", "Kazan")
+private val moscow = City(524901, "RU", "Moscow")
 
 class CommunityControllerTest {
     private val gateway = FakeGateway()
@@ -191,6 +194,62 @@ class CommunityControllerTest {
         assertEquals(listOf(3L, 1L), state.topics.map { it.id })
     }
 
+    @Test
+    fun cityFilterChangesListAndNewTopic() = runTest {
+        gateway.topics = gateway.topics.map { if (it.id == 2L) it.copy(city = kazan) else it }
+        controller.refresh()
+        controller.openCityPicker()
+        controller.chooseCity(kazan)
+        assertEquals(null, state.cityPicker)
+        assertEquals(listOf(2L), state.topics.map { it.id })
+
+        controller.startTopic()
+        assertEquals(CommunityPage.TopicEditor(city = kazan), state.page)
+        controller.openCityPicker()
+        controller.chooseCity(moscow)
+        controller.changeTopic { it.withTitle("Зима").withText("Где?") }
+        controller.publishTopic()
+        assertEquals(moscow, discussion.topic.city)
+        assertEquals(listOf(2L), state.topics.map { it.id }, "тема о Москве в ленту Казани не входит")
+    }
+
+    @Test
+    fun failedCityFilterDoesNotShowOtherTopics() = runTest {
+        controller.refresh()
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
+        controller.showCity(kazan)
+        assertEquals(kazan to emptyList(), state.city to state.topics)
+        assertEquals(AppError.NoConnection, state.error)
+    }
+
+    @Test
+    fun savesHomeCity() = runTest {
+        controller.refresh()
+        controller.openProfile()
+        controller.openCityPicker()
+        controller.chooseCity(kazan)
+        assertEquals(kazan, state.profile?.city)
+        controller.chooseCity(null)
+        assertEquals(null, state.profile?.city)
+    }
+
+    @Test
+    fun lateAnswerDoesNotReplaceNewSearch() = runTest {
+        controller.refresh()
+        controller.openCityPicker()
+        controller.changeCityQuery("Mo")
+        val gate = CompletableDeferred<Unit>()
+        gateway.gate = gate
+        val late = launch(start = CoroutineStart.UNDISPATCHED) { controller.findCities() }
+        gateway.gate = null
+        controller.changeCityQuery("Ka")
+        controller.findCities()
+        gate.complete(Unit)
+        late.join()
+
+        assertEquals(CityPicker("Ka", listOf(kazan)), state.cityPicker)
+    }
+
     private fun comment(id: Long, author: String = "Boris") = Comment(id, "Текст", author, now)
 
     private fun reported(id: Long) = ReportedPost(id, "Тема", "Текст", "Boris", now, listOf(ReportReason.SPAM))
@@ -211,9 +270,18 @@ private class FakeGateway : CommunityGateway {
     override suspend fun loadProfile() = answer { profile }
     override suspend fun saveNickname(nickname: String) = answer { CommunityProfile(nickname).also { profile = it } }
 
-    override suspend fun loadTopics(before: Long?) = answer {
+    override suspend fun saveHomeCity(cityId: Int?) = answer {
+        profile.copy(city = listOf(kazan, moscow).find { it.id == cityId }).also { profile = it }
+    }
+
+    override suspend fun findCities(query: String): GatewayResult<List<City>> {
+        gate?.await()
+        return answer { listOf(kazan, moscow).filter { it.name.startsWith(query) } }
+    }
+
+    override suspend fun loadTopics(cityId: Int?, before: Long?) = answer {
         topicRequests++
-        page(topics.filter { before == null || it.id < before })
+        page(topics.filter { (before == null || it.id < before) && (cityId == null || it.city?.id == cityId) })
     }
 
     override suspend fun loadComments(topicId: Long, before: Long?): GatewayResult<Page<Comment>> {
@@ -221,7 +289,9 @@ private class FakeGateway : CommunityGateway {
         return answer { page(comments.filter { before == null || it.id < before }) }
     }
 
-    override suspend fun addTopic(topic: NewTopic) = answer { Topic(100, topic.title, topic.text, "Anna", now) }
+    override suspend fun addTopic(topic: NewTopic) = answer {
+        Topic(100, topic.title, topic.text, "Anna", now, city = listOf(kazan, moscow).find { it.id == topic.cityId })
+    }
     override suspend fun addComment(topicId: Long, comment: NewComment) = answer { Comment(101, comment.text, "Anna", now) }
 
     override suspend fun deletePost(id: Long) = answer {

@@ -7,6 +7,7 @@ import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.postJson
@@ -33,7 +34,7 @@ class CommunityRoutesTest {
 
     @Test
     fun everythingRequiresSignIn() = serverTest {
-        listOf("profile", "topics", "topics/1/comments", "blocks", "moderation").forEach {
+        listOf("profile", "cities", "topics", "topics/1/comments", "blocks", "moderation").forEach {
             assertEquals(HttpStatusCode.Unauthorized, client.get("/community/$it").status, it)
         }
         assertEquals(HttpStatusCode.Unauthorized, client.postJson("/community/topics", TOPIC).status)
@@ -78,6 +79,36 @@ class CommunityRoutesTest {
         // Почта не должна попасть в ответы, которые видят все
         assertFalse("example.com" in anna.get("/community/topics").bodyAsText())
         assertFalse("example.com" in anna.get("/community/topics/${topic.id}/comments").bodyAsText())
+    }
+
+    @Test
+    fun runnersWriteAboutCities() = serverTest {
+        val anna = runner("Анна", "anna@example.com")
+        val boris = runner("Boris")
+        assertEquals(emptyList(), anna.read<List<City>>("cities"))
+        val kazan = anna.read<List<City>>("cities?query=${"казань".encodeURLPathPart()}").first()
+        assertEquals(HttpStatusCode.OK, anna.putJson("/community/profile/city", """{"cityId":${kazan.id}}""").status)
+        assertEquals(CommunityProfile("Анна", city = kazan), anna.read("profile"))
+
+        anna.addTopic()
+        val response = anna.postJson("/community/topics", """{"title":"Забег","text":"Кто бежит?","cityId":${kazan.id}}""")
+        val topic = Json.decodeFromString<Topic>(response.bodyAsText())
+        assertEquals(kazan, topic.city)
+        assertEquals(listOf(topic), boris.read<Page<Topic>>("topics?city=${kazan.id}").items)
+        assertEquals(2, boris.read<Page<Topic>>("topics").items.size)
+        assertEquals(listOf(kazan), boris.read("cities"))
+    }
+
+    @Test
+    fun unknownCityIsRejected() = serverTest {
+        val anna = runner("Anna")
+        anna.postJson("/community/topics", """{"title":"a","text":"a","cityId":1}""")
+            .assertFails(HttpStatusCode.UnprocessableEntity, AppError.CityNotFound)
+        anna.putJson("/community/profile/city", """{"cityId":1}""")
+            .assertFails(HttpStatusCode.UnprocessableEntity, AppError.CityNotFound)
+        signedInBrowser().putJson("/community/profile/city", """{"cityId":551487}""")
+            .assertFails(HttpStatusCode.Forbidden, AppError.NicknameNeeded)
+        assertEquals(HttpStatusCode.BadRequest, anna.get("/community/topics?city=abc").status)
     }
 
     @Test

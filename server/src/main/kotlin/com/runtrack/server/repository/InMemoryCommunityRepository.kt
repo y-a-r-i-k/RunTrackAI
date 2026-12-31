@@ -8,14 +8,16 @@ import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.ReportedPost
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.server.auth.UserId
+import com.runtrack.server.place.CityCatalog
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Хранит «Сообщество» до перезапуска сервера. Записи неизменяемые, при правке заменяем их целиком. */
-class InMemoryCommunityRepository : CommunityRepository {
+class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.bundled) : CommunityRepository {
     private val mutex = Mutex()
     private val runners = mutableMapOf<UserId, Runner>()
     private val posts = mutableListOf<Post>()
@@ -28,13 +30,31 @@ class InMemoryCommunityRepository : CommunityRepository {
     override suspend fun saveNickname(user: UserId, nickname: String): Boolean = mutex.withLock {
         val owner = findUser(nickname)
         if (owner != null && owner != user) return@withLock false
-        runners[user] = Runner(nickname, isBanned = runners[user]?.isBanned ?: false)
+        runners[user] = runners[user]?.copy(nickname = nickname) ?: Runner(nickname, isBanned = false)
         true
     }
 
-    override suspend fun findTopics(viewer: UserId, before: Long?, limit: Int): Page<Topic> = mutex.withLock {
+    override suspend fun saveHomeCity(user: UserId, cityId: Int?): Boolean = mutex.withLock {
+        val runner = runners[user] ?: return@withLock false
+        runners[user] = runner.copy(city = cityId?.let(cities::find))
+        true
+    }
+
+    override suspend fun findActiveCities(viewer: UserId, limit: Int): List<City> = mutex.withLock {
+        posts.filter { it.isVisibleTo(viewer) }
+            .mapNotNull { it.cityId }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            // При равенстве порядок задаёт id, иначе города менялись бы местами при каждом запросе
+            .sortedWith(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })
+            .take(limit)
+            .mapNotNull { cities.find(it.key) }
+    }
+
+    override suspend fun findTopics(viewer: UserId, cityId: Int?, before: Long?, limit: Int): Page<Topic> = mutex.withLock {
         val visible = posts.filter { it.isVisibleTo(viewer) }
-        val page = visible.filter { it.topicId == null }.pageBefore(before, limit)
+        val page = visible.filter { it.topicId == null && (cityId == null || it.cityId == cityId) }.pageBefore(before, limit)
         Page(page.items.map { topic -> topic.toTopic(visible.count { it.topicId == topic.id }) }, page.hasMore)
     }
 
@@ -46,7 +66,7 @@ class InMemoryCommunityRepository : CommunityRepository {
         }
 
     override suspend fun addTopic(author: UserId, topic: NewTopic): Topic = mutex.withLock {
-        add(author, topicId = null, title = topic.title, text = topic.text).toTopic(commentCount = 0)
+        add(author, topicId = null, title = topic.title, text = topic.text, cityId = topic.cityId).toTopic(commentCount = 0)
     }
 
     override suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment? = mutex.withLock {
@@ -103,7 +123,7 @@ class InMemoryCommunityRepository : CommunityRepository {
 
     override suspend fun setBanned(nickname: String, isBanned: Boolean): Boolean = mutex.withLock {
         val user = findUser(nickname) ?: return@withLock false
-        runners[user] = Runner(nicknameOf(user), isBanned)
+        runners[user] = runners.getValue(user).copy(isBanned = isBanned)
         true
     }
 
@@ -122,8 +142,8 @@ class InMemoryCommunityRepository : CommunityRepository {
 
     private fun isOpenTopic(id: Long): Boolean = posts.any { it.id == id && it.topicId == null && !it.isHidden }
 
-    private fun add(author: UserId, topicId: Long?, title: String?, text: String): Post =
-        Post(++lastId, topicId, author, title, text, nowInMillis()).also { posts += it }
+    private fun add(author: UserId, topicId: Long?, title: String?, text: String, cityId: Int? = null): Post =
+        Post(++lastId, topicId, author, title, text, nowInMillis(), cityId).also { posts += it }
 
     private fun List<Post>.pageBefore(before: Long?, limit: Int): Page<Post> {
         val older = filter { before == null || it.id < before }.sortedByDescending { it.id }
@@ -131,7 +151,7 @@ class InMemoryCommunityRepository : CommunityRepository {
     }
 
     private fun Post.toTopic(commentCount: Int) =
-        Topic(id, title.orEmpty(), text, nicknameOf(author), createdAt, commentCount)
+        Topic(id, title.orEmpty(), text, nicknameOf(author), createdAt, commentCount, cityId?.let(cities::find))
 
     private fun Post.toComment() = Comment(id, text, nicknameOf(author), createdAt)
 
@@ -142,6 +162,7 @@ class InMemoryCommunityRepository : CommunityRepository {
         val title: String?,
         val text: String,
         val createdAt: Instant,
+        val cityId: Int?,
         val isHidden: Boolean = false,
     )
 }

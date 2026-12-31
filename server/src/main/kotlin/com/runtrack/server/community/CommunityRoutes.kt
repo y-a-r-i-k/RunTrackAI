@@ -3,6 +3,7 @@ package com.runtrack.server.community
 import com.runtrack.domain.community.CommunityProfile
 import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewHomeCity
 import com.runtrack.domain.community.NewNickname
 import com.runtrack.domain.community.NewReport
 import com.runtrack.domain.community.NewTopic
@@ -11,6 +12,7 @@ import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.auth.currentUser
 import com.runtrack.server.auth.userId
+import com.runtrack.server.place.CityCatalog
 import com.runtrack.server.repository.CommunityRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -30,6 +32,7 @@ import kotlin.time.Duration.Companion.minutes
 
 private const val PAGE_SIZE = 30
 private const val MAX_REPORTED = 100
+private const val MAX_CITIES = 20
 private val WRITE_LIMIT = RateLimitName("community")
 
 /** Не больше 10 тем, комментариев и жалоб в минуту от одного человека: спам-программе этого мало, живому хватит. */
@@ -49,11 +52,15 @@ fun moderatorEmails(env: Map<String, String>): Set<String> =
     env["MODERATOR_EMAILS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
 
 /** Подключается внутри authenticate { }. */
-fun Route.communityRoutes(repository: CommunityRepository, moderators: Set<String>) {
+fun Route.communityRoutes(
+    repository: CommunityRepository,
+    moderators: Set<String>,
+    cities: CityCatalog = CityCatalog.bundled,
+) {
     route("/community") {
-        profileRoutes(repository, moderators)
-        readingRoutes(repository)
-        rateLimit(WRITE_LIMIT) { writingRoutes(repository) }
+        profileRoutes(repository, moderators, cities)
+        readingRoutes(repository, cities)
+        rateLimit(WRITE_LIMIT) { writingRoutes(repository, cities) }
         blockRoutes(repository)
         moderationRoutes(repository, moderators)
 
@@ -66,7 +73,7 @@ fun Route.communityRoutes(repository: CommunityRepository, moderators: Set<Strin
     }
 }
 
-private fun Route.profileRoutes(repository: CommunityRepository, moderators: Set<String>) {
+private fun Route.profileRoutes(repository: CommunityRepository, moderators: Set<String>, cities: CityCatalog) {
     route("/profile") {
         get { call.respond(call.profile(repository, moderators)) }
 
@@ -81,11 +88,28 @@ private fun Route.profileRoutes(repository: CommunityRepository, moderators: Set
                 else -> call.respond(HttpStatusCode.Conflict, ErrorResponse(AppError.NicknameTaken))
             }
         }
+
+        put("/city") {
+            val cityId = call.receive<NewHomeCity>().cityId
+            when {
+                !cities.knows(cityId) -> call.respondUnknownCity()
+                repository.saveHomeCity(call.userId(), cityId) -> call.respond(call.profile(repository, moderators))
+                else -> call.respondForbidden(AppError.NicknameNeeded)
+            }
+        }
     }
 }
 
-private fun Route.readingRoutes(repository: CommunityRepository) {
-    get("/topics") { call.respond(repository.findTopics(call.userId(), call.pageStart(), PAGE_SIZE)) }
+private fun Route.readingRoutes(repository: CommunityRepository, cities: CityCatalog) {
+    get("/cities") {
+        val query = call.request.queryParameters["query"].orEmpty()
+        // Пока ничего не введено, подсказываем города, где уже есть с кем поговорить
+        call.respond(
+            if (query.isBlank()) repository.findActiveCities(call.userId(), MAX_CITIES) else cities.search(query, MAX_CITIES),
+        )
+    }
+
+    get("/topics") { call.respond(repository.findTopics(call.userId(), call.cityId(), call.pageStart(), PAGE_SIZE)) }
 
     get("/topics/{id}/comments") {
         val page = repository.findComments(call.userId(), call.postId(), call.pageStart(), PAGE_SIZE)
@@ -93,9 +117,10 @@ private fun Route.readingRoutes(repository: CommunityRepository) {
     }
 }
 
-private fun Route.writingRoutes(repository: CommunityRepository) {
+private fun Route.writingRoutes(repository: CommunityRepository, cities: CityCatalog) {
     post("/topics") {
         val topic = call.receive<NewTopic>()
+        if (!cities.knows(topic.cityId)) return@post call.respondUnknownCity()
         if (call.mayWrite(repository)) call.respond(HttpStatusCode.Created, repository.addTopic(call.userId(), topic))
     }
 
@@ -160,7 +185,7 @@ private suspend fun ApplicationCall.onlyModerator(moderators: Set<String>, actio
 
 private suspend fun ApplicationCall.profile(repository: CommunityRepository, moderators: Set<String>): CommunityProfile {
     val runner = repository.findRunner(userId())
-    return CommunityProfile(runner?.nickname, isModerator(moderators), isBanned = runner?.isBanned ?: false)
+    return CommunityProfile(runner?.nickname, isModerator(moderators), isBanned = runner?.isBanned ?: false, city = runner?.city)
 }
 
 /** Если писать нельзя, сразу отвечает почему. */
@@ -174,6 +199,16 @@ private suspend fun ApplicationCall.mayWrite(repository: CommunityRepository): B
     respondForbidden(problem)
     return false
 }
+
+/** Город можно и не указывать, но указанный должен быть в списке. */
+private fun CityCatalog.knows(cityId: Int?): Boolean = cityId == null || find(cityId) != null
+
+private suspend fun ApplicationCall.respondUnknownCity() =
+    respond(HttpStatusCode.UnprocessableEntity, ErrorResponse(AppError.CityNotFound))
+
+/** null, если нужны темы всех городов. */
+private fun ApplicationCall.cityId(): Int? =
+    request.queryParameters["city"]?.let { it.toIntOrNull() ?: throw BadRequestException("Неверный city") }
 
 private fun ApplicationCall.postId(): Long = parameters["id"]?.toLongOrNull() ?: throw BadRequestException("Неверный id")
 

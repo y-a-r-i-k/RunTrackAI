@@ -6,6 +6,7 @@ import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
 import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,20 +25,22 @@ class KtorCommunityGatewayTest {
     @Test
     fun asksForPages() = runTest {
         val gateway = gateway(HttpStatusCode.OK, """{"items":[],"hasMore":false}""")
-        gateway.loadTopics(before = null)
-        gateway.loadTopics(before = 7)
+        gateway.loadTopics(cityId = null, before = null)
+        gateway.loadTopics(cityId = 551487, before = 7)
         gateway.loadComments(topicId = 3, before = 9)
 
-        assertSent("GET /community/topics", "GET /community/topics?before=7", "GET /community/topics/3/comments?before=9")
+        assertSent("GET /community/topics", "GET /community/topics?city=551487&before=7", "GET /community/topics/3/comments?before=9")
     }
 
     @Test
     fun readsTopic() = runTest {
-        val topic = """{"id":5,"title":"Зима","text":"Где?","author":"Анна","createdAt":"2026-12-31T10:00:00Z","commentCount":2}"""
+        val topic = """{"id":5,"title":"Зима","text":"Где?","author":"Анна","createdAt":"2026-12-31T10:00:00Z","commentCount":2,
+            "city":{"id":551487,"country":"RU","name":"Kazan","names":{"ru":"Казань"}}}"""
         val gateway = gateway(HttpStatusCode.OK, """{"items":[$topic],"hasMore":true}""")
 
-        val page = assertIs<GatewayResult.Success<Page<Topic>>>(gateway.loadTopics(before = null)).value
+        val page = assertIs<GatewayResult.Success<Page<Topic>>>(gateway.loadTopics(cityId = null, before = null)).value
         assertEquals("Анна", page.items.single().author)
+        assertEquals("Казань, RU", page.items.single().city?.titleIn(Language.RUSSIAN))
     }
 
     @Test
