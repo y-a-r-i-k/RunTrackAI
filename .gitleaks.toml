@@ -1,0 +1,42 @@
+# Правила для scripts/check-privacy.sh. Репозиторий открыт всем, поэтому кроме ключей ищем и личные данные.
+# Своё имя, почту и телефон сюда не вписывать: иначе они сами окажутся в репозитории.
+
+[extend]
+# Готовые правила gitleaks для ключей и токенов известных сервисов
+useDefault = true
+
+[[rules]]
+id = "openrouteservice-key"
+description = "Ключ OpenRouteService: его место в переменной окружения"
+# У сервиса два вида ключей: старый начинается с 5b3ce359, новый это JSON {"org":... в base64
+regex = '''5b3ce359[0-9a-f]{40,}|eyJvcmciOi[A-Za-z0-9+/=_-]{40,}'''
+
+[[rules]]
+id = "email"
+description = "Адрес почты: в примерах нужен anna@example.com"
+regex = '''[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}'''
+
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+    # Домены example.* выделены для примеров, настоящей почты на них нет
+    '''(?i)@example\.(com|org|net)$''',
+    '''noreply@(anthropic|github)\.com$''',
+    '''@users\.noreply\.github\.com$''',
+    # Метки Kotlin: this@Screen.state
+    '''^(this|return|super)@''',
+    # Выдуманные адреса, которые уже есть в истории. V2__create_accounts.sql править нельзя:
+    # Flyway сверяет контрольную сумму миграции, и сервер не запустится на готовой базе
+    '''(?i)^anna@mail\.ru$''',
+    '''^a\.b\+run@mail\.example\.ru$''',
+]
+
+[[rules]]
+id = "phone"
+description = "Номер телефона"
+regex = '''\+7[ (-]{0,2}\d{3}[ )-]{0,2}\d{3}[ -]?\d{2}[ -]?\d{2}\b'''
+
+[[rules]]
+id = "home-folder"
+description = "Путь к домашней папке выдаёт имя пользователя компьютера"
+regex = '''(?i)(?:[a-z]:[\\/]{1,2}Users[\\/]{1,2}|/Users/|/home/)[\p{L}\d._-]+'''
