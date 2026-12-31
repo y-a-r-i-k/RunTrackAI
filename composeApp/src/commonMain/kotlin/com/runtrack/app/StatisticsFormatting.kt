@@ -4,6 +4,7 @@ import com.runtrack.app.i18n.Strings
 import com.runtrack.domain.statistics.WeekStatistics
 import com.runtrack.i18n.formatDayAndMonth
 import kotlin.math.absoluteValue
+import kotlinx.datetime.LocalDateRange
 
 /** 45 000 → «12 ч 30 мин». Секунды в сумме за недели только мешают. */
 internal fun Strings.formatHours(totalSec: Long): String {
@@ -16,7 +17,10 @@ internal fun formatPace(secPerKm: Long): String = "${secPerKm / 60}:${(secPerKm 
 
 /** «28.12–03.01» или «Dec 28–Jan 3». */
 internal fun Strings.dates(week: WeekStatistics): String =
-    "${language.formatDayAndMonth(week.monday)}–${language.formatDayAndMonth(week.sunday)}"
+    dates(week.monday..week.sunday)
+
+internal fun Strings.dates(dates: LocalDateRange): String =
+    "${language.formatDayAndMonth(dates.start)}–${language.formatDayAndMonth(dates.endInclusive)}"
 
 /** Изменение объёма словами, чтобы смысл не держался на одном знаке или цвете. */
 internal fun Strings.describeDistanceTrend(percent: Int?): String = when {

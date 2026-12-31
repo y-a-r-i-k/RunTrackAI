@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -181,6 +182,22 @@ internal interface Strings : ErrorStrings {
 
     /** Вывод делаем только из того, что известно. Когда скорость и самочувствие спорят, говорим об обоих. */
     fun verdict(speed: Change, feeling: Change?): String
+
+    // Цели и рекорды
+    val goalsAndRecords: String
+    fun goalTitle(period: GoalPeriod): String
+    val setGoal: String
+    val removeGoal: String
+    fun doneOf(done: String, target: String): String
+    fun goalLeft(distance: String): String
+    val goalReached: String
+    fun goalLimits(min: Int, max: Int): String
+    val personalRecords: String
+    val longestRun: String
+    val bestWeek: String
+    val bestMonth: String
+    val noRecords: String
+    val recordRules: String
 
     // Откуда цифра
     val whereFrom: String

@@ -40,32 +40,36 @@ import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
+import com.runtrack.domain.model.Workout
 import com.runtrack.domain.statistics.FigureRef
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.domain.statistics.TrainingStatistics
 import com.runtrack.domain.statistics.WeekStatistics
 import com.runtrack.domain.statistics.compareWorkouts
 import com.runtrack.domain.statistics.explain
+import com.runtrack.domain.statistics.personalRecords
 import com.runtrack.domain.statistics.trainingStatistics
+import com.runtrack.goals.GoalsState
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 
 /** Вкладки раздела: каждая помещается на экран без долгой прокрутки. */
 internal enum class StatisticsView {
-    TOTALS, WEEKS, COMPARISON;
+    TOTALS, GOALS, WEEKS, COMPARISON;
 
-    /** Сравнение ищет первый и последний раз за всё время, поэтому период выбирать не нужно. */
-    val hasPeriod: Boolean get() = this != COMPARISON
+    /** У цели свой срок, а рекорды и сравнение ищем за всё время, поэтому там период выбирать не нужно. */
+    val hasPeriod: Boolean get() = this == TOTALS || this == WEEKS
 }
 
 private fun Strings.viewTitle(view: StatisticsView): String = when (view) {
     StatisticsView.TOTALS -> totals
+    StatisticsView.GOALS -> goalsAndRecords
     StatisticsView.WEEKS -> byWeeks
     StatisticsView.COMPARISON -> thenAndNow
 }
 
-/** Раздел «Статистика»: итоги с графиками, числа по неделям и сравнение одинаковых тренировок. */
+/** Раздел «Статистика»: итоги с графиками, цели и рекорды, числа по неделям и сравнение одинаковых тренировок. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatisticsScreen(
@@ -75,6 +79,9 @@ internal fun StatisticsScreen(
     onPeriodChange: (StatisticsPeriod) -> Unit,
     view: StatisticsView,
     onViewChange: (StatisticsView) -> Unit,
+    goals: GoalsState,
+    goalActions: GoalActions,
+    onOpenWorkout: (Workout) -> Unit,
     onRefresh: () -> Unit,
 ) {
     // Пересчитываем, только когда изменились тренировки или период, а не при каждой перерисовке
@@ -85,6 +92,10 @@ internal fun StatisticsScreen(
 
     val comparisons = remember(state.workouts) {
         compareWorkouts(state.workouts, Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()))
+    }
+
+    val records = remember(state.workouts) {
+        personalRecords(state.workouts, Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()))
     }
 
     // Создаём здесь, а не в списке: после возврата из расчёта прокрутка и выбранная неделя останутся на месте
@@ -132,6 +143,9 @@ internal fun StatisticsScreen(
             }
             if (view == StatisticsView.COMPARISON) {
                 comparisonItems(words, comparisons, isLoaded = !state.isBusy && state.error == null)
+            } else if (view == StatisticsView.GOALS) {
+                item { GoalCards(state.workouts, goals, goalActions) }
+                recordItems(words, records, isLoaded = !state.isBusy && state.error == null, onOpenWorkout)
             } else if (statistics.totals.workoutCount == 0) {
                 if (!state.isBusy && state.error == null) item { Text(strings.noWorkoutsInPeriod) }
             } else {

@@ -25,8 +25,10 @@ import com.runtrack.diary.DiaryController
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
+import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
 import com.runtrack.network.KtorAuthGateway
+import com.runtrack.network.KtorGoalGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
@@ -119,6 +121,8 @@ private fun SignedInContent(
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
+    val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
+    val goalsState by goals.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
@@ -128,6 +132,7 @@ private fun SignedInContent(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(controller) { controller.refresh() }
+    LaunchedEffect(goals) { goals.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
 
@@ -200,7 +205,20 @@ private fun SignedInContent(
                 onPeriodChange = { period = it },
                 view = statisticsView,
                 onViewChange = { statisticsView = it },
-                onRefresh = { scope.launch { controller.refresh() } },
+                goals = goalsState,
+                goalActions = GoalActions(
+                    onSave = { goal, onDone -> scope.launch { if (goals.save(goal)) onDone() } },
+                    onRemove = { period, onDone -> scope.launch { if (goals.delete(period)) onDone() } },
+                    onDismissError = goals::dismissError,
+                ),
+                onOpenWorkout = {
+                    openedWorkoutId = it.id
+                    section = Section.DIARY
+                },
+                onRefresh = {
+                    scope.launch { controller.refresh() }
+                    scope.launch { goals.refresh() }
+                },
             )
             Section.TEMPLATES -> TemplatesSection(
                 controller = templates,
