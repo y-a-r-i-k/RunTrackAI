@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 
@@ -38,6 +40,7 @@ internal enum class Section(val icon: ImageVector) {
     DIARY(AppIcons.Diary),
     STATISTICS(AppIcons.Statistics),
     TEMPLATES(AppIcons.Workouts),
+    ROUTES(AppIcons.Routes),
     SETTINGS(AppIcons.Settings),
 }
 
@@ -45,6 +48,7 @@ private fun Strings.sectionTitle(section: Section): String = when (section) {
     Section.DIARY -> diary
     Section.STATISTICS -> statistics
     Section.TEMPLATES -> workouts
+    Section.ROUTES -> routes
     Section.SETTINGS -> settings
 }
 
@@ -113,13 +117,17 @@ private fun SideMenu(selected: Section?, onSelect: (Section) -> Unit, onRecord: 
 
 @Composable
 private fun BottomTabs(selected: Section?, onSelect: (Section) -> Unit) {
+    // Вкладок пять, и обычным шрифтом «Статистика» на узком телефоне уже не помещается
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+    // Самые длинные слова, например «Налаштування», уменьшаются ещё немного
+    val labelSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 10.sp, stepSize = 0.5.sp)
     NavigationBar {
         Section.entries.forEach { section ->
             NavigationBarItem(
                 selected = section == selected,
                 onClick = { onSelect(section) },
                 icon = { Icon(section.icon, contentDescription = null) },
-                label = { Text(strings.sectionTitle(section), maxLines = 1) },
+                label = { Text(strings.sectionTitle(section), maxLines = 1, softWrap = false, style = labelStyle, autoSize = labelSize) },
             )
         }
     }

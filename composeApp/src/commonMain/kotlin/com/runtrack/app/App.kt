@@ -27,9 +27,11 @@ import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
 import com.runtrack.network.KtorAuthGateway
+import com.runtrack.network.KtorRouteGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
+import com.runtrack.routes.RoutesController
 import com.runtrack.templates.TemplatesController
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
@@ -119,6 +121,7 @@ private fun SignedInContent(
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
+    val routes = remember(client) { RoutesController(KtorRouteGateway(serverUrl, client), language = { currentLanguage }) }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
@@ -210,6 +213,7 @@ private fun SignedInContent(
                     isRecording = true
                 },
             )
+            Section.ROUTES -> RoutesSection(routes, isWide)
             Section.SETTINGS -> settings()
         }
     }
@@ -245,6 +249,31 @@ private fun TemplatesSection(controller: TemplatesController, isWide: Boolean, o
             onDelete = { scope.launch { controller.delete() } },
         )
     }
+}
+
+/** Раздел «Маршруты». */
+@Composable
+private fun RoutesSection(controller: RoutesController, isWide: Boolean) {
+    val state by controller.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    // Спрашиваем при открытии раздела, а не приложения: многим маршруты не понадобятся
+    LaunchedEffect(controller) { if (controller.state.value.isConfigured != true) controller.check() }
+    RoutesScreen(
+        state = state,
+        isWide = isWide,
+        actions = RouteActions(
+            onRefresh = { scope.launch { controller.check() } },
+            onQueryChange = controller::onQueryChange,
+            onSearch = { scope.launch { controller.search() } },
+            onChoosePlace = controller::choosePlace,
+            onChoosePoint = controller::choosePoint,
+            onDistanceChange = controller::onDistanceChange,
+            onAvoidHillsChange = controller::onAvoidHillsChange,
+            onAvoidStepsChange = controller::onAvoidStepsChange,
+            onBuild = { scope.launch { controller.build() } },
+            onBuildAnother = { scope.launch { controller.buildAnother() } },
+        ),
+    )
 }
 
 @Composable
