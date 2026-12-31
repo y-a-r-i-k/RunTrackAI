@@ -337,4 +337,14 @@ internal object EnglishStrings : Strings {
     override val gpxNoMovement = "There is no movement in the file"
     override val gpxTooFar = "The distance is over 500 km"
     override val gpxTooFast = "Too fast for running. Check that the file contains a run"
+
+    override val typeLabel = "Type"
+    override val segmentsLabel = "Intervals"
+    override val planLabel = "Plan"
+    override val exportDiary = "Download diary as CSV"
+    override val downloadReport = "Download report"
+    override val reportTitle = "Training report"
+    override val reportPrintHint = "To get a PDF, open Print in your browser and choose Save as PDF."
+    override val fileNotSaved = "The file was not saved"
+    override val tryAgain = "Please try again."
 }

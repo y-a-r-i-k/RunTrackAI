@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLocale
+import com.runtrack.app.export.rememberExport
 import com.runtrack.app.i18n.LocalStrings
 import com.runtrack.app.i18n.strings
 import com.runtrack.app.i18n.stringsFor
@@ -145,6 +146,8 @@ private fun SignedInContent(
         }
     }
 
+    val export = rememberExport(controller, period)
+
     val saveWorkout: () -> Unit = {
         scope.launch {
             val id = controller.state.value.draft?.source?.id
@@ -189,6 +192,7 @@ private fun SignedInContent(
                 onClose = { openedWorkoutId = null },
                 onRecord = { isRecording = true },
                 onRefresh = { scope.launch { controller.refresh() } },
+                onExport = export.saveDiary,
                 actions = WorkoutActions(
                     onEdit = controller::edit,
                     onDelete = { scope.launch { controller.delete(it) } },
@@ -199,6 +203,7 @@ private fun SignedInContent(
             )
             // Отдельный запрос не нужен: статистика считается из тех же тренировок, что и в дневнике
             Section.STATISTICS -> StatisticsScreen(
+                onExport = export.saveReport,
                 state = state,
                 isWide = isWide,
                 period = period,

@@ -338,4 +338,14 @@ internal object SpanishStrings : Strings {
     override val gpxNoMovement = "No hay movimiento en el archivo"
     override val gpxTooFar = "La distancia supera los 500 km"
     override val gpxTooFast = "Demasiado rápido para correr. Comprueba que el archivo contiene una carrera"
+
+    override val typeLabel = "Tipo"
+    override val segmentsLabel = "Series"
+    override val planLabel = "Plan"
+    override val exportDiary = "Descargar el diario en CSV"
+    override val downloadReport = "Descargar informe"
+    override val reportTitle = "Informe de entrenamiento"
+    override val reportPrintHint = "Para obtener un PDF, abre Imprimir en el navegador y elige guardar como PDF."
+    override val fileNotSaved = "El archivo no se guardó"
+    override val tryAgain = "Inténtalo de nuevo."
 }
