@@ -198,6 +198,7 @@ private fun SignedInContent(
             )
             // Отдельный запрос не нужен: статистика считается из тех же тренировок, что и в дневнике
             Section.STATISTICS -> StatisticsScreen(
+                onExport = export.saveReport,
                 state = state,
                 isWide = isWide,
                 period = period,
@@ -205,7 +206,6 @@ private fun SignedInContent(
                 view = statisticsView,
                 onViewChange = { statisticsView = it },
                 onRefresh = { scope.launch { controller.refresh() } },
-                onExport = export.saveReport,
             )
             Section.TEMPLATES -> TemplatesSection(
                 controller = templates,
