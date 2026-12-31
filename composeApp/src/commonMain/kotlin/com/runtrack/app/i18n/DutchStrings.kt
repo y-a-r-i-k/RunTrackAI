@@ -10,6 +10,7 @@ import com.runtrack.i18n.Language
 
 internal object DutchStrings : Strings {
     override val language = Language.DUTCH
+    override val community = DutchCommunityStrings
 
     override val languageLabel = "Taal"
     override val refresh = "Vernieuwen"

@@ -10,6 +10,7 @@ import com.runtrack.i18n.Language
 
 internal object TurkishStrings : Strings {
     override val language = Language.TURKISH
+    override val community = TurkishCommunityStrings
 
     override val languageLabel = "Dil"
     override val refresh = "Yenile"

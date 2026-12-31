@@ -15,18 +15,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLocale
+import com.runtrack.app.community.CommunitySection
 import com.runtrack.app.i18n.LocalStrings
 import com.runtrack.app.i18n.strings
 import com.runtrack.app.i18n.stringsFor
 import com.runtrack.auth.Account
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
+import com.runtrack.community.CommunityController
 import com.runtrack.diary.DiaryController
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
 import com.runtrack.network.KtorAuthGateway
+import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
@@ -116,6 +119,7 @@ private fun SignedInContent(
 ) {
     // Контроллеры создаются один раз, а язык должны видеть всегда свежий
     val currentLanguage by rememberUpdatedState(language)
+    val community = remember(client) { CommunityController(KtorCommunityGateway(serverUrl, client)) }
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
@@ -210,6 +214,7 @@ private fun SignedInContent(
                     isRecording = true
                 },
             )
+            Section.COMMUNITY -> CommunitySection(community, isWide)
             Section.SETTINGS -> settings()
         }
     }

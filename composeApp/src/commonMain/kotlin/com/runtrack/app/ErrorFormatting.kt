@@ -3,6 +3,7 @@ package com.runtrack.app
 import com.runtrack.app.i18n.Strings
 import com.runtrack.auth.CredentialRules
 import com.runtrack.domain.ai.phraseExamples
+import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.template.TemplateLibrary
 import com.runtrack.domain.template.TemplateStep
 import com.runtrack.error.AppError
@@ -18,6 +19,15 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.EmailTaken -> emailTaken
     AppError.WrongCredentials -> wrongCredentials
     AppError.SessionExpired -> sessionExpired
+
+    AppError.InvalidNickname -> community.invalidNickname(NicknameRules.MIN_LENGTH, NicknameRules.MAX_LENGTH)
+    AppError.NicknameTaken -> community.nicknameTaken
+    AppError.NicknameNeeded -> community.nicknameNeeded
+    AppError.WritingBanned -> community.writingBanned
+    AppError.PostNotFound -> community.postNotFound
+    AppError.RunnerNotFound -> community.runnerNotFound
+    AppError.ModeratorOnly -> community.moderatorOnly
+    AppError.TopicIncomplete -> community.topicIncomplete
 
     AppError.NoConnection -> noConnection
     AppError.TooManyAttempts -> tooManyAttempts
