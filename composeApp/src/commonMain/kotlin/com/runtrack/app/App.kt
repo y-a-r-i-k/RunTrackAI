@@ -26,6 +26,7 @@ import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
+import com.runtrack.integration.SourceImportController
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWorkoutGateway
@@ -95,7 +96,7 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language) {
+            SignedInContent(serverUrl, client, language, current.account) {
                 settings(current.account) { scope.launch { auth.signOut() } }
             }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
@@ -112,6 +113,7 @@ private fun SignedInContent(
     serverUrl: String,
     client: HttpClient,
     language: Language,
+    account: Account,
     settings: @Composable () -> Unit,
 ) {
     // Контроллеры создаются один раз, а язык должны видеть всегда свежий
@@ -119,6 +121,10 @@ private fun SignedInContent(
     val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
+    val phoneSource = rememberPhoneSource()
+    val phoneImport = remember(controller, phoneSource, account) {
+        phoneSource?.let { SourceImportController(it, controller, accountKey = account.email) }
+    }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
@@ -174,6 +180,9 @@ private fun SignedInContent(
                 onSave = saveWorkout,
                 onDiscard = controller::discardDraft,
                 onClose = { isRecording = false },
+                fromPhone = {
+                    if (phoneSource != null && phoneImport != null) PhoneCard(phoneSource, phoneImport, state.workouts, state.isBusy)
+                },
             )
         } else when (section) {
             Section.DIARY -> DiaryScreen(
