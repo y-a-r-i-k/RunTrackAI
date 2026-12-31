@@ -5,147 +5,190 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Button
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.diary.WorkoutForm
 import com.runtrack.domain.model.Workout
-import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.paceSecPerKm
-import com.runtrack.domain.plan.WorkoutPlan
-import com.runtrack.domain.plan.phraseExample
 import com.runtrack.i18n.formatDate
-import com.runtrack.i18n.formatKilometers
-import kotlinx.datetime.LocalDate
+import com.runtrack.i18n.formatRoundedKilometers
 
-/** Экран дневника: получает готовое состояние и сообщает о действиях пользователя. */
+/** Всё, что можно сделать с открытой тренировкой. Собрано вместе, чтобы не передавать пять функций через каждый экран. */
+internal class WorkoutActions(
+    val onEdit: (Workout) -> Unit,
+    val onDelete: (Workout) -> Unit,
+    val onDraftChange: (WorkoutForm) -> Unit,
+    val onSave: () -> Unit,
+    val onDiscard: () -> Unit,
+)
+
+/**
+ * Раздел «Дневник»: список тренировок и подробности одной из них.
+ * На широком экране они стоят рядом, на узком подробности открываются вместо списка.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DiaryScreen(
     state: DiaryState,
-    onTextChange: (String) -> Unit,
-    onParse: () -> Unit,
-    onSave: () -> Unit,
-    onDiscard: () -> Unit,
+    isWide: Boolean,
+    openedId: String?,
+    onOpen: (Workout) -> Unit,
+    onClose: () -> Unit,
+    onRecord: () -> Unit,
     onRefresh: () -> Unit,
-    onDraftChange: (WorkoutForm) -> Unit,
-    onEdit: (Workout) -> Unit,
-    onDelete: (Workout) -> Unit,
-    onImportFile: () -> Unit,
-    onCancelResult: () -> Unit,
-    onSignOut: () -> Unit,
-    languageMenu: @Composable () -> Unit,
+    actions: WorkoutActions,
 ) {
+    // Создаём здесь, а не в списке: после возврата из тренировки прокрутка останется на месте
+    val listState = rememberLazyListState()
+    // Удалённая тренировка пропадёт из списка, и открытой она тоже быть перестанет
+    val opened = state.workouts.find { it.id == openedId }
+
+    if (opened != null && !isWide) {
+        BackHandler(onClose)
+        Scaffold(
+            // Без заголовка: тип и дата крупно написаны в самой карточке
+            topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(onClose) }) },
+        ) { innerPadding ->
+            WorkoutDetails(opened, state, actions, Modifier.padding(innerPadding), showError = true)
+        }
+        return
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    // В немецком и французском кнопки длиннее: на узком экране название уменьшается, а не рвётся на две строки
-                    Text(
-                        "RunTrack AI",
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),
-                    )
-                },
-                actions = {
-                    languageMenu()
-                    TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text(strings.refresh) }
-                    TextButton(onClick = onSignOut) { Text(strings.signOut) }
-                },
+                title = { Text(strings.diary) },
+                actions = { RefreshButton(onRefresh, enabled = !state.isBusy) },
             )
         },
+        floatingActionButton = {
+            // На широком экране такая кнопка уже есть в меню
+            if (!isWide) {
+                ExtendedFloatingActionButton(
+                    text = { Text(strings.recordWorkout) },
+                    icon = { Icon(AppIcons.Add, contentDescription = null) },
+                    onClick = onRecord,
+                )
+            }
+        },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            state.plan?.let { plan ->
-                item { PlanHeader(plan, state.isBusy, onCancelResult) }
+        if (isWide) {
+            // Пока ничего не выбрали, показываем последнюю тренировку, а не пустое место
+            val shown = opened ?: state.workouts.firstOrNull()
+            Row(Modifier.padding(innerPadding)) {
+                WorkoutList(state, listState, selectedId = shown?.id, onOpen, Modifier.width(340.dp))
+                if (shown != null) WorkoutDetails(shown, state, actions, Modifier.weight(1f), showError = false)
             }
-            item { PhraseInput(state, onTextChange, onParse, onImportFile) }
-            state.error?.let { error ->
-                item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
+        } else {
+            WorkoutList(state, listState, selectedId = null, onOpen, Modifier.padding(innerPadding))
+        }
+    }
+}
+
+@Composable
+private fun WorkoutList(
+    state: DiaryState,
+    listState: LazyListState,
+    selectedId: String?,
+    onOpen: (Workout) -> Unit,
+    modifier: Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        state = listState,
+        // Снизу больше места, чтобы кнопка записи не закрывала последнюю тренировку
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        state.error?.let { error ->
+            item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
+        }
+        // При ошибке список может быть пустым просто потому, что не загрузился
+        if (state.workouts.isEmpty() && !state.isBusy && state.error == null) {
+            item { Text(strings.noWorkouts) }
+        }
+        items(state.workouts, key = { it.id }) { workout ->
+            WorkoutRow(workout, isSelected = workout.id == selectedId, onClick = { onOpen(workout) })
+        }
+    }
+}
+
+/** Только главное: остальное видно, когда тренировку откроют. */
+@Composable
+private fun WorkoutRow(workout: Workout, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = if (isSelected) colors.secondaryContainer else colors.surfaceContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(strings.workoutType(workout.type), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    strings.language.formatDate(workout.date),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
-            state.draft?.takeUnless { it.isSaved }?.let { form ->
-                item { DraftCard(form, state.isBusy, onDraftChange, onSave, onDiscard) }
-            }
-            // При ошибке список может быть пустым просто потому, что не загрузился
-            if (state.workouts.isEmpty() && !state.isBusy && state.error == null) {
-                item { Text(strings.noWorkouts) }
-            }
-            items(state.workouts, key = { it.id }) { workout ->
-                val form = state.draft?.takeIf { it.isSaved && it.source.id == workout.id }
-                // Правим на месте карточки, чтобы не искать форму вверху длинного списка
-                if (form != null) {
-                    DraftCard(form, state.isBusy, onDraftChange, onSave, onDiscard)
-                } else {
-                    WorkoutCard(workout, state.isBusy, onEdit = { onEdit(workout) }, onDelete = { onDelete(workout) })
-                }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(strings.formatDistance(workout.distanceMeters), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${formatDuration(workout.paceSecPerKm)} ${strings.minutesPerKilometer}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
         }
     }
 }
 
-/** Напоминает, к какому плану относится следующая фраза. */
 @Composable
-private fun PlanHeader(plan: WorkoutPlan, isBusy: Boolean, onCancel: () -> Unit) {
-    Column {
-        Text(strings.planResult(plan.title), style = MaterialTheme.typography.titleMedium)
-        plan.series.forEach { Text(strings.describe(it)) }
-        Text(
-            "${strings.phraseExample(plan.phraseExample())}. ${strings.planHint}",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        TextButton(onClick = onCancel, enabled = !isBusy) { Text(strings.recordWithoutPlan) }
-    }
-}
+private fun WorkoutDetails(workout: Workout, state: DiaryState, actions: WorkoutActions, modifier: Modifier, showError: Boolean) {
+    val form = state.draft?.takeIf { it.isSaved && it.source.id == workout.id }
 
-@Composable
-private fun PhraseInput(
-    state: DiaryState,
-    onTextChange: (String) -> Unit,
-    onParse: () -> Unit,
-    onImportFile: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = state.text,
-            onValueChange = onTextChange,
-            modifier = Modifier.fillMaxWidth(),
-            // Пока ждём ответ, фразу менять нельзя: иначе разбор придёт уже не к ней
-            enabled = !state.isBusy,
-            label = { Text(strings.howWasRun) },
-            placeholder = { Text(state.plan?.let { strings.phraseExample(it.phraseExample()) } ?: strings.phraseExamplesText()) },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text(strings.parse) }
-            OutlinedButton(onClick = onImportFile, enabled = !state.isBusy) { Text(strings.uploadGpx) }
+    // У другой тренировки своя прокрутка и своё окно удаления
+    key(workout.id) {
+        Column(
+            modifier.imePadding().readableWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (showError) state.error?.let { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) }
+            if (form != null) {
+                DraftCard(form, state.isBusy, actions.onDraftChange, actions.onSave, actions.onDiscard)
+            } else {
+                WorkoutCard(workout, state.isBusy, onEdit = { actions.onEdit(workout) }, onDelete = { actions.onDelete(workout) })
+            }
         }
     }
 }
@@ -155,11 +198,22 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
     var askBeforeDelete by remember { mutableStateOf(false) }
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
-            WorkoutInfo(workout)
-            Row {
-                TextButton(onClick = onEdit, enabled = !isBusy) { Text(strings.edit) }
-                TextButton(onClick = { askBeforeDelete = true }, enabled = !isBusy) { Text(strings.delete) }
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column {
+                Text(strings.workoutType(workout.type), style = MaterialTheme.typography.headlineSmall)
+                Text(strings.language.formatDate(workout.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Metric(strings.distanceKm, strings.language.formatRoundedKilometers(workout.distanceMeters.toLong()))
+                Metric(strings.time, formatDuration(workout.durationSec))
+                Metric("${strings.pace}, ${strings.minutesPerKilometer}", formatDuration(workout.paceSecPerKm))
+            }
+            workout.segments.forEach { Text(strings.describe(it)) }
+            PlanComparisonView(workout)
+            workout.feeling?.let { Text(strings.feelingLine(it)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onEdit, enabled = !isBusy) { Text(strings.edit) }
+                OutlinedButton(onClick = { askBeforeDelete = true }, enabled = !isBusy) { Text(strings.delete) }
             }
         }
     }
@@ -175,97 +229,9 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
 }
 
 @Composable
-private fun DraftCard(
-    form: WorkoutForm,
-    isBusy: Boolean,
-    onChange: (WorkoutForm) -> Unit,
-    onSave: () -> Unit,
-    onDiscard: () -> Unit,
-) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (form.isSaved) strings.editWorkout else strings.checkDraft,
-                style = MaterialTheme.typography.labelLarge,
-            )
-            if (form.hasFixedTotals) {
-                form.source.segments.forEach { Text(strings.describe(it)) }
-                Text(strings.totals(form.source))
-                PlanComparisonView(form.source)
-            } else {
-                FormField(strings.distanceKm, form.distance, form.isDistanceValid, form.language.formatKilometers(10_500), isBusy) { onChange(form.copy(distance = it)) }
-                FormField(strings.time, form.duration, form.isDurationValid, "55:30, 1:05:00", isBusy) { onChange(form.copy(duration = it)) }
-            }
-            FormField(strings.date, form.date, form.isDateValid, form.language.formatDate(LocalDate(2026, 12, 29)), isBusy) { onChange(form.copy(date = it)) }
-            ChoiceChips(WorkoutType.entries, form.type, !isBusy, { strings.workoutType(it) }) { onChange(form.copy(type = it)) }
-            Text(strings.feeling, style = MaterialTheme.typography.labelLarge)
-            ChoiceChips((1..5).toList(), form.feeling, !isBusy, { strings.feelingTitle(it) }) {
-                // Повторное нажатие снимает выбор: указывать самочувствие не обязательно
-                onChange(form.copy(feeling = if (it == form.feeling) null else it))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSave, enabled = !isBusy && form.toWorkout() != null) { Text(strings.save) }
-                TextButton(onClick = onDiscard, enabled = !isBusy) { Text(strings.cancel) }
-            }
-        }
+private fun Metric(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.headlineMedium)
     }
 }
-
-@Composable
-private fun FormField(
-    label: String,
-    value: String,
-    isValid: Boolean,
-    /** Верное значение, которое показываем, когда введено неверное. */
-    example: String,
-    isBusy: Boolean,
-    onChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it.take(WorkoutForm.MAX_FIELD_LENGTH)) },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !isBusy,
-        label = { Text(label) },
-        singleLine = true,
-        isError = !isValid,
-        supportingText = if (isValid) null else { { Text(strings.forExample(example)) } },
-    )
-}
-
-@Composable
-private fun <T> ChoiceChips(
-    options: List<T>,
-    selected: T?,
-    enabled: Boolean,
-    title: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-) {
-    // FlowRow переносит варианты на новую строку, если экран узкий
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                enabled = enabled,
-                label = { Text(title(option)) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkoutInfo(workout: Workout) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(strings.workoutType(workout.type), style = MaterialTheme.typography.titleMedium)
-        workout.segments.forEach { Text(strings.describe(it)) }
-        Text(strings.totals(workout))
-        PlanComparisonView(workout)
-        workout.feeling?.let { Text(strings.feelingLine(it)) }
-        Text(strings.language.formatDate(workout.date), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** «10,0 км · 55:00 · 5:30 мин/км». */
-private fun Strings.totals(workout: Workout): String =
-    "${formatDistance(workout.distanceMeters)} · ${formatDuration(workout.durationSec)} · ${formatDuration(workout.paceSecPerKm)} $minutesPerKilometer"

@@ -43,12 +43,27 @@ internal interface Strings : ErrorStrings {
     val diary: String
     val statistics: String
     val workouts: String
+    val settings: String
+
+    // Настройки
+    val theme: String
+    val themeSystem: String
+    val themeLight: String
+    val themeDark: String
+    val mainColor: String
+    val mainColorHint: String
+    val anyHue: String
+    val account: String
 
     // Дневник
     val howWasRun: String
     fun phrasePlaceholder(run: String, series: String): String
     val parse: String
     val uploadGpx: String
+    val recordWorkout: String
+    val inWords: String
+    val fromFile: String
+    val gpxHint: String
     val noWorkouts: String
     val editWorkout: String
     val checkDraft: String
@@ -130,13 +145,13 @@ internal interface Strings : ErrorStrings {
     // Статистика
     val totals: String
     val thenAndNow: String
+    val byWeeks: String
     val noWorkoutsInPeriod: String
     val volume: String
     val averagePace: String
     val pace: String
     val week: String
     val showCalculation: String
-    fun workoutsAndTime(count: Int, time: String): String
     val tapNumberHint: String
     val volumeByWeek: String
     val paceByWeek: String

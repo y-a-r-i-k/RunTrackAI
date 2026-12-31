@@ -6,21 +6,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.runtrack.i18n.Language
 
-private const val KEY = "language"
-
 @Composable
-internal actual fun rememberLanguageStorage(): LanguageStorage {
+internal actual fun rememberSettingsStorage(): SettingsStorage {
     // applicationContext живёт столько же, сколько приложение, и не держит в памяти закрытый экран
     val context = LocalContext.current.applicationContext
-    return remember(context) { PreferencesLanguageStorage(context) }
+    return remember(context) { PreferencesSettingsStorage(context) }
 }
 
-private class PreferencesLanguageStorage(context: Context) : LanguageStorage {
+private class PreferencesSettingsStorage(context: Context) : SettingsStorage {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    override fun load(): String? = preferences.getString(KEY, null)
+    override fun load(key: String): String? = preferences.getString(key, null)
 
-    override fun save(language: Language) = preferences.edit().putString(KEY, language.code).apply()
+    override fun save(key: String, value: String) = preferences.edit().putString(key, value).apply()
 }
 
 // На Android страницы нет

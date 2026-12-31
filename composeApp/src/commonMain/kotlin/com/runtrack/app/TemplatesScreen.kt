@@ -8,19 +8,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.strings
 import com.runtrack.domain.plan.WorkoutPlan
@@ -42,6 +47,7 @@ import com.runtrack.templates.TemplatesState
 @Composable
 internal fun TemplatesScreen(
     state: TemplatesState,
+    isWide: Boolean,
     onLevelChange: (TemplateLevel) -> Unit,
     onOpen: (WorkoutTemplate) -> Unit,
     onClose: () -> Unit,
@@ -53,7 +59,7 @@ internal fun TemplatesScreen(
     onDelete: () -> Unit,
 ) {
     // Создаём здесь, а не в списке: после возврата из шаблона прокрутка останется на месте
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val opened = state.opened
     // Содержимое списка описывает обычная функция, а не composable, поэтому слова берём заранее
     val words = strings
@@ -66,29 +72,47 @@ internal fun TemplatesScreen(
 
     TemplatesScaffold(
         title = strings.workouts,
-        actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text(strings.refresh) } },
+        actions = {
+            RefreshButton(onRefresh, enabled = !state.isBusy)
+            if (isWide) Button(onClick = onCreate, modifier = Modifier.padding(end = 12.dp), enabled = !state.isBusy) { Text(strings.createTemplate) }
+        },
+        floatingButton = {
+            // На телефоне до нижнего угла легче дотянуться, а заголовку нужна вся ширина
+            if (!isWide) {
+                ExtendedFloatingActionButton(
+                    text = { Text(strings.createTemplate) },
+                    icon = { Icon(AppIcons.Add, contentDescription = null) },
+                    onClick = onCreate,
+                )
+            }
+        },
     ) { contentModifier ->
-        LazyColumn(
+        LazyVerticalGrid(
+            // Столбцов столько, сколько поместится: один на телефоне, три на мониторе
+            columns = GridCells.Adaptive(minSize = 300.dp),
             modifier = contentModifier,
-            state = listState,
-            contentPadding = PaddingValues(16.dp),
+            state = gridState,
+            // Снизу больше места, чтобы кнопка не закрывала последний шаблон
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { LevelFilter(state.level, onLevelChange) }
+            fullWidthItem { LevelFilter(state.level, onLevelChange) }
             state.error?.let { error ->
-                item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
+                fullWidthItem { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
-            item { Button(onClick = onCreate, enabled = !state.isBusy) { Text(strings.createTemplate) } }
             templateGroup(words.myTemplates, state.visibleOwn, onOpen)
             templateGroup(words.readyTemplates, state.visibleBuiltIn, onOpen)
         }
     }
 }
 
-private fun LazyListScope.templateGroup(title: String, templates: List<WorkoutTemplate>, onOpen: (WorkoutTemplate) -> Unit) {
+private fun LazyGridScope.fullWidthItem(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
+
+private fun LazyGridScope.templateGroup(title: String, templates: List<WorkoutTemplate>, onOpen: (WorkoutTemplate) -> Unit) {
     // Заголовок над пустым местом только сбивал бы с толку
     if (templates.isEmpty()) return
-    item { Text(title, style = MaterialTheme.typography.titleLarge) }
+    fullWidthItem { Text(title, style = MaterialTheme.typography.titleLarge) }
     items(templates, key = { it.id }) { template ->
         Card(onClick = { onOpen(template) }, modifier = Modifier.fillMaxWidth()) {
             TemplateSummary(template, Modifier.padding(16.dp))
@@ -113,8 +137,9 @@ private fun LevelFilter(selected: TemplateLevel, onChange: (TemplateLevel) -> Un
 @Composable
 private fun TemplateSummary(template: WorkoutTemplate, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(template.title, style = MaterialTheme.typography.titleMedium)
-        if (template.description.isNotEmpty()) Text(template.description)
+        Text(template.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Ровно две строки, чтобы карточки в ряду были одной высоты. Полный текст виден в открытом шаблоне
+        Text(template.description, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(strings.summary(template), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -147,10 +172,10 @@ private fun TemplateDetails(
 
     TemplatesScaffold(
         title = template.title,
-        navigation = { TextButton(onClick = onClose) { Text(strings.back) } },
+        navigation = { BackButton(onClose) },
     ) { contentModifier ->
         LazyColumn(
-            modifier = contentModifier,
+            modifier = contentModifier.readableWidth(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -195,9 +220,17 @@ internal fun TemplatesScaffold(
     title: String,
     navigation: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
+    floatingButton: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(title) }, navigationIcon = navigation, actions = { actions() }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = navigation,
+                actions = { actions() },
+            )
+        },
+        floatingActionButton = floatingButton,
     ) { innerPadding -> content(Modifier.padding(innerPadding).fillMaxSize()) }
 }

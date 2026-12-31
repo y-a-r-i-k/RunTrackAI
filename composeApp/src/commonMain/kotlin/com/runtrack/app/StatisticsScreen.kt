@@ -4,10 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,11 +19,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.domain.statistics.FigureRef
@@ -48,14 +51,26 @@ import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 
-/** Две вкладки раздела. Сравнение не зависит от периода, поэтому живёт отдельно от итогов. */
-internal enum class StatisticsView { TOTALS, COMPARISON }
+/** Вкладки раздела: каждая помещается на экран без долгой прокрутки. */
+internal enum class StatisticsView {
+    TOTALS, WEEKS, COMPARISON;
 
-/** Раздел «Статистика»: итоги, динамика и графики по тренировкам из дневника. */
+    /** Сравнение ищет первый и последний раз за всё время, поэтому период выбирать не нужно. */
+    val hasPeriod: Boolean get() = this != COMPARISON
+}
+
+private fun Strings.viewTitle(view: StatisticsView): String = when (view) {
+    StatisticsView.TOTALS -> totals
+    StatisticsView.WEEKS -> byWeeks
+    StatisticsView.COMPARISON -> thenAndNow
+}
+
+/** Раздел «Статистика»: итоги с графиками, числа по неделям и сравнение одинаковых тренировок. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatisticsScreen(
     state: DiaryState,
+    isWide: Boolean,
     period: StatisticsPeriod,
     onPeriodChange: (StatisticsPeriod) -> Unit,
     view: StatisticsView,
@@ -73,8 +88,8 @@ internal fun StatisticsScreen(
     }
 
     // Создаём здесь, а не в списке: после возврата из расчёта прокрутка и выбранная неделя останутся на месте
-    val listState = rememberLazyListState()
-    val comparisonListState = rememberLazyListState()
+    // У каждой вкладки своя прокрутка
+    val listStates = StatisticsView.entries.associateWith { rememberLazyListState() }
     // Выбранная неделя общая для двух графиков: видно, как объём связан с темпом. Сначала это текущая
     var selectedWeek by remember(statistics.weeks) { mutableIntStateOf(statistics.weeks.lastIndex) }
     var openedFigure by remember { mutableStateOf<FigureRef?>(null) }
@@ -93,35 +108,40 @@ internal fun StatisticsScreen(
             Column {
                 TopAppBar(
                     title = { Text(strings.statistics) },
-                    actions = { TextButton(onClick = onRefresh, enabled = !state.isBusy) { Text(strings.refresh) } },
+                    actions = { RefreshButton(onRefresh, enabled = !state.isBusy) },
                 )
-                PrimaryTabRow(selectedTabIndex = view.ordinal) {
+                // Прокручиваемый ряд не растягивает вкладки на весь монитор и не рвёт длинные слова на телефоне
+                PrimaryScrollableTabRow(selectedTabIndex = view.ordinal, edgePadding = 0.dp) {
                     StatisticsView.entries.forEach { item ->
-                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(if (item == StatisticsView.TOTALS) strings.totals else strings.thenAndNow) })
+                        Tab(selected = item == view, onClick = { onViewChange(item) }, text = { Text(strings.viewTitle(item)) })
                     }
                 }
             }
         },
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.padding(innerPadding).fillMaxSize(),
-            // У каждой вкладки своя прокрутка
-            state = if (view == StatisticsView.TOTALS) listState else comparisonListState,
+            // Графикам нужна вся ширина, а таблицу и текст на большом мониторе растягивать не стоит
+            modifier = Modifier.padding(innerPadding).then(if (view == StatisticsView.TOTALS) Modifier.fillMaxSize() else Modifier.readableWidth()),
+            state = listStates.getValue(view),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (view == StatisticsView.TOTALS) item { PeriodFilter(period, onPeriodChange) }
+            if (view.hasPeriod) item { PeriodFilter(period, onPeriodChange) }
             state.error?.let { error ->
                 item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
             if (view == StatisticsView.COMPARISON) {
                 comparisonItems(words, comparisons, isLoaded = !state.isBusy && state.error == null)
-            } else if (statistics.totals.workoutCount > 0) {
-                item { Summary(statistics, onExplain = { openedFigure = it }) }
-                item { Charts(statistics.weeks, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
-                item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
-            } else if (!state.isBusy && state.error == null) {
-                item { Text(strings.noWorkoutsInPeriod) }
+            } else if (statistics.totals.workoutCount == 0) {
+                if (!state.isBusy && state.error == null) item { Text(strings.noWorkoutsInPeriod) }
+            } else {
+                if (view == StatisticsView.WEEKS) {
+                    item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
+                } else {
+                    item { Summary(statistics, isWide, onExplain = { openedFigure = it }) }
+                    item { Charts(statistics.weeks, isWide, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
+                }
+                item { Text(strings.tapNumberHint, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }
@@ -140,47 +160,61 @@ private fun PeriodFilter(selected: StatisticsPeriod, onChange: (StatisticsPeriod
     }
 }
 
+private class Figure(
+    val label: String,
+    val value: String,
+    val ref: FigureRef,
+    val trend: String? = null,
+    /** null, когда сравнивать не с чем: тогда и объяснять нечего. */
+    val trendRef: FigureRef? = null,
+)
+
+/** Четыре главных числа: в ряд на широком экране, два на два на узком. */
 @Composable
-private fun Summary(statistics: TrainingStatistics, onExplain: (FigureRef) -> Unit) {
+private fun Summary(statistics: TrainingStatistics, isWide: Boolean, onExplain: (FigureRef) -> Unit) {
     val totals = statistics.totals
     val trend = statistics.trend
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val figures = listOfNotNull(
+        Figure(
+            label = strings.volume,
+            value = strings.formatDistance(totals.distanceMeters),
+            ref = FigureRef.Distance(),
+            trend = strings.describeDistanceTrend(trend.distancePercent),
+            trendRef = trend.distancePercent?.let { FigureRef.DistanceChange },
+        ),
+        totals.paceSecPerKm?.let { pace ->
             Figure(
-                label = strings.volume,
-                value = strings.formatDistance(totals.distanceMeters),
-                trend = strings.describeDistanceTrend(trend.distancePercent),
-                onValueClick = { onExplain(FigureRef.Distance()) },
-                // Когда сравнивать не с чем, то и объяснять нечего
-                onTrendClick = trend.distancePercent?.let { { onExplain(FigureRef.DistanceChange) } },
+                label = "${strings.pace}, ${strings.minutesPerKilometer}",
+                value = formatPace(pace),
+                ref = FigureRef.Pace(),
+                trend = strings.describePaceTrend(trend.paceSecPerKm),
+                trendRef = trend.paceSecPerKm?.let { FigureRef.PaceChange },
             )
-            totals.paceSecPerKm?.let { pace ->
-                Figure(
-                    label = strings.averagePace,
-                    value = "${formatPace(pace)} ${strings.minutesPerKilometer}",
-                    trend = strings.describePaceTrend(trend.paceSecPerKm),
-                    onValueClick = { onExplain(FigureRef.Pace()) },
-                    onTrendClick = trend.paceSecPerKm?.let { { onExplain(FigureRef.PaceChange) } },
-                )
+        },
+        Figure(strings.time, strings.formatHours(totals.durationSec), FigureRef.Duration()),
+        // Расчёт общий со временем: там перечислены все тренировки периода
+        Figure(strings.workouts, totals.workoutCount.toString(), FigureRef.Duration()),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        figures.chunked(if (isWide) 4 else 2).forEach { row ->
+            // IntrinsicSize.Min и fillMaxHeight вместе дают карточкам в ряду одинаковую высоту
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { FigureCard(it, Modifier.weight(1f).fillMaxHeight(), onExplain) }
             }
-            ExplainableText(
-                strings.workoutsAndTime(totals.workoutCount, strings.formatHours(totals.durationSec)),
-                onClick = { onExplain(FigureRef.Duration()) },
-            )
-            Text(
-                strings.tapNumberHint,
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
 }
 
 @Composable
-private fun Figure(label: String, value: String, trend: String, onValueClick: () -> Unit, onTrendClick: (() -> Unit)?) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        ExplainableText(value, style = MaterialTheme.typography.headlineMedium, onClick = onValueClick)
-        ExplainableText(trend, style = MaterialTheme.typography.bodyMedium, onClick = onTrendClick)
+private fun FigureCard(figure: Figure, modifier: Modifier, onExplain: (FigureRef) -> Unit) {
+    Card(modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(figure.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ExplainableText(figure.value, style = MaterialTheme.typography.headlineSmall) { onExplain(figure.ref) }
+            figure.trend?.let { trend ->
+                ExplainableText(trend, style = MaterialTheme.typography.bodyMedium, onClick = figure.trendRef?.let { { onExplain(it) } })
+            }
+        }
     }
 }
 
@@ -212,16 +246,23 @@ private fun ExplainableText(
 @Composable
 private fun Charts(
     weeks: List<WeekStatistics>,
+    isWide: Boolean,
     selected: Int,
     onSelect: (Int) -> Unit,
     onExplain: (FigureRef) -> Unit,
 ) {
     val week = weeks[selected]
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Рядом на широком экране, друг под другом на узком
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        maxItemsInEachRow = if (isWide) 2 else 1,
+    ) {
         ChartCard(
             title = strings.volumeByWeek,
             selection = "${strings.dates(week)}: ${strings.formatDistance(week.totals.distanceMeters)}",
+            modifier = Modifier.weight(1f),
             onExplain = { onExplain(FigureRef.Distance(week.monday)) }.takeIf { week.totals.workoutCount > 0 },
         ) {
             DistanceChart(weeks, selected, onSelect)
@@ -231,6 +272,7 @@ private fun Charts(
             ChartCard(
                 title = strings.paceByWeek,
                 selection = "${strings.dates(week)}: ${pace?.let { "${formatPace(it)} ${strings.minutesPerKilometer}" } ?: strings.noData}",
+                modifier = Modifier.weight(1f),
                 onExplain = pace?.let { { onExplain(FigureRef.Pace(week.monday)) } },
             ) {
                 PaceChart(weeks, selected, onSelect)
@@ -240,8 +282,8 @@ private fun Charts(
 }
 
 @Composable
-private fun ChartCard(title: String, selection: String, onExplain: (() -> Unit)?, chart: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun ChartCard(title: String, selection: String, modifier: Modifier, onExplain: (() -> Unit)?, chart: @Composable () -> Unit) {
+    Card(modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             ExplainableText(selection, onClick = onExplain)

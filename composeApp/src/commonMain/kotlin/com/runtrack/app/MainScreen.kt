@@ -1,58 +1,126 @@
 package com.runtrack.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 
 /** Разделы приложения. Новый раздел добавляется сюда, и компилятор потребует дать ему экран. */
-internal enum class Section { DIARY, STATISTICS, TEMPLATES }
+internal enum class Section(val icon: ImageVector) {
+    DIARY(AppIcons.Diary),
+    STATISTICS(AppIcons.Statistics),
+    TEMPLATES(AppIcons.Workouts),
+    SETTINGS(AppIcons.Settings),
+}
 
 private fun Strings.sectionTitle(section: Section): String = when (section) {
     Section.DIARY -> diary
     Section.STATISTICS -> statistics
     Section.TEMPLATES -> workouts
+    Section.SETTINGS -> settings
 }
 
+/** С этой ширины рядом помещаются меню и две колонки. Смотрим на ширину окна, а не на платформу: узкое окно браузера это тот же телефон. */
+private val wideScreen = 900.dp
+
 /**
- * Каркас с вкладками внизу. О содержимом разделов не знает, их экраны приходят параметрами.
- * Открытую вкладку хранит вызывающий: её переключает и кнопка внутри раздела.
+ * Каркас приложения: на широком экране меню слева, на узком вкладки внизу.
+ * О содержимом разделов не знает, [content] получает только ответ, широкий ли экран.
+ *
+ * [selected] равен null, когда открыт экран записи: он не относится ни к одному разделу.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainScreen(
-    section: Section,
-    onSectionChange: (Section) -> Unit,
-    diary: @Composable () -> Unit,
-    statistics: @Composable () -> Unit,
-    templates: @Composable () -> Unit,
+    selected: Section?,
+    onSelect: (Section) -> Unit,
+    onRecord: () -> Unit,
+    content: @Composable (isWide: Boolean) -> Unit,
 ) {
-    Column {
-        // Отступ под системную панель Android берут на себя вкладки, поэтому экрану он уже не нужен
-        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
-            when (section) {
-                Section.DIARY -> diary()
-                Section.STATISTICS -> statistics()
-                Section.TEMPLATES -> templates()
-            }
-        }
-        Surface {
-            SecondaryTabRow(selectedTabIndex = section.ordinal, modifier = Modifier.navigationBarsPadding()) {
-                Section.entries.forEach { item ->
-                    Tab(selected = item == section, onClick = { onSectionChange(item) }, text = { Text(strings.sectionTitle(item)) })
+    Surface(Modifier.fillMaxSize()) {
+        BoxWithConstraints {
+            if (maxWidth >= wideScreen) {
+                Row {
+                    SideMenu(selected, onSelect, onRecord)
+                    VerticalDivider()
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = 1200.dp)) { content(true) }
+                    }
+                }
+            } else {
+                Column {
+                    // Отступ под системную панель Android берут на себя вкладки, поэтому экрану он уже не нужен
+                    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content(false) }
+                    BottomTabs(selected, onSelect)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SideMenu(selected: Section?, onSelect: (Section) -> Unit, onRecord: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            Modifier.fillMaxHeight().safeDrawingPadding().width(256.dp).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("RunTrack AI", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
+            Button(onClick = onRecord, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Icon(AppIcons.Add, contentDescription = null)
+                Text(strings.recordWorkout, Modifier.padding(start = 8.dp))
+            }
+            Section.entries.forEach { section ->
+                // Настройки не про бег, поэтому стоят отдельно, внизу
+                if (section == Section.SETTINGS) Spacer(Modifier.weight(1f))
+                NavigationDrawerItem(
+                    label = { Text(strings.sectionTitle(section)) },
+                    icon = { Icon(section.icon, contentDescription = null) },
+                    selected = section == selected,
+                    onClick = { onSelect(section) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomTabs(selected: Section?, onSelect: (Section) -> Unit) {
+    NavigationBar {
+        Section.entries.forEach { section ->
+            NavigationBarItem(
+                selected = section == selected,
+                onClick = { onSelect(section) },
+                icon = { Icon(section.icon, contentDescription = null) },
+                label = { Text(strings.sectionTitle(section), maxLines = 1) },
+            )
         }
     }
 }

@@ -36,11 +36,25 @@ internal object GermanStrings : Strings {
     override val diary = "Tagebuch"
     override val statistics = "Statistik"
     override val workouts = "Trainings"
+    override val settings = "Einstellungen"
+
+    override val theme = "Design"
+    override val themeSystem = "Wie im System"
+    override val themeLight = "Hell"
+    override val themeDark = "Dunkel"
+    override val mainColor = "Hauptfarbe"
+    override val mainColorHint = "Die anderen Farben passen sich an."
+    override val anyHue = "Beliebiger Farbton"
+    override val account = "Konto"
 
     override val howWasRun = "Wie war dein Lauf?"
     override fun phrasePlaceholder(run: String, series: String) = "$run oder $series"
     override val parse = "Auswerten"
     override val uploadGpx = "GPX / FIT hochladen"
+    override val recordWorkout = "Training eintragen"
+    override val inWords = "Mit Worten beschreiben"
+    override val fromFile = "Oder Datei hochladen"
+    override val gpxHint = "Eine GPX / FIT-Datei von Laufuhr oder App, bis 10 MB. Vor dem Speichern kannst du alles prüfen."
     override val noWorkouts = "Noch keine Trainings. Trag das erste ein!"
     override val editWorkout = "Training bearbeiten"
     override val checkDraft = "Prüfe, ob alles stimmt"
@@ -161,6 +175,7 @@ internal object GermanStrings : Strings {
 
     override val totals = "Übersicht"
     override val thenAndNow = "Früher und jetzt"
+    override val byWeeks = "Nach Wochen"
     override val noWorkoutsInPeriod =
         "In diesem Zeitraum gibt es keine Trainings. Trag einen Lauf im Tagebuch ein, dann erscheinen hier Diagramme."
     override val volume = "Umfang"
@@ -168,7 +183,6 @@ internal object GermanStrings : Strings {
     override val pace = "Tempo"
     override val week = "Woche"
     override val showCalculation = "Berechnung anzeigen"
-    override fun workoutsAndTime(count: Int, time: String) = "Trainings: $count, Zeit: $time"
     override val tapNumberHint =
         "Tippe auf eine unterstrichene Zahl, um die Formel und die zugrunde liegenden Trainings zu sehen."
     override val volumeByWeek = "Umfang pro Woche, km"
