@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -232,6 +233,25 @@ internal object ItalianStrings : Strings {
             Change.WORSE -> "Stavolta più lento"
         }
     }
+
+    override val goalsAndRecords = "Obiettivi e record"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Obiettivo settimanale"
+        GoalPeriod.MONTH -> "Obiettivo mensile"
+    }
+    override val setGoal = "Imposta un obiettivo"
+    override val removeGoal = "Rimuovi obiettivo"
+    override fun doneOf(done: String, target: String) = "$done su $target"
+    override fun goalLeft(distance: String) = "mancano $distance"
+    override val goalReached = "Obiettivo raggiunto"
+    override fun goalLimits(min: Int, max: Int) = "Da $min a $max km"
+    override val personalRecords = "Record personali"
+    override val longestRun = "Corsa più lunga"
+    override val bestWeek = "Settimana migliore"
+    override val bestMonth = "Mese migliore"
+    override val noRecords = "I tuoi record appariranno qui dopo la prima corsa."
+    override val recordRules =
+        "I tempi migliori vengono da corse di distanza quasi uguale (fino all'1% più corte o al 5% più lunghe) e dalle singole ripetizioni. Gli intervalli registrati senza ripetizioni non contano, perché il loro tempo include il recupero."
 
     override val whereFrom = "Da dove viene il numero"
     override val after = "Adesso"
