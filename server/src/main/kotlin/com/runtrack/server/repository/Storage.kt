@@ -8,15 +8,18 @@ class Storage(
     val workouts: WorkoutRepository,
     val accounts: AccountRepository,
     val community: CommunityRepository,
+    val groups: GroupRepository,
     val templates: TemplateRepository,
     val goals: GoalRepository,
     val weekPlans: WeekPlanRepository,
 )
 
-fun inMemoryStorage() = Storage(
+fun inMemoryStorage(community: InMemoryCommunityRepository = InMemoryCommunityRepository()) = Storage(
     workouts = InMemoryWorkoutRepository(),
     accounts = InMemoryAccountRepository(),
-    community = InMemoryCommunityRepository(),
+    community = community,
+    // Тот же объект: чтобы показать тему, нужно знать участников группы
+    groups = community,
     templates = InMemoryTemplateRepository(),
     goals = InMemoryGoalRepository(),
     weekPlans = InMemoryWeekPlanRepository(),
@@ -41,6 +44,7 @@ fun createStorage(env: Map<String, String>): Storage {
         workouts = PostgresWorkoutRepository(database),
         accounts = PostgresAccountRepository(database),
         community = PostgresCommunityRepository(database),
+        groups = PostgresGroupRepository(database),
         templates = PostgresTemplateRepository(database),
         goals = PostgresGoalRepository(database),
         weekPlans = PostgresWeekPlanRepository(database),

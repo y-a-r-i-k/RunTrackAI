@@ -14,6 +14,8 @@ import com.runtrack.server.auth.currentUser
 import com.runtrack.server.auth.userId
 import com.runtrack.server.place.CityCatalog
 import com.runtrack.server.repository.CommunityRepository
+import com.runtrack.server.repository.GroupRepository
+import com.runtrack.server.repository.TopicFilter
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.BadRequestException
@@ -33,7 +35,7 @@ import kotlin.time.Duration.Companion.minutes
 private const val PAGE_SIZE = 30
 private const val MAX_REPORTED = 100
 private const val MAX_CITIES = 20
-private val WRITE_LIMIT = RateLimitName("community")
+internal val WRITE_LIMIT = RateLimitName("community")
 
 /** Не больше 10 тем, комментариев и жалоб в минуту от одного человека: спам-программе этого мало, живому хватит. */
 fun RateLimitConfig.limitCommunityWriting() {
@@ -54,6 +56,7 @@ fun moderatorEmails(env: Map<String, String>): Set<String> =
 /** Подключается внутри authenticate { }. */
 fun Route.communityRoutes(
     repository: CommunityRepository,
+    groups: GroupRepository,
     moderators: Set<String>,
     cities: CityCatalog = CityCatalog.bundled,
 ) {
@@ -62,12 +65,16 @@ fun Route.communityRoutes(
         readingRoutes(repository, cities)
         rateLimit(WRITE_LIMIT) { writingRoutes(repository, cities) }
         blockRoutes(repository)
+        followRoutes(repository)
+        groupRoutes(repository, groups, moderators)
         moderationRoutes(repository, moderators)
 
         delete("/posts/{id}") {
-            val id = call.postId()
-            // Своё удаляем, чужое модератор скрывает. Остальным отвечаем так же, как о несуществующем
-            val isDone = repository.deleteOwn(call.userId(), id) || (call.isModerator(moderators) && repository.hide(id))
+            val id = call.pathId()
+            // Своё удаляем, чужое скрывает модератор, а в группе и её основатель. Остальным отвечаем так же, как о несуществующем
+            val isDone = repository.deleteOwn(call.userId(), id) ||
+                repository.hideInOwnGroup(call.userId(), id) ||
+                (call.isModerator(moderators) && repository.hide(id))
             call.respondDone(isDone, AppError.PostNotFound)
         }
     }
@@ -109,10 +116,10 @@ private fun Route.readingRoutes(repository: CommunityRepository, cities: CityCat
         )
     }
 
-    get("/topics") { call.respond(repository.findTopics(call.userId(), call.cityId(), call.pageStart(), PAGE_SIZE)) }
+    get("/topics") { call.respond(repository.findTopics(call.userId(), call.topicFilter(), call.pageStart(), PAGE_SIZE)) }
 
     get("/topics/{id}/comments") {
-        val page = repository.findComments(call.userId(), call.postId(), call.pageStart(), PAGE_SIZE)
+        val page = repository.findComments(call.userId(), call.pathId(), call.pageStart(), PAGE_SIZE)
         if (page != null) call.respond(page) else call.respondNotFound(AppError.PostNotFound)
     }
 }
@@ -121,19 +128,21 @@ private fun Route.writingRoutes(repository: CommunityRepository, cities: CityCat
     post("/topics") {
         val topic = call.receive<NewTopic>()
         if (!cities.knows(topic.cityId)) return@post call.respondUnknownCity()
-        if (call.mayWrite(repository)) call.respond(HttpStatusCode.Created, repository.addTopic(call.userId(), topic))
+        if (!call.mayWrite(repository)) return@post
+        val created = repository.addTopic(call.userId(), topic)
+        if (created != null) call.respond(HttpStatusCode.Created, created) else call.respondNotFound(AppError.GroupNotFound)
     }
 
     post("/topics/{id}/comments") {
         val comment = call.receive<NewComment>()
         if (!call.mayWrite(repository)) return@post
-        val created = repository.addComment(call.userId(), call.postId(), comment)
+        val created = repository.addComment(call.userId(), call.pathId(), comment)
         if (created != null) call.respond(HttpStatusCode.Created, created) else call.respondNotFound(AppError.PostNotFound)
     }
 
     // Пожаловаться может и тот, кому запретили писать
     post("/posts/{id}/reports") {
-        val isDone = repository.report(call.userId(), call.postId(), call.receive<NewReport>().reason)
+        val isDone = repository.report(call.userId(), call.pathId(), call.receive<NewReport>().reason)
         call.respondDone(isDone, AppError.PostNotFound)
     }
 }
@@ -149,6 +158,17 @@ private fun Route.blockRoutes(repository: CommunityRepository) {
     }
 }
 
+private fun Route.followRoutes(repository: CommunityRepository) {
+    route("/follows") {
+        get { call.respond(repository.findFollowed(call.userId())) }
+        put("/{nickname}") { call.respondDone(repository.follow(call.userId(), call.nickname()), AppError.RunnerNotFound) }
+        delete("/{nickname}") {
+            repository.unfollow(call.userId(), call.nickname())
+            call.respond(HttpStatusCode.NoContent)
+        }
+    }
+}
+
 private fun Route.moderationRoutes(repository: CommunityRepository, moderators: Set<String>) {
     get("/moderation") {
         call.onlyModerator(moderators) {
@@ -158,7 +178,7 @@ private fun Route.moderationRoutes(repository: CommunityRepository, moderators: 
 
     delete("/posts/{id}/reports") {
         call.onlyModerator(moderators) {
-            repository.dismissReports(call.postId())
+            repository.dismissReports(call.pathId())
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -177,7 +197,7 @@ private fun Route.moderationRoutes(repository: CommunityRepository, moderators: 
     }
 }
 
-private fun ApplicationCall.isModerator(moderators: Set<String>): Boolean = currentUser().email in moderators
+internal fun ApplicationCall.isModerator(moderators: Set<String>): Boolean = currentUser().email in moderators
 
 private suspend fun ApplicationCall.onlyModerator(moderators: Set<String>, action: suspend () -> Unit) {
     if (isModerator(moderators)) action() else respondForbidden(AppError.ModeratorOnly)
@@ -189,7 +209,7 @@ private suspend fun ApplicationCall.profile(repository: CommunityRepository, mod
 }
 
 /** Если писать нельзя, сразу отвечает почему. */
-private suspend fun ApplicationCall.mayWrite(repository: CommunityRepository): Boolean {
+internal suspend fun ApplicationCall.mayWrite(repository: CommunityRepository): Boolean {
     val runner = repository.findRunner(userId())
     val problem = when {
         runner == null -> AppError.NicknameNeeded
@@ -206,23 +226,31 @@ private fun CityCatalog.knows(cityId: Int?): Boolean = cityId == null || find(ci
 private suspend fun ApplicationCall.respondUnknownCity() =
     respond(HttpStatusCode.UnprocessableEntity, ErrorResponse(AppError.CityNotFound))
 
-/** null, если нужны темы всех городов. */
-private fun ApplicationCall.cityId(): Int? =
-    request.queryParameters["city"]?.let { it.toIntOrNull() ?: throw BadRequestException("Неверный city") }
+private fun ApplicationCall.topicFilter(): TopicFilter {
+    val parameters = request.queryParameters
+    val city = parameters["city"]
+    val group = parameters["group"]
+    return when {
+        city != null -> TopicFilter.InCity(city.toIntOrNull() ?: throw BadRequestException("Неверный city"))
+        group != null -> TopicFilter.InGroup(group.toLongOrNull() ?: throw BadRequestException("Неверный group"))
+        parameters["followed"] == "true" -> TopicFilter.Followed
+        else -> TopicFilter.All
+    }
+}
 
-private fun ApplicationCall.postId(): Long = parameters["id"]?.toLongOrNull() ?: throw BadRequestException("Неверный id")
+internal fun ApplicationCall.pathId(): Long = parameters["id"]?.toLongOrNull() ?: throw BadRequestException("Неверный id")
 
-private fun ApplicationCall.nickname(): String =
+internal fun ApplicationCall.nickname(): String =
     parameters["nickname"]?.takeIf(NicknameRules::isValid) ?: throw BadRequestException("Неверный ник")
 
 /** null, если нужна первая страница. */
 private fun ApplicationCall.pageStart(): Long? =
     request.queryParameters["before"]?.let { it.toLongOrNull() ?: throw BadRequestException("Неверный before") }
 
-private suspend fun ApplicationCall.respondDone(isDone: Boolean, otherwise: AppError) =
+internal suspend fun ApplicationCall.respondDone(isDone: Boolean, otherwise: AppError) =
     if (isDone) respond(HttpStatusCode.NoContent) else respondNotFound(otherwise)
 
-private suspend fun ApplicationCall.respondNotFound(reason: AppError) =
+internal suspend fun ApplicationCall.respondNotFound(reason: AppError) =
     respond(HttpStatusCode.NotFound, ErrorResponse(reason))
 
 private suspend fun ApplicationCall.respondForbidden(reason: AppError) =
