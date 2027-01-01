@@ -13,6 +13,7 @@ import com.runtrack.network.ErrorResponse
 import com.runtrack.network.ParseRequest
 import com.runtrack.server.auth.userId
 import com.runtrack.server.gpx.importTrack
+import com.runtrack.server.leaderboard.RunRecorder
 import com.runtrack.server.repository.WorkoutRepository
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -39,7 +40,12 @@ fun Route.healthRoutes() {
 }
 
 /** Подключается внутри authenticate { }: каждый работает только со своими тренировками. */
-fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, importFormats: Set<TrackFormat>) {
+fun Route.workoutRoutes(
+    parser: WorkoutParser,
+    repository: WorkoutRepository,
+    importFormats: Set<TrackFormat>,
+    recorder: RunRecorder,
+) {
     route("/workouts") {
         get { call.respond(repository.findAll(call.userId())) }
 
@@ -74,12 +80,13 @@ fun Route.workoutRoutes(parser: WorkoutParser, repository: WorkoutRepository, im
             call.respond<ParseResult>(status, result)
         }
 
-        importRoute(importFormats)
+        importRoute(importFormats, recorder)
     }
 }
 
-// Тоже только разбирает: итоги бегун проверяет и сохраняет обычным POST /workouts
-private fun Route.importRoute(formats: Set<TrackFormat>) {
+// Тренировку не создаёт: итоги бегун проверяет и сохраняет обычным POST /workouts.
+// Для рейтинга сервер запоминает числа из файла сам, чтобы не верить присланным
+private fun Route.importRoute(formats: Set<TrackFormat>, recorder: RunRecorder) {
     route("/import/{format}") {
         // Запись долгой пробежки не помещается в общий лимит. При превышении плагин сам прервёт чтение
         install(RequestBodyLimit) { bodyLimit { MAX_GPX_BYTES.toLong() } }
@@ -92,7 +99,7 @@ private fun Route.importRoute(formats: Set<TrackFormat>) {
             }
             val bytes = call.receive<ByteArray>()
             // Разбор большого файла занимает процессор, поэтому уводим его с потоков, принимающих запросы
-            val result = withContext(Dispatchers.Default) { importTrack(format, bytes) }
+            val result = withContext(Dispatchers.Default) { recorder.record(call.userId(), importTrack(format, bytes)) }
             val status = when (result) {
                 is GpxImportResult.Success -> HttpStatusCode.OK
                 is GpxImportResult.Failure -> HttpStatusCode.UnprocessableEntity

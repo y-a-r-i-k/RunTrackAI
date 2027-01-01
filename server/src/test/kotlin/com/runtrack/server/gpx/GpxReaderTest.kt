@@ -24,7 +24,7 @@ class GpxReaderTest {
     fun readsRun() {
         val expected = ImportedRun(Instant.parse("2026-12-20T08:00:00Z"), distanceMeters = 1001, durationSec = 300)
 
-        assertEquals(GpxImportResult.Success(expected), importGpx(gpx().encodeToByteArray()))
+        assertEquals(GpxImportResult.Success(expected), importGpx(gpx().encodeToByteArray()).result)
         // Старая версия формата и файл с меткой порядка байтов в начале
         assertEquals(GpxImportResult.Success(expected), import(gpx().replace("GPX/1/1", "GPX/1/0")))
         assertEquals(GpxImportResult.Success(expected), import("\uFEFF" + gpx()))
@@ -80,7 +80,7 @@ class GpxReaderTest {
         )
 
         (signatures + texts + glued + ("zip" to zip)).forEach { (name, bytes) ->
-            assertIs<GpxImportResult.Failure>(importGpx(bytes), name)
+            assertIs<GpxImportResult.Failure>(importGpx(bytes).result, name)
         }
     }
 
@@ -89,7 +89,7 @@ class GpxReaderTest {
     fun randomBytesAreRejectedWithoutCrash() {
         val random = Random(42)
         repeat(1_000) { attempt ->
-            assertIs<GpxImportResult.Failure>(importGpx(random.nextBytes(random.nextInt(1, 2_000))), "Файл $attempt")
+            assertIs<GpxImportResult.Failure>(importGpx(random.nextBytes(random.nextInt(1, 2_000))).result, "Файл $attempt")
         }
     }
 
@@ -155,7 +155,7 @@ class GpxReaderTest {
     private fun assertReason(expected: AppError, text: String) =
         assertEquals(GpxImportResult.Failure(expected), import(text))
 
-    private fun import(text: String) = importGpx(text.encodeToByteArray())
+    private fun import(text: String) = importGpx(text.encodeToByteArray()).result
 }
 
 /** Километр за пять минут. */

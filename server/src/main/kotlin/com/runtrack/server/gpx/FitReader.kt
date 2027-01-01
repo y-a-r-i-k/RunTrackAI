@@ -1,7 +1,9 @@
 package com.runtrack.server.gpx
 
-import com.runtrack.domain.gpx.GpxImportResult
+import com.runtrack.domain.gpx.TrackPoint
+import com.runtrack.domain.gpx.TrackSegment
 import com.runtrack.domain.gpx.summarizeTotals
+import com.runtrack.domain.model.GeoPoint
 import com.runtrack.error.AppError
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -14,35 +16,37 @@ import kotlin.time.Instant
  * проверяем подпись, длину и контрольную сумму, поэтому переименованный .exe не пройдёт.
  *
  * Итоги берём готовыми из записи session: часы сами вычли паузы, и числа совпадут с тем, что видел бегун.
- * К тому же так читаются пробежки на дорожке, где координат нет.
+ * К тому же так читаются пробежки на дорожке, где координат нет. Сами точки нужны только рейтингам.
  *
  * Формат: https://developer.garmin.com/fit/articles/fit-protocol/fit_protocol.html
  */
-fun importFit(bytes: ByteArray): GpxImportResult {
-    val messages = fitRecords(bytes)?.let { readMessages(it) } ?: return GpxImportResult.Failure(AppError.NotFit)
+fun importFit(bytes: ByteArray): TrackFile {
+    val content = fitRecords(bytes)?.let { readContent(it) } ?: return TrackFile.failed(AppError.NotFit)
+    val messages = content.messages
 
     // Тот же формат используют для планов, маршрутов и настроек часов
     if (messages.none { it.number == FILE_ID && it.fields[FILE_TYPE] == ACTIVITY_FILE }) {
-        return GpxImportResult.Failure(AppError.GpxNoRun)
+        return TrackFile.failed(AppError.GpxNoRun)
     }
     val sessions = messages.filter { it.number == SESSION }
     // У триатлона в одном файле несколько видов спорта
-    if (sessions.size > 1) return GpxImportResult.Failure(AppError.GpxSeveralTracks)
-    val session = sessions.singleOrNull()?.fields ?: return GpxImportResult.Failure(AppError.GpxNoRun)
+    if (sessions.size > 1) return TrackFile.failed(AppError.GpxSeveralTracks)
+    val session = sessions.singleOrNull()?.fields ?: return TrackFile.failed(AppError.GpxNoRun)
 
     // Велосипед в горку едет со скоростью бегуна, по темпу его не отличить. Зато часы записали вид спорта
     val sport = session[SPORT]
-    if (sport != null && sport != SPORT_GENERIC && sport != SPORT_RUNNING) return GpxImportResult.Failure(AppError.NotRunning)
+    if (sport != null && sport != SPORT_GENERIC && sport != SPORT_RUNNING) return TrackFile.failed(AppError.NotRunning)
 
-    val startedAt = session[START_TIME] ?: return GpxImportResult.Failure(AppError.GpxWrongDate)
+    val startedAt = session[START_TIME] ?: return TrackFile.failed(AppError.GpxWrongDate)
     // Маленькое число значит, что часы не знали даты и считали секунды от включения
-    if (startedAt < MIN_DATE_TIME) return GpxImportResult.Failure(AppError.GpxWrongDate)
+    if (startedAt < MIN_DATE_TIME) return TrackFile.failed(AppError.GpxWrongDate)
 
-    return summarizeTotals(
+    val totals = summarizeTotals(
         startedAt = FIT_EPOCH + startedAt.seconds,
         distanceMeters = (session[TOTAL_DISTANCE] ?: 0) / 100.0,
         duration = (session[TOTAL_TIMER_TIME] ?: 0).milliseconds,
     )
+    return TrackFile(totals, listOf(TrackSegment(content.points)))
 }
 
 // Номера из таблицы Profile, которую публикует Garmin
@@ -55,6 +59,14 @@ private const val START_TIME = 2
 private const val SPORT = 5
 private const val TOTAL_TIMER_TIME = 8
 private const val TOTAL_DISTANCE = 9
+
+/** Точка записи: одна в секунду или реже. */
+private const val RECORD = 20
+private const val LATITUDE = 0
+private const val LONGITUDE = 1
+
+/** Есть в записях любого вида. */
+private const val TIMESTAMP = 253
 
 private const val SPORT_GENERIC = 0L
 private const val SPORT_RUNNING = 1L
@@ -97,9 +109,16 @@ internal fun fitCrc(bytes: ByteArray, length: Int): Int {
 /** Даже в триатлоне нужных записей меньше десятка. Предел защищает от файла из миллионов пустых. */
 private const val MAX_MESSAGES = 100
 
+/** Двое суток по точке в секунду, дольше пробежку мы всё равно не примем. */
+private const val MAX_POINTS = 48 * 60 * 60
+
 /** Коды типов enum и uint8. */
 private val ONE_BYTE_TYPES = setOf(0x00, 0x02)
 private const val UINT32 = 0x86
+
+/** Координаты: целое число, в котором весь круг это 2 в степени 32. */
+private const val SINT32 = 0x85
+private const val DEGREES_PER_UNIT = 360.0 / (1L shl 32)
 
 private class FitField(val number: Int, val size: Int, val baseType: Int)
 
@@ -110,14 +129,19 @@ private class FitDefinition(val message: Int, val order: ByteOrder, val fields: 
 
 private class FitMessage(val number: Int, val fields: Map<Int, Long>)
 
+private class FitContent(val messages: List<FitMessage>, val points: List<TrackPoint>)
+
 /**
- * Собирает только записи file_id и session, остальные пропускает: точек в файле десятки тысяч, а нужны итоги.
+ * Собирает записи file_id и session и точки с координатами, остальное пропускает.
  * null, если записи не сходятся с описаниями.
  */
-private fun readMessages(data: ByteBuffer): List<FitMessage>? {
+private fun readContent(data: ByteBuffer): FitContent? {
     // Номер описания занимает 4 бита, поэтому их не больше 16 и память файл не раздует
     val definitions = arrayOfNulls<FitDefinition>(16)
     val messages = mutableListOf<FitMessage>()
+    val points = mutableListOf<TrackPoint>()
+    var pointCount = 0
+    var lastTime: Long? = null
 
     while (data.hasRemaining()) {
         val header = data.readByte()
@@ -131,13 +155,35 @@ private fun readMessages(data: ByteBuffer): List<FitMessage>? {
         if (data.remaining() < definition.size) return null
 
         val end = data.position() + definition.size
-        if (definition.message == FILE_ID || definition.message == SESSION) {
-            if (messages.size == MAX_MESSAGES) return null
-            messages += FitMessage(definition.message, data.readFields(definition))
+        when (definition.message) {
+            FILE_ID, SESSION -> {
+                if (messages.size == MAX_MESSAGES) return null
+                messages += FitMessage(definition.message, data.readFields(definition))
+            }
+            RECORD -> {
+                if (++pointCount > MAX_POINTS) return null
+                val fields = data.readFields(definition)
+                lastTime = fields[TIMESTAMP] ?: if (isCompressed) lastTime?.withLowBits(header and 0x1F) else null
+                trackPoint(fields, lastTime)?.let { points += it }
+            }
         }
         data.position(end)
     }
-    return messages
+    return FitContent(messages, points)
+}
+
+/** Короткий заголовок хранит только 5 младших битов времени. Если они стали меньше прежних, счётчик прошёл полный круг. */
+private fun Long.withLowBits(bits: Int): Long {
+    val time = (this and 0x1FL.inv()) + bits
+    return if (time < this) time + 0x20 else time
+}
+
+/** null, если часы в этот момент ещё не нашли спутники. */
+private fun trackPoint(fields: Map<Int, Long>, time: Long?): TrackPoint? {
+    val latitude = (fields[LATITUDE] ?: return null) * DEGREES_PER_UNIT
+    val longitude = (fields[LONGITUDE] ?: return null) * DEGREES_PER_UNIT
+    if (time == null || latitude !in -90.0..90.0) return null
+    return TrackPoint(GeoPoint(latitude, longitude), FIT_EPOCH + time.seconds)
 }
 
 private fun ByteBuffer.readDefinition(hasDeveloperFields: Boolean): FitDefinition? {
@@ -165,15 +211,16 @@ private fun ByteBuffer.readDefinition(hasDeveloperFields: Boolean): FitDefinitio
     return FitDefinition(message, order, fields, developerBytes)
 }
 
-/** Все нужные нам поля занимают 1 байт (enum, а библиотека Garmin пишет uint8) или это uint32. Остальные пропускаем. */
+/** Все нужные нам поля занимают 1 байт (enum, а библиотека Garmin пишет uint8) или 4. Остальные пропускаем. */
 private fun ByteBuffer.readFields(definition: FitDefinition): Map<Int, Long> = buildMap {
     order(definition.order)
     definition.fields.forEach { field ->
         val next = position() + field.size
         when {
-            // Число из одних единиц в FIT значит «нет данных»
+            // Самое большое число своего типа в FIT значит «нет данных»
             field.baseType in ONE_BYTE_TYPES && field.size == 1 -> readByte().takeIf { it != 0xFF }?.let { put(field.number, it.toLong()) }
             field.baseType == UINT32 && field.size == 4 -> int.toUInt().takeIf { it != UInt.MAX_VALUE }?.let { put(field.number, it.toLong()) }
+            field.baseType == SINT32 && field.size == 4 -> int.takeIf { it != Int.MAX_VALUE }?.let { put(field.number, it.toLong()) }
         }
         position(next)
     }
