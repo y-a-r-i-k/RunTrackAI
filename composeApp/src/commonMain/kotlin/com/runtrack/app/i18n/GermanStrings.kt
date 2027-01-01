@@ -13,6 +13,7 @@ import com.runtrack.i18n.Language
 internal class GermanStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.GERMAN
     override val community = GermanCommunityStrings
+    override val leaderboard = GermanLeaderboardStrings
 
     override val languageLabel = "Sprache"
     override val refresh = "Aktualisieren"

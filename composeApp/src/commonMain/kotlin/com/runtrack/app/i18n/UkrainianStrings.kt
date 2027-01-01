@@ -13,6 +13,7 @@ import com.runtrack.i18n.Language
 internal class UkrainianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.UKRAINIAN
     override val community = UkrainianCommunityStrings
+    override val leaderboard = UkrainianLeaderboardStrings
 
     override val languageLabel = "Мова"
     override val refresh = "Оновити"

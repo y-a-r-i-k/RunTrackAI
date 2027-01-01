@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +58,7 @@ import kotlinx.datetime.todayIn
 
 /** Вкладки раздела: каждая помещается на экран без долгой прокрутки. */
 internal enum class StatisticsView {
-    TOTALS, GOALS, WEEKS, COMPARISON;
+    TOTALS, GOALS, WEEKS, COMPARISON, LEADERBOARD;
 
     /** У цели свой срок, а рекорды и сравнение ищем за всё время, поэтому там период выбирать не нужно. */
     val hasPeriod: Boolean get() = this == TOTALS || this == WEEKS
@@ -68,9 +69,10 @@ private fun Strings.viewTitle(view: StatisticsView): String = when (view) {
     StatisticsView.GOALS -> goalsAndRecords
     StatisticsView.WEEKS -> byWeeks
     StatisticsView.COMPARISON -> thenAndNow
+    StatisticsView.LEADERBOARD -> leaderboard.title
 }
 
-/** Раздел «Статистика»: итоги с графиками, цели и рекорды, числа по неделям и сравнение одинаковых тренировок. */
+/** Раздел «Статистика»: итоги с графиками, цели и рекорды, числа по неделям, сравнение одинаковых тренировок и рейтинги. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatisticsScreen(
@@ -82,6 +84,8 @@ internal fun StatisticsScreen(
     onViewChange: (StatisticsView) -> Unit,
     goals: GoalsState,
     goalActions: GoalActions,
+    /** Рейтинги приходят с сервера и загружаются отдельно от дневника, поэтому вкладка рисует себя сама. */
+    leaderboard: LazyListScope.() -> Unit,
     onOpenWorkout: (Workout) -> Unit,
     onRefresh: () -> Unit,
     onExport: () -> Unit,
@@ -148,10 +152,13 @@ internal fun StatisticsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (view.hasPeriod) item { PeriodFilter(period, onPeriodChange) }
-            state.error?.let { error ->
+            // Рейтингам дневник не нужен, и ошибку они показывают свою
+            state.error?.takeIf { view != StatisticsView.LEADERBOARD }?.let { error ->
                 item { Text(strings.describe(error), color = MaterialTheme.colorScheme.error) }
             }
-            if (view == StatisticsView.COMPARISON) {
+            if (view == StatisticsView.LEADERBOARD) {
+                leaderboard()
+            } else if (view == StatisticsView.COMPARISON) {
                 comparisonItems(words, comparisons, isLoaded = !state.isBusy && state.error == null)
             } else if (view == StatisticsView.GOALS) {
                 item { GoalCards(state.workouts, goals, goalActions) }

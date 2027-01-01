@@ -74,7 +74,20 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
         Welcome(state, onRefresh = { scope.launch { controller.refresh() } }) { scope.launch { controller.saveNickname(it) } }
         return
     }
-    state.cityPicker?.let { CityPickerDialog(it, state, controller, scope) }
+    state.cityPicker?.let { picker ->
+        val choose: (City?) -> Unit = { scope.launch { controller.chooseCity(it) } }
+        CityPickerDialog(
+            picker = picker,
+            home = state.profile?.city,
+            error = state.error,
+            onQueryChange = controller::changeCityQuery,
+            onSearch = controller::findCities,
+            onChoose = choose,
+            // В списке тем для этого есть кнопка «Все города»
+            onNoCity = if (state.page == CommunityPage.Topics) null else ({ choose(null) }),
+            onClose = controller::closeCityPicker,
+        )
+    }
     when (val page = state.page) {
         CommunityPage.Topics -> TopicList(state, isWide, listState, controller, scope)
         is CommunityPage.Discussion -> DiscussionScreen(page, state, controller, scope)

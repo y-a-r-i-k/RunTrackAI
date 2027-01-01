@@ -20,63 +20,63 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.strings
 import com.runtrack.community.CityPicker
-import com.runtrack.community.CommunityController
-import com.runtrack.community.CommunityPage
-import com.runtrack.community.CommunityState
 import com.runtrack.domain.place.City
+import com.runtrack.error.AppError
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-/** Поиск по всем городам. Пока ничего не введено, предлагает свой город и те, где уже есть темы. */
+/**
+ * Поиск по всем городам. Общий для «Сообщества» и рейтингов, поэтому о контроллерах не знает.
+ * [onSearch] вызывается, когда печатать перестали. [onNoCity] равен null, если выбор «без города» здесь не нужен.
+ */
 @Composable
 internal fun CityPickerDialog(
     picker: CityPicker,
-    state: CommunityState,
-    controller: CommunityController,
-    scope: CoroutineScope,
+    /** Свой город: стоит первым, пока ничего не введено. */
+    home: City?,
+    error: AppError?,
+    onQueryChange: (String) -> Unit,
+    onSearch: suspend () -> Unit,
+    onChoose: (City) -> Unit,
+    onNoCity: (() -> Unit)?,
+    onClose: () -> Unit,
 ) {
     val words = strings.community
-    val choose = { city: City? -> scope.launch { controller.chooseCity(city) } }
 
     // Новая буква отменяет прежнее ожидание, поэтому запрос уходит, только когда печатать перестали
     LaunchedEffect(picker.query) {
         if (picker.query.isNotEmpty()) delay(300.milliseconds)
-        controller.findCities()
+        onSearch()
     }
 
     AlertDialog(
-        onDismissRequest = controller::closeCityPicker,
+        onDismissRequest = onClose,
         title = { Text(words.city) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = picker.query,
-                    onValueChange = controller::changeCityQuery,
+                    onValueChange = onQueryChange,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(words.findCity) },
                     supportingText = { Text(words.cityHint) },
                     singleLine = true,
                 )
-                ErrorText(state.error)
-                val home = state.profile?.city.takeIf { picker.query.isBlank() }
+                ErrorText(error)
+                val first = home.takeIf { picker.query.isBlank() }
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items((listOfNotNull(home) + picker.cities).distinct(), key = { it.id }) { city ->
+                    items((listOfNotNull(first) + picker.cities).distinct(), key = { it.id }) { city ->
                         Text(
                             city.titleIn(strings.language),
-                            Modifier.fillMaxWidth().clickable { choose(city) }.padding(vertical = 12.dp),
+                            Modifier.fillMaxWidth().clickable { onChoose(city) }.padding(vertical = 12.dp),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = controller::closeCityPicker) { Text(strings.cancel) } },
-        dismissButton = {
-            // В списке тем для этого есть кнопка «Все города»
-            if (state.page != CommunityPage.Topics) TextButton(onClick = { choose(null) }) { Text(words.noCity) }
-        },
+        confirmButton = { TextButton(onClick = onClose) { Text(strings.cancel) } },
+        dismissButton = onNoCity?.let { { TextButton(onClick = it) { Text(words.noCity) } } },
     )
 }
 

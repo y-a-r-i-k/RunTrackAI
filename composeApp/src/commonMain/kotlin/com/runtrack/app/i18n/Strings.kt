@@ -23,6 +23,9 @@ internal interface Strings : ErrorStrings {
     /** Раздел «Сообщество»: `strings.community.title`. */
     val community: CommunityStrings
 
+    /** Вкладка «Рейтинги». */
+    val leaderboard: LeaderboardStrings
+
     // Общие кнопки
     val languageLabel: String
     val refresh: String
