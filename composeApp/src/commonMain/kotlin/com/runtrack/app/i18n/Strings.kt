@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -10,11 +11,14 @@ import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
 /**
- * Все слова интерфейса. Каждый язык это объект с этим интерфейсом, поэтому забытый перевод не скомпилируется.
+ * Все слова интерфейса. Каждый язык это класс с этим интерфейсом, поэтому забытый перевод не скомпилируется.
  * Сами языки перечислены в [Language], выбирает нужный объект [strings].
  */
 internal interface Strings : ErrorStrings {
     val language: Language
+
+    /** В чём показываем дистанцию и темп. Лежит рядом с языком: от обоих зависит, как написать «8,2 км». */
+    val unit: DistanceUnit
 
     /** Раздел «Сообщество»: `strings.community.title`. */
     val community: CommunityStrings
@@ -58,6 +62,8 @@ internal interface Strings : ErrorStrings {
     val mainColorHint: String
     val anyHue: String
     val account: String
+    val unitLabel: String
+    fun unitTitle(unit: DistanceUnit): String
 
     // Дневник
     val howWasRun: String
@@ -71,7 +77,7 @@ internal interface Strings : ErrorStrings {
     val noWorkouts: String
     val editWorkout: String
     val checkDraft: String
-    val distanceKm: String
+    val distance: String
     val time: String
     val date: String
     val feeling: String
@@ -102,10 +108,21 @@ internal interface Strings : ErrorStrings {
 
     // Единицы
     val kilometers: String
+    val miles: String
     val meters: String
     val minutes: String
     val hours: String
-    val minutesPerKilometer: String
+
+    fun shortUnit(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.KILOMETERS -> kilometers
+        DistanceUnit.MILES -> miles
+    }
+
+    /** «км» или «ми», смотря что выбрано. */
+    val distanceUnit: String get() = shortUnit(unit)
+
+    /** «мин/км» или «мин/ми». */
+    val paceUnit: String get() = "$minutes/$distanceUnit"
 
     // Составные значения
     fun distanceInTime(distance: String, time: String): String
@@ -172,7 +189,7 @@ internal interface Strings : ErrorStrings {
     fun plan(title: String): String
     fun beyondPlan(series: String): String
     fun byPlan(series: String): String
-    fun repsDone(meters: Int, done: Int, planned: Int): String
+    fun repsDone(length: String, done: Int, planned: Int): String
     fun averageRep(time: String, pace: String): String
     fun paceHeld(usual: String): String
     fun paceDropped(reps: List<Int>, usual: String): String
@@ -212,8 +229,8 @@ internal interface Strings : ErrorStrings {
     val collapse: String
     fun showAll(count: Int): String
     val paceUnchanged: String
-    fun paceFasterPerKm(difference: String): String
-    fun paceSlowerPerKm(difference: String): String
+    fun paceFasterPerUnit(difference: String): String
+    fun paceSlowerPerUnit(difference: String): String
 
     /** Вывод делаем только из того, что известно. Когда скорость и самочувствие спорят, говорим об обоих. */
     fun verdict(speed: Change, feeling: Change?): String
@@ -251,6 +268,7 @@ internal interface Strings : ErrorStrings {
     fun roundedToMinutes(value: String): String
     val paceIsNotAveraged: String
     val secondsDropped: String
+    val milesRounded: String
     val percentsRounded: String
     val minusMeansFaster: String
     val samePeriodLength: String

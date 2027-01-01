@@ -1,5 +1,6 @@
 package com.runtrack.i18n
 
+import com.runtrack.domain.model.DistanceUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,7 +26,9 @@ class LanguageTest {
     fun formattedDateAndDistanceAreReadBack() {
         Language.entries.forEach { language ->
             assertEquals(date, language.parseDate(language.formatDate(date)), language.code)
-            assertEquals(10_250, parseKilometers(language.formatKilometers(10_250)), language.code)
+            DistanceUnit.entries.forEach { unit ->
+                assertEquals(10_250, parseDistance(language.formatExactDistance(10_250, unit), unit), "${language.code} $unit")
+            }
         }
     }
 
@@ -36,5 +39,12 @@ class LanguageTest {
         assertEquals(listOf("04/03/2026", "04/03", "8,2"), Language.FRENCH.formats())
     }
 
-    private fun Language.formats() = listOf(formatDate(date), formatDayAndMonth(date), formatRoundedKilometers(8_240))
+    @Test
+    fun formatsMiles() {
+        assertEquals("6.214", Language.ENGLISH.formatExactDistance(10_000, DistanceUnit.MILES))
+        assertEquals("26.2", Language.ENGLISH.formatRoundedDistance(42_195, DistanceUnit.MILES))
+        assertEquals("1", Language.RUSSIAN.formatExactDistance(1_609, DistanceUnit.MILES))
+    }
+
+    private fun Language.formats() = listOf(formatDate(date), formatDayAndMonth(date), formatRoundedDistance(8_240, DistanceUnit.KILOMETERS))
 }

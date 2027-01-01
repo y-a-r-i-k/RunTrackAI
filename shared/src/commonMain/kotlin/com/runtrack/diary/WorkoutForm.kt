@@ -1,13 +1,14 @@
 package com.runtrack.diary
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WORKOUT_DURATION_SEC
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.i18n.Language
 import com.runtrack.i18n.formatDate
-import com.runtrack.i18n.formatKilometers
+import com.runtrack.i18n.formatExactDistance
 import com.runtrack.i18n.parseDate
-import com.runtrack.i18n.parseKilometers
+import com.runtrack.i18n.parseDistance
 
 /**
  * Тренировка, которую бегун проверяет или исправляет.
@@ -21,23 +22,25 @@ data class WorkoutForm(
     val isSaved: Boolean,
     /** На каком языке записаны дата и дистанция. Не меняется, пока форма открыта, чтобы не портить набранное. */
     val language: Language,
+    /** В чём записана дистанция. Тоже не меняется, пока форма открыта. */
+    val unit: DistanceUnit,
     val type: WorkoutType = source.type,
     val feeling: Int? = source.feeling,
     val date: String = language.formatDate(source.date),
-    val distance: String = language.formatKilometers(source.distanceMeters.toLong()),
+    val distance: String = source.distanceText(language, unit),
     val duration: String = formatClock(source.durationSec),
 ) {
     /** У серий дистанцию и время считает код по отрезкам. Правка вручную разошлась бы с ними. */
     val hasFixedTotals: Boolean get() = source.segments.isNotEmpty()
 
     val isDateValid: Boolean get() = language.parseDate(date) != null
-    val isDistanceValid: Boolean get() = parseKilometers(distance) != null
+    val isDistanceValid: Boolean get() = distanceMeters() != null
     val isDurationValid: Boolean get() = parseClock(duration) != null
 
     /** null, если какое-то поле заполнено неверно. */
     fun toWorkout(): Workout? {
         val newDate = language.parseDate(date) ?: return null
-        val newDistance = parseKilometers(distance) ?: return null
+        val newDistance = distanceMeters() ?: return null
         val newDuration = parseClock(duration) ?: return null
         return source.copy(
             type = type,
@@ -48,11 +51,18 @@ data class WorkoutForm(
         )
     }
 
+    /** Поле не трогали, значит дистанция прежняя: пересчёт в мили и обратно сдвинул бы её на метр. */
+    private fun distanceMeters(): Int? =
+        if (distance == source.distanceText(language, unit)) source.distanceMeters else parseDistance(distance, unit)
+
     companion object {
         /** Длиннее не бывает ни одно верное значение. */
         const val MAX_FIELD_LENGTH = 10
     }
 }
+
+private fun Workout.distanceText(language: Language, unit: DistanceUnit): String =
+    language.formatExactDistance(distanceMeters.toLong(), unit)
 
 private val CLOCK = Regex("""(?:(\d{1,3}):([0-5]\d)|(\d{1,3})):([0-5]\d)""")
 

@@ -18,13 +18,13 @@ sealed interface FigureRef {
 sealed interface Explanation {
     data class Distance(val totals: Totals) : Explanation
     data class Duration(val totals: Totals) : Explanation
-    data class Pace(val totals: Totals, val secPerKm: Long) : Explanation
+    data class Pace(val totals: Totals, val paceSec: Long) : Explanation
     data class DistanceChange(val before: Totals, val now: Totals, val percent: Int) : Explanation
     data class PaceChange(
         val before: Pace,
         val now: Pace,
         /** Меньше нуля значит быстрее. */
-        val secPerKm: Long,
+        val paceSec: Long,
     ) : Explanation
 }
 
@@ -37,7 +37,7 @@ fun TrainingStatistics.explain(figure: FigureRef): Explanation? = when (figure) 
     FigureRef.PaceChange -> {
         val before = previous.explainPace()
         val now = totals.explainPace()
-        val change = trend.paceSecPerKm
+        val change = trend.paceSec
         if (before == null || now == null || change == null) null else Explanation.PaceChange(before, now, change)
     }
 }
@@ -45,4 +45,4 @@ fun TrainingStatistics.explain(figure: FigureRef): Explanation? = when (figure) 
 private fun TrainingStatistics.totalsFor(monday: LocalDate?): Totals? =
     if (monday == null) totals else weeks.find { it.monday == monday }?.totals
 
-private fun Totals.explainPace(): Explanation.Pace? = paceSecPerKm?.let { Explanation.Pace(this, it) }
+private fun Totals.explainPace(): Explanation.Pace? = paceSec?.let { Explanation.Pace(this, it) }

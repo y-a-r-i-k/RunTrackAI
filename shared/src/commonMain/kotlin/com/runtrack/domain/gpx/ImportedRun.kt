@@ -35,7 +35,7 @@ sealed interface GpxImportResult {
 private val MAX_DURATION = 48.hours
 
 /** Больше за двое суток не пробегал никто. */
-private const val MAX_DISTANCE_METERS = 500_000
+const val MAX_TRACK_METERS = 500_000
 
 /** 2:00 мин/км. Мировой рекорд на 1000 м медленнее, значит это велосипед, машина или сбой GPS. */
 private const val FASTEST_PACE_SEC_PER_KM = 120
@@ -72,7 +72,7 @@ fun summarizeTotals(
 
     val durationSec = duration.inWholeSeconds.toInt()
     if (distanceMeters < 1 || durationSec < 1) return GpxImportResult.Failure(AppError.GpxNoMovement)
-    if (distanceMeters > MAX_DISTANCE_METERS) return GpxImportResult.Failure(AppError.GpxTooFar)
+    if (distanceMeters > MAX_TRACK_METERS) return GpxImportResult.Failure(AppError.GpxTooFar)
     if (durationSec * 1000.0 / distanceMeters < FASTEST_PACE_SEC_PER_KM) {
         return GpxImportResult.Failure(AppError.GpxTooFast)
     }

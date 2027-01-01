@@ -7,6 +7,7 @@ import com.runtrack.domain.gpx.ImportedRun
 import com.runtrack.domain.gpx.MAX_GPX_BYTES
 import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.plan.PlannedSeries
@@ -24,7 +25,7 @@ import kotlinx.coroutines.test.runTest
 
 class DiaryControllerTest {
     private val gateway = InMemoryGateway()
-    private val controller = DiaryController(gateway, language = { Language.RUSSIAN })
+    private val controller = DiaryController(gateway, language = { Language.RUSSIAN }, unit = { DistanceUnit.KILOMETERS })
 
     @Test
     fun parsedWorkoutIsSavedOnlyAfterConfirmation() = runTest {

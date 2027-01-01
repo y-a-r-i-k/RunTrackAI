@@ -1,5 +1,6 @@
 package com.runtrack.domain.goal
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import kotlin.test.Test
@@ -71,11 +72,37 @@ class GoalTest {
 
     @Test
     fun readsGoalFromText() {
-        assertEquals(Goal(GoalPeriod.WEEK, 30_500), Goal.fromKilometers(GoalPeriod.WEEK, " 30,5 "))
-        assertEquals(Goal(GoalPeriod.WEEK, 1_000), Goal.fromKilometers(GoalPeriod.WEEK, "1"))
-        assertEquals(Goal(GoalPeriod.WEEK, 1_000_000), Goal.fromKilometers(GoalPeriod.WEEK, "1000"))
+        assertEquals(Goal(GoalPeriod.WEEK, 30_500), Goal.fromText(GoalPeriod.WEEK, " 30,5 ", DistanceUnit.KILOMETERS))
+        assertEquals(Goal(GoalPeriod.WEEK, 1_000), Goal.fromText(GoalPeriod.WEEK, "1", DistanceUnit.KILOMETERS))
+        assertEquals(Goal(GoalPeriod.WEEK, 1_000_000), Goal.fromText(GoalPeriod.WEEK, "1000", DistanceUnit.KILOMETERS))
         listOf("", "0", "0.999", "1000.001", "9999", "-5", "много", "<b>5</b>").forEach {
-            assertNull(Goal.fromKilometers(GoalPeriod.WEEK, it), it)
+            assertNull(Goal.fromText(GoalPeriod.WEEK, it, DistanceUnit.KILOMETERS), it)
+        }
+    }
+
+    @Test
+    fun readsGoalInMiles() {
+        fun goal(text: String) = Goal.fromText(GoalPeriod.WEEK, text, DistanceUnit.MILES)
+
+        assertEquals(1..621, Goal.limits(DistanceUnit.MILES))
+        assertEquals(1..1_000, Goal.limits(DistanceUnit.KILOMETERS))
+        assertEquals(32_187, goal("20")?.distanceMeters)
+        assertEquals(1_609, goal("1")?.distanceMeters)
+        assertEquals(999_403, goal("621")?.distanceMeters)
+        listOf("0.99", "621.1", "1000").forEach { assertNull(goal(it), it) }
+    }
+
+    /** Метры округлены, поэтому здесь легко ошибиться в обе стороны: «19,9 из 20» у выполненной цели или «20 из 20» за метр до неё. */
+    @Test
+    fun wholeGoalIsShownOnlyWhenReached() {
+        DistanceUnit.entries.forEach { unit ->
+            for (count in Goal.limits(unit)) {
+                val target = unit.toMeters(count * 1_000L)
+                fun shown(done: Long) = GoalProgress(GoalPeriod.WEEK, today..today, done, target.toInt()).shownDone(unit)
+
+                assertEquals(count * 1_000L, shown(target), "$count $unit")
+                assertEquals(count * 1_000L - 100, shown(target - 1), "$count $unit")
+            }
         }
     }
 

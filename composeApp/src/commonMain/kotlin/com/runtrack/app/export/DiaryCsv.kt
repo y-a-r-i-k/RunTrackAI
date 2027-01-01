@@ -1,12 +1,14 @@
 package com.runtrack.app.export
 
 import com.runtrack.app.describe
+import com.runtrack.app.distanceLabel
 import com.runtrack.app.formatDuration
 import com.runtrack.app.i18n.Strings
+import com.runtrack.app.paceLabel
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
-import com.runtrack.domain.model.paceSecPerKm
-import com.runtrack.i18n.formatKilometers
+import com.runtrack.domain.model.paceSec
+import com.runtrack.i18n.formatExactDistance
 
 /** Невидимый знак в начале файла. Без него Excel принимает UTF-8 за старую кодировку и портит буквы. */
 private const val BYTE_ORDER_MARK = "\uFEFF"
@@ -19,9 +21,9 @@ internal fun Strings.diaryCsv(workouts: List<Workout>): String {
     val header = listOf(
         date,
         typeLabel,
-        distanceKm,
+        distanceLabel(),
         time,
-        "$pace, $minutesPerKilometer",
+        paceLabel(),
         "$feeling, 1–5",
         segmentsLabel,
         planLabel,
@@ -31,9 +33,9 @@ internal fun Strings.diaryCsv(workouts: List<Workout>): String {
             // Год-месяц-день Excel понимает в любой стране, а 03/04/2026 прочитал бы по-разному
             workout.date.toString(),
             workoutType(workout.type),
-            language.formatKilometers(workout.distanceMeters.toLong()),
-            spreadsheetTime(workout.durationSec),
-            spreadsheetTime(workout.paceSecPerKm),
+            language.formatExactDistance(workout.distanceMeters.toLong(), unit),
+            spreadsheetTime(workout.durationSec.toLong()),
+            spreadsheetTime(workout.paceSec(unit)),
             workout.feeling?.toString().orEmpty(),
             workout.segments.joinToString("; ") { describeWithReps(it) },
             workout.plan?.title.orEmpty(),
@@ -47,7 +49,7 @@ internal fun Strings.diaryCsv(workouts: List<Workout>): String {
 }
 
 /** Часы пишем всегда: «5:30» Excel понял бы как пять с половиной часов. */
-private fun spreadsheetTime(totalSec: Int): String {
+private fun spreadsheetTime(totalSec: Long): String {
     val minutes = (totalSec / 60 % 60).toString().padStart(2, '0')
     val seconds = (totalSec % 60).toString().padStart(2, '0')
     return "${totalSec / 3600}:$minutes:$seconds"

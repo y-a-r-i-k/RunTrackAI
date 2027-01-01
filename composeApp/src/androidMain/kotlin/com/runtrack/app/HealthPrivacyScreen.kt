@@ -22,7 +22,7 @@ import com.runtrack.app.i18n.stringsFor
 @Composable
 fun HealthPrivacyScreen(onClose: () -> Unit) {
     val storage = rememberSettingsStorage()
-    val strings = stringsFor(storage.loadLanguage(LocalLocale.current.language))
+    val strings = stringsFor(storage.loadLanguage(LocalLocale.current.language), storage.loadUnit())
     RunTrackTheme(storage.loadAppearance()) {
         Scaffold(
             Modifier.fillMaxSize(),

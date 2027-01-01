@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,7 +10,7 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object SpanishStrings : Strings {
+internal class SpanishStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.SPANISH
     override val community = SpanishCommunityStrings
 
@@ -48,6 +49,11 @@ internal object SpanishStrings : Strings {
     override val mainColorHint = "Los demás colores se adaptarán a él."
     override val anyHue = "Cualquier tono"
     override val account = "Cuenta"
+    override val unitLabel = "Unidades de distancia"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Kilómetros"
+        DistanceUnit.MILES -> "Millas"
+    }
 
     override val howWasRun = "¿Qué tal la carrera?"
     override fun phrasePlaceholder(run: String, series: String) = "$run o $series"
@@ -75,7 +81,7 @@ internal object SpanishStrings : Strings {
     override val noWorkouts = "Aún no hay entrenamientos. ¡Anota el primero!"
     override val editWorkout = "Editar entrenamiento"
     override val checkDraft = "Comprueba que todo esté bien"
-    override val distanceKm = "Distancia, km"
+    override val distance = "Distancia"
     override val time = "Tiempo"
     override val date = "Fecha"
     override val feeling = "Sensaciones"
@@ -89,10 +95,10 @@ internal object SpanishStrings : Strings {
     override val recordWithoutPlan = "Anotar sin plan"
 
     override val kilometers = "km"
+    override val miles = "mi"
     override val meters = "m"
     override val minutes = "min"
     override val hours = "h"
-    override val minutesPerKilometer = "min/km"
 
     override fun distanceInTime(distance: String, time: String) = "$distance en $time"
     override fun seriesInTime(series: String, time: String) = "$series en $time"
@@ -190,7 +196,7 @@ internal object SpanishStrings : Strings {
     override fun plan(title: String) = "Plan: $title"
     override fun beyondPlan(series: String) = "Fuera del plan: $series"
     override fun byPlan(series: String) = "Previsto: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done de $planned hechas"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: $done de $planned hechas"
     override fun averageRep(time: String, pace: String) = "Media $time, ritmo $pace"
     override fun paceHeld(usual: String) =
         "El ritmo no bajó: todas las repeticiones estuvieron cerca de tu tiempo habitual de $usual o fueron más rápidas"
@@ -214,8 +220,8 @@ internal object SpanishStrings : Strings {
     override val week = "Semana"
     override val showCalculation = "Mostrar el cálculo"
     override val tapNumberHint = "Toca un número subrayado para ver la fórmula y los entrenamientos de los que sale."
-    override val volumeByWeek = "Volumen semanal, km"
-    override val paceByWeek = "Ritmo, min/km (más arriba es más rápido)"
+    override val volumeByWeek get() = "Volumen semanal, $distanceUnit"
+    override val paceByWeek get() = "Ritmo, $paceUnit (más arriba es más rápido)"
     override val noData = "sin datos"
 
     override val nothingToCompareYet = "aún no hay con qué comparar"
@@ -237,8 +243,12 @@ internal object SpanishStrings : Strings {
     override val collapse = "Contraer"
     override fun showAll(count: Int) = "Mostrar todos: $count"
     override val paceUnchanged = "Mismo ritmo"
-    override fun paceFasterPerKm(difference: String) = "Ritmo $difference por kilómetro más rápido"
-    override fun paceSlowerPerKm(difference: String) = "Ritmo $difference por kilómetro más lento"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "por kilómetro"
+        DistanceUnit.MILES -> "por milla"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Ritmo $difference $perUnit más rápido"
+    override fun paceSlowerPerUnit(difference: String) = "Ritmo $difference $perUnit más lento"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -273,7 +283,7 @@ internal object SpanishStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done de $target"
     override fun goalLeft(distance: String) = "faltan $distance"
     override val goalReached = "Objetivo cumplido"
-    override fun goalLimits(min: Int, max: Int) = "De $min a $max km"
+    override fun goalLimits(min: Int, max: Int) = "De $min a $max $distanceUnit"
     override val personalRecords = "Récords personales"
     override val longestRun = "Carrera más larga"
     override val bestWeek = "Mejor semana"
@@ -296,10 +306,15 @@ internal object SpanishStrings : Strings {
     override val differenceFormula = "Ahora − antes"
     override fun roundedInStatistics(value: String) = "En las estadísticas se redondea a $value."
     override fun roundedToMinutes(value: String) = "En las estadísticas se redondea a minutos: $value."
-    override val paceIsNotAveraged = "Sumamos tiempo y distancia, no ritmos: si no, 1 km influiría en la media tanto como 30 km."
+    override val paceIsNotAveraged get() = "Sumamos tiempo y distancia, no ritmos: si no, 1 $distanceUnit influiría en la media tanto como 30 $distanceUnit."
     override val secondsDropped = "Se descartan las fracciones de segundo."
+    override val milesRounded =
+        "Las millas se calculan a partir de metros y se redondean, así que la última cifra puede variar un poco."
     override val percentsRounded = "Los porcentajes se redondean a enteros."
-    override val minusMeansFaster = "El signo menos significa más rápido: cada kilómetro lleva menos tiempo."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "El signo menos significa más rápido: cada kilómetro lleva menos tiempo."
+        DistanceUnit.MILES -> "El signo menos significa más rápido: cada milla lleva menos tiempo."
+    }
     override val samePeriodLength = "Ambos periodos duran lo mismo y terminan el mismo día de la semana."
 
     override val invalidEmail = "Revisa el correo"
@@ -366,7 +381,7 @@ internal object SpanishStrings : Strings {
     override val gpxWrongDate = "La fecha de la carrera en el archivo es incorrecta"
     override val gpxTooLong = "La grabación dura más de dos días"
     override val gpxNoMovement = "No hay movimiento en el archivo"
-    override val gpxTooFar = "La distancia supera los 500 km"
+    override fun gpxTooFar(limit: String) = "La distancia supera los $limit"
     override val gpxTooFast = "Demasiado rápido para correr. Comprueba que el archivo contiene una carrera"
 
     override val typeLabel = "Tipo"

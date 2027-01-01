@@ -27,7 +27,8 @@ import com.runtrack.domain.goal.GoalProgress
 import com.runtrack.domain.goal.goalProgress
 import com.runtrack.domain.model.Workout
 import com.runtrack.goals.GoalsState
-import com.runtrack.i18n.formatKilometers
+import com.runtrack.i18n.formatExactDistance
+import com.runtrack.i18n.formatThousandths
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
@@ -77,8 +78,8 @@ internal fun GoalCards(workouts: List<Workout>, state: GoalsState, actions: Goal
 private fun GoalCard(progress: GoalProgress, onEdit: (() -> Unit)?) {
     val target = progress.targetMeters
     val percent = progress.percent
-    // Округляем вниз до 100 м: «30 из 30» должно появиться только при выполненной цели
-    val done = progress.doneMeters / 100 * 100
+    val unit = strings.unit
+    val done = progress.shownDone(unit)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,14 +90,14 @@ private fun GoalCard(progress: GoalProgress, onEdit: (() -> Unit)?) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (target == null || percent == null) {
-                Text(exactDistance(done), style = MaterialTheme.typography.headlineSmall)
+                Text(withUnit(done), style = MaterialTheme.typography.headlineSmall)
             } else {
                 Text(
-                    strings.doneOf(strings.language.formatKilometers(done), exactDistance(target.toLong())),
+                    strings.doneOf(strings.language.formatThousandths(done), withUnit(unit.toThousandths(target.toLong()))),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 LinearProgressIndicator(progress = { (percent / 100f).coerceAtMost(1f) }, modifier = Modifier.fillMaxWidth())
-                val result = if (progress.isReached) strings.goalReached else strings.goalLeft(exactDistance(target - done))
+                val result = if (progress.isReached) strings.goalReached else strings.goalLeft(withUnit(unit.toThousandths(target.toLong()) - done))
                 Text("$percent% · $result")
             }
             onEdit?.let { TextButton(onClick = it) { Text(if (target == null) strings.setGoal else strings.edit) } }
@@ -105,13 +106,16 @@ private fun GoalCard(progress: GoalProgress, onEdit: (() -> Unit)?) {
 }
 
 @Composable
-private fun exactDistance(meters: Long): String = "${strings.language.formatKilometers(meters)} ${strings.kilometers}"
+private fun withUnit(thousandths: Long): String = "${strings.language.formatThousandths(thousandths)} ${strings.distanceUnit}"
 
 @Composable
 private fun GoalDialog(period: GoalPeriod, current: Goal?, state: GoalsState, actions: GoalActions, onClose: () -> Unit) {
-    val language = strings.language
-    var text by rememberSaveable { mutableStateOf(current?.let { language.formatKilometers(it.distanceMeters.toLong()) }.orEmpty()) }
-    val goal = Goal.fromKilometers(period, text)
+    val unit = strings.unit
+    val currentText = current?.let { strings.language.formatExactDistance(it.distanceMeters.toLong(), unit) }.orEmpty()
+    var text by rememberSaveable { mutableStateOf(currentText) }
+    // Поле не трогали, значит цель прежняя: пересчёт в мили и обратно сдвинул бы её на метр
+    val goal = if (current != null && text == currentText) current else Goal.fromText(period, text, unit)
+    val limits = Goal.limits(unit)
     val error = state.error
 
     AlertDialog(
@@ -122,8 +126,8 @@ private fun GoalDialog(period: GoalPeriod, current: Goal?, state: GoalsState, ac
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(MAX_GOAL_LENGTH) },
-                    label = { Text(strings.distanceKm) },
-                    supportingText = { Text(strings.goalLimits(Goal.MIN_KILOMETERS, Goal.MAX_KILOMETERS)) },
+                    label = { Text(strings.distanceLabel()) },
+                    supportingText = { Text(strings.goalLimits(limits.first, limits.last)) },
                     // Пустое поле ещё не ошибка: человек просто не начал вводить
                     isError = goal == null && text.isNotEmpty(),
                     singleLine = true,

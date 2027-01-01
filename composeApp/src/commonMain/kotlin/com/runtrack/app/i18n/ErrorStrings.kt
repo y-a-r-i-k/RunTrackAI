@@ -73,6 +73,6 @@ internal interface ErrorStrings {
     val gpxWrongDate: String
     val gpxTooLong: String
     val gpxNoMovement: String
-    val gpxTooFar: String
+    fun gpxTooFar(limit: String): String
     val gpxTooFast: String
 }

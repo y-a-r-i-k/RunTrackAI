@@ -1,6 +1,7 @@
 package com.runtrack.domain.statistics
 
 import com.runtrack.domain.ai.workoutFromSegments
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -22,7 +23,7 @@ class WorkoutComparisonTest {
         ).single()
 
         assertEquals(listOf("2026-12-29", "2026-12-15", "2026-12-01"), result.attempts.map { it.date.toString() })
-        assertEquals(-30, result.paceDifferenceSec)
+        assertEquals(-30, result.paceDifferenceSec(DistanceUnit.KILOMETERS))
         assertEquals(Change.BETTER, result.speed)
         assertEquals(Change.BETTER, result.feeling)
     }
@@ -40,7 +41,7 @@ class WorkoutComparisonTest {
         // Времени ушло больше, но и пробежали больше: темп тот же, 6:00
         val result = compare(run("2026-12-01"), run("2026-12-29", meters = 10_300, seconds = 3_708)).single()
 
-        assertEquals(0, result.paceDifferenceSec)
+        assertEquals(0, result.paceDifferenceSec(DistanceUnit.KILOMETERS))
         assertEquals(Change.SAME, result.speed)
     }
 
@@ -78,8 +79,8 @@ class WorkoutComparisonTest {
 
         assertEquals(180, result.before.runningSec)
         assertEquals(168, result.now.runningSec)
-        assertEquals(150, result.before.runningPaceSecPerKm)
-        assertEquals(140, result.now.runningPaceSecPerKm)
+        assertEquals(150, result.before.runningPaceSec(DistanceUnit.KILOMETERS))
+        assertEquals(140, result.now.runningPaceSec(DistanceUnit.KILOMETERS))
         assertEquals(Change.BETTER, result.speed)
     }
 

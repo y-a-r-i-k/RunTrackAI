@@ -1,7 +1,9 @@
 package com.runtrack.domain.statistics
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
+import com.runtrack.domain.model.paceSec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -32,7 +34,7 @@ class TrainingStatisticsTest {
     fun keepsWeekWholeAcrossNewYear() {
         val workouts = listOf(run("2026-12-31", meters = 5_000), run("2027-01-01", meters = 4_000))
 
-        val week = trainingStatistics(workouts, LocalDate(2027, 1, 3), StatisticsPeriod.MONTH).weeks.last()
+        val week = trainingStatistics(workouts, LocalDate(2027, 1, 3), StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS).weeks.last()
 
         assertEquals(LocalDate(2026, 12, 28), week.monday)
         assertEquals(9_000, week.totals.distanceMeters)
@@ -43,13 +45,13 @@ class TrainingStatisticsTest {
         val result = statistics(run("2026-12-06"), run("2026-12-31"))
 
         assertEquals(0, result.totals.workoutCount)
-        assertNull(result.totals.paceSecPerKm)
+        assertNull(result.totals.paceSec)
     }
 
     @Test
     fun returnsRequestedNumberOfWeeksEvenWithoutWorkouts() {
         StatisticsPeriod.entries.forEach { period ->
-            assertEquals(period.weeks, trainingStatistics(emptyList(), today, period).weeks.size)
+            assertEquals(period.weeks, trainingStatistics(emptyList(), today, period, DistanceUnit.KILOMETERS).weeks.size)
         }
     }
 
@@ -61,7 +63,7 @@ class TrainingStatisticsTest {
             run("2026-12-29", meters = 9_000, seconds = 2_700),
         )
 
-        assertEquals(330, result.totals.paceSecPerKm)
+        assertEquals(330, result.totals.paceSec)
     }
 
     @Test
@@ -70,9 +72,9 @@ class TrainingStatisticsTest {
 
         val withRun = statistics(intervals, run("2026-12-29", meters = 10_000, seconds = 3_300))
         assertEquals(11_200, withRun.totals.distanceMeters)
-        assertEquals(330, withRun.totals.paceSecPerKm)
+        assertEquals(330, withRun.totals.paceSec)
 
-        assertNull(statistics(intervals).totals.paceSecPerKm)
+        assertNull(statistics(intervals).totals.paceSec)
     }
 
     @Test
@@ -84,7 +86,7 @@ class TrainingStatisticsTest {
             run("2026-12-03", meters = 50_000, seconds = 20_000),
         )
 
-        assertEquals(Trend(distancePercent = 20, paceSecPerKm = -20), result.trend)
+        assertEquals(Trend(distancePercent = 20, paceSec = -20), result.trend)
     }
 
     @Test
@@ -94,21 +96,33 @@ class TrainingStatisticsTest {
 
     @Test
     fun showsFullDropWhenCurrentPeriodIsEmpty() {
-        assertEquals(Trend(distancePercent = -100, paceSecPerKm = null), statistics(run("2026-12-01")).trend)
+        assertEquals(Trend(distancePercent = -100, paceSec = null), statistics(run("2026-12-01")).trend)
+    }
+
+    @Test
+    fun milesChangeOnlyPace() {
+        val workouts = listOf(run("2026-12-01"), run("2026-12-29"))
+        val kilometers = trainingStatistics(workouts, today, StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS)
+        val miles = trainingStatistics(workouts, today, StatisticsPeriod.MONTH, DistanceUnit.MILES)
+
+        assertEquals(kilometers.totals.distanceMeters, miles.totals.distanceMeters)
+        assertEquals(kilometers.trend.distancePercent, miles.trend.distancePercent)
+        val pace = miles.totals.paceSec
+        assertEquals(miles.totals.workouts.single().paceSec(DistanceUnit.MILES), pace)
     }
 
     @Test
     fun doesNotOverflowOnHugeTotals() {
         val workouts = List(3_000) { run("2026-12-28", meters = 1_000_000, seconds = 2_592_000) }
 
-        val totals = trainingStatistics(workouts, today, StatisticsPeriod.MONTH).totals
+        val totals = trainingStatistics(workouts, today, StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS).totals
 
         assertEquals(3_000_000_000, totals.distanceMeters)
-        assertEquals(2_592, totals.paceSecPerKm)
+        assertEquals(2_592, totals.paceSec)
     }
 
     private fun statistics(vararg workouts: Workout) =
-        trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH)
+        trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS)
 
     private fun run(date: String, meters: Int = 5_000, seconds: Int = 1_500, type: WorkoutType = WorkoutType.EASY) =
         Workout("run", LocalDate.parse(date), type, meters, seconds)

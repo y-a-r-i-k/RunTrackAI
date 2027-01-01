@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,7 +10,7 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object RussianStrings : Strings {
+internal class RussianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.RUSSIAN
     override val community = RussianCommunityStrings
 
@@ -48,6 +49,11 @@ internal object RussianStrings : Strings {
     override val mainColorHint = "Остальные цвета подстроятся под него."
     override val anyHue = "Любой оттенок"
     override val account = "Аккаунт"
+    override val unitLabel = "Единицы расстояния"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Километры"
+        DistanceUnit.MILES -> "Мили"
+    }
 
     override val howWasRun = "Как побегали?"
     override fun phrasePlaceholder(run: String, series: String) = "$run или $series"
@@ -75,7 +81,7 @@ internal object RussianStrings : Strings {
     override val noWorkouts = "Пока нет ни одной тренировки. Запишите первую!"
     override val editWorkout = "Изменить тренировку"
     override val checkDraft = "Проверьте, всё ли верно"
-    override val distanceKm = "Дистанция, км"
+    override val distance = "Дистанция"
     override val time = "Время"
     override val date = "Дата"
     override val feeling = "Самочувствие"
@@ -89,10 +95,10 @@ internal object RussianStrings : Strings {
     override val recordWithoutPlan = "Записать без плана"
 
     override val kilometers = "км"
+    override val miles = "ми"
     override val meters = "м"
     override val minutes = "мин"
     override val hours = "ч"
-    override val minutesPerKilometer = "мин/км"
 
     override fun distanceInTime(distance: String, time: String) = "$distance за $time"
     override fun seriesInTime(series: String, time: String) = "$series по $time"
@@ -190,7 +196,7 @@ internal object RussianStrings : Strings {
     override fun plan(title: String) = "План: $title"
     override fun beyondPlan(series: String) = "Сверх плана: $series"
     override fun byPlan(series: String) = "По плану: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters м: сделано $done из $planned"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: сделано $done из $planned"
     override fun averageRep(time: String, pace: String) = "В среднем $time, темп $pace"
     override fun paceHeld(usual: String) = "Темп не просел: все отрезки близко к обычному времени $usual или быстрее"
     override fun paceDropped(reps: List<Int>, usual: String) =
@@ -212,8 +218,8 @@ internal object RussianStrings : Strings {
     override val week = "Неделя"
     override val showCalculation = "Показать расчёт"
     override val tapNumberHint = "Нажмите на подчёркнутое число, чтобы увидеть формулу и тренировки, из которых оно получено."
-    override val volumeByWeek = "Объём по неделям, км"
-    override val paceByWeek = "Темп, мин/км (выше значит быстрее)"
+    override val volumeByWeek get() = "Объём по неделям, $distanceUnit"
+    override val paceByWeek get() = "Темп, $paceUnit (выше значит быстрее)"
     override val noData = "нет данных"
 
     override val nothingToCompareYet = "сравнить пока не с чем"
@@ -235,8 +241,12 @@ internal object RussianStrings : Strings {
     override val collapse = "Свернуть"
     override fun showAll(count: Int) = "Показать все: $count"
     override val paceUnchanged = "Темп тот же"
-    override fun paceFasterPerKm(difference: String) = "Темп быстрее на $difference на километр"
-    override fun paceSlowerPerKm(difference: String) = "Темп медленнее на $difference на километр"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "на километр"
+        DistanceUnit.MILES -> "на милю"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Темп быстрее на $difference $perUnit"
+    override fun paceSlowerPerUnit(difference: String) = "Темп медленнее на $difference $perUnit"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -271,7 +281,7 @@ internal object RussianStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done из $target"
     override fun goalLeft(distance: String) = "осталось $distance"
     override val goalReached = "Цель выполнена"
-    override fun goalLimits(min: Int, max: Int) = "От $min до $max км"
+    override fun goalLimits(min: Int, max: Int) = "От $min до $max $distanceUnit"
     override val personalRecords = "Личные рекорды"
     override val longestRun = "Самая длинная пробежка"
     override val bestWeek = "Лучшая неделя"
@@ -294,10 +304,15 @@ internal object RussianStrings : Strings {
     override val differenceFormula = "Стало − было"
     override fun roundedInStatistics(value: String) = "В статистике округлено до $value."
     override fun roundedToMinutes(value: String) = "В статистике округлено до минут: $value."
-    override val paceIsNotAveraged = "Складываем время и дистанцию, а не темпы: иначе 1 км влиял бы на средний так же, как 30 км."
+    override val paceIsNotAveraged get() = "Складываем время и дистанцию, а не темпы: иначе 1 $distanceUnit влиял бы на средний так же, как 30 $distanceUnit."
     override val secondsDropped = "Доли секунды отбрасываем."
+    override val milesRounded =
+        "Мили пересчитаны из метров и округлены, поэтому последняя цифра может немного не сойтись."
     override val percentsRounded = "Проценты округляем до целых."
-    override val minusMeansFaster = "Минус значит быстрее: на километр уходит меньше времени."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Минус значит быстрее: на километр уходит меньше времени."
+        DistanceUnit.MILES -> "Минус значит быстрее: на милю уходит меньше времени."
+    }
     override val samePeriodLength = "Оба периода одной длины и заканчиваются в один и тот же день недели."
 
     override val invalidEmail = "Проверьте адрес почты"
@@ -363,7 +378,7 @@ internal object RussianStrings : Strings {
     override val gpxWrongDate = "В файле неверная дата пробежки"
     override val gpxTooLong = "Запись длиннее двух суток"
     override val gpxNoMovement = "В файле нет движения"
-    override val gpxTooFar = "Дистанция больше 500 км"
+    override fun gpxTooFar(limit: String) = "Дистанция больше $limit"
     override val gpxTooFast = "Слишком быстро для бега. Проверьте, что в файле пробежка"
 
     override val typeLabel = "Тип"

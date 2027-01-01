@@ -24,12 +24,12 @@ private const val BOTTOM = 182
 private const val MAX_DATES = 6
 
 internal fun Strings.distanceSvg(weeks: List<WeekStatistics>): String {
-    val axis = distanceAxis(weeks.maxOf { it.totals.distanceMeters })
+    val axis = distanceAxis(weeks.maxOf { unit.toThousandths(it.totals.distanceMeters) })
     val plot = SvgPlot(weeks.size, axis::fraction)
     val barWidth = minOf(plot.weekWidth * 0.7f, 24f)
     val bars = weeks.withIndex().filter { it.value.totals.distanceMeters > 0 }.joinToString("") { (index, week) ->
         val meters = week.totals.distanceMeters
-        val top = plot.y(meters)
+        val top = plot.y(unit.toThousandths(meters))
         val hint = "${dates(week)}: ${formatDistance(meters)}"
         "<rect class=\"data\" x=\"${svg(plot.centerX(index) - barWidth / 2)}\" y=\"${svg(top)}\" width=\"${svg(barWidth)}\" " +
             "height=\"${svg(BOTTOM - top)}\"><title>${escapeHtml(hint)}</title></rect>"
@@ -39,17 +39,17 @@ internal fun Strings.distanceSvg(weeks: List<WeekStatistics>): String {
 
 /** Быстрый темп это меньшее число, поэтому ось перевёрнута, как и на экране. */
 internal fun Strings.paceSvg(weeks: List<WeekStatistics>): String {
-    val axis = paceAxis(weeks.mapNotNull { it.totals.paceSecPerKm })
+    val axis = paceAxis(weeks.mapNotNull { it.totals.paceSec })
     val plot = SvgPlot(weeks.size) { 1 - axis.fraction(it) }
     // Через неделю без данных линию не ведём: темпа там не было
     val lines = weeks.zipWithNext().withIndex().joinToString("") { (index, pair) ->
-        val from = pair.first.totals.paceSecPerKm
-        val to = pair.second.totals.paceSecPerKm
+        val from = pair.first.totals.paceSec
+        val to = pair.second.totals.paceSec
         if (from == null || to == null) "" else svgLine("line", plot.centerX(index), plot.y(from), plot.centerX(index + 1), plot.y(to))
     }
     val points = weeks.withIndex().joinToString("") { (index, week) ->
-        val pace = week.totals.paceSecPerKm ?: return@joinToString ""
-        val hint = "${dates(week)}: ${formatPace(pace)} $minutesPerKilometer"
+        val pace = week.totals.paceSec ?: return@joinToString ""
+        val hint = "${dates(week)}: ${formatPace(pace)} $paceUnit"
         "<circle class=\"data\" cx=\"${svg(plot.centerX(index))}\" cy=\"${svg(plot.y(pace))}\" r=\"4\"><title>${escapeHtml(hint)}</title></circle>"
     }
     return svgChart(paceByWeek, weeks, axis, plot, tickLabel = ::formatPace, data = lines + points)

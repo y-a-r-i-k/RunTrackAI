@@ -11,6 +11,7 @@ import com.runtrack.domain.integration.RecordedRun
 import com.runtrack.domain.integration.SourceProblem
 import com.runtrack.domain.integration.SourceResult
 import com.runtrack.domain.integration.WorkoutSource
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.error.AppError
@@ -30,7 +31,7 @@ import kotlinx.datetime.TimeZone
 class SourceImportControllerTest {
     private val now = Instant.parse("2026-12-31T12:00:00Z")
     private val gateway = Server()
-    private val diary = DiaryController(gateway, language = { Language.RUSSIAN }, timeZone = TimeZone.UTC)
+    private val diary = DiaryController(gateway, language = { Language.RUSSIAN }, unit = { DistanceUnit.KILOMETERS }, timeZone = TimeZone.UTC)
     private val source = Phone()
     private val controller = SourceImportController(source, diary, "runner@example.com", TimeZone.UTC, now = { now })
 
