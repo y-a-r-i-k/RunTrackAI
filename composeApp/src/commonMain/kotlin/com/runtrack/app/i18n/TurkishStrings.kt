@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -231,6 +232,25 @@ internal object TurkishStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Hedefler ve rekorlar"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Haftalık hedef"
+        GoalPeriod.MONTH -> "Aylık hedef"
+    }
+    override val setGoal = "Hedef belirle"
+    override val removeGoal = "Hedefi kaldır"
+    override fun doneOf(done: String, target: String) = "$done / $target"
+    override fun goalLeft(distance: String) = "kalan: $distance"
+    override val goalReached = "Hedefe ulaşıldı"
+    override fun goalLimits(min: Int, max: Int) = "$min ile $max km arası"
+    override val personalRecords = "Kişisel rekorlar"
+    override val longestRun = "En uzun koşu"
+    override val bestWeek = "En iyi hafta"
+    override val bestMonth = "En iyi ay"
+    override val noRecords = "Rekorların ilk koşundan sonra burada görünecek."
+    override val recordRules =
+        "En iyi süreler, neredeyse aynı mesafedeki koşulardan (en fazla %1 daha kısa veya %5 daha uzun) ve tek tek tekrarlardan alınır. Tekrarları girilmemiş interval antrenmanları sayılmaz, çünkü sürelerine dinlenme de dahildir."
+
     override val whereFrom = "Bu sayı nereden geliyor"
     override val after = "Şimdi"
     override val before = "Önce"
@@ -338,4 +358,14 @@ internal object TurkishStrings : Strings {
     override val gpxNoMovement = "Dosyada hareket yok"
     override val gpxTooFar = "Mesafe 500 km’den fazla"
     override val gpxTooFast = "Koşu için fazla hızlı. Dosyada bir koşu olduğunu kontrol edin"
+
+    override val typeLabel = "Tür"
+    override val segmentsLabel = "Tekrarlar"
+    override val planLabel = "Plan"
+    override val exportDiary = "Günlüğü CSV olarak indir"
+    override val downloadReport = "Raporu indir"
+    override val reportTitle = "Antrenman raporu"
+    override val reportPrintHint = "PDF almak için tarayıcıda Yazdır’ı açın ve PDF olarak kaydetmeyi seçin."
+    override val fileNotSaved = "Dosya kaydedilmedi"
+    override val tryAgain = "Lütfen tekrar deneyin."
 }

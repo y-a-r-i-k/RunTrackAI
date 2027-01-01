@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -232,6 +233,25 @@ internal object UkrainianStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Цілі та рекорди"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Ціль на тиждень"
+        GoalPeriod.MONTH -> "Ціль на місяць"
+    }
+    override val setGoal = "Поставити ціль"
+    override val removeGoal = "Прибрати ціль"
+    override fun doneOf(done: String, target: String) = "$done із $target"
+    override fun goalLeft(distance: String) = "залишилося $distance"
+    override val goalReached = "Ціль досягнуто"
+    override fun goalLimits(min: Int, max: Int) = "Від $min до $max км"
+    override val personalRecords = "Особисті рекорди"
+    override val longestRun = "Найдовша пробіжка"
+    override val bestWeek = "Найкращий тиждень"
+    override val bestMonth = "Найкращий місяць"
+    override val noRecords = "Рекорди з'являться тут після першої пробіжки."
+    override val recordRules =
+        "Найкращий час беремо з пробіжок майже такої самої дистанції (коротших не більше ніж на 1%, довших не більше ніж на 5%) та з окремих відрізків. Інтервали, записані без відрізків, не враховуємо: у їхній час входить відпочинок."
+
     override val whereFrom = "Звідки число"
     override val after = "Стало"
     override val before = "Було"
@@ -337,4 +357,14 @@ internal object UkrainianStrings : Strings {
     override val gpxNoMovement = "У файлі немає руху"
     override val gpxTooFar = "Дистанція понад 500 км"
     override val gpxTooFast = "Надто швидко для бігу. Перевірте, що у файлі пробіжка"
+
+    override val typeLabel = "Тип"
+    override val segmentsLabel = "Відрізки"
+    override val planLabel = "План"
+    override val exportDiary = "Завантажити щоденник у CSV"
+    override val downloadReport = "Завантажити звіт"
+    override val reportTitle = "Звіт про тренування"
+    override val reportPrintHint = "Щоб отримати PDF, відкрийте друк у браузері та виберіть збереження в PDF."
+    override val fileNotSaved = "Файл не збережено"
+    override val tryAgain = "Спробуйте ще раз."
 }

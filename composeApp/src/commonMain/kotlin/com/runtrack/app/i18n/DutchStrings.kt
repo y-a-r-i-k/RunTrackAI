@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -234,6 +235,25 @@ internal object DutchStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Doelen en records"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Weekdoel"
+        GoalPeriod.MONTH -> "Maanddoel"
+    }
+    override val setGoal = "Doel instellen"
+    override val removeGoal = "Doel verwijderen"
+    override fun doneOf(done: String, target: String) = "$done van $target"
+    override fun goalLeft(distance: String) = "nog $distance"
+    override val goalReached = "Doel gehaald"
+    override fun goalLimits(min: Int, max: Int) = "Van $min tot $max km"
+    override val personalRecords = "Persoonlijke records"
+    override val longestRun = "Langste loop"
+    override val bestWeek = "Beste week"
+    override val bestMonth = "Beste maand"
+    override val noRecords = "Je records verschijnen hier na je eerste loop."
+    override val recordRules =
+        "Beste tijden komen uit lopen van bijna dezelfde afstand (hooguit 1% korter of 5% langer) en uit losse herhalingen. Intervallen zonder herhalingen tellen niet mee, omdat hun tijd ook de rust bevat."
+
     override val whereFrom = "Waar dit getal vandaan komt"
     override val after = "Nu"
     override val before = "Eerder"
@@ -341,4 +361,14 @@ internal object DutchStrings : Strings {
     override val gpxNoMovement = "Er is geen beweging in het bestand"
     override val gpxTooFar = "De afstand is meer dan 500 km"
     override val gpxTooFast = "Te snel voor hardlopen. Controleer of het bestand een loop bevat"
+
+    override val typeLabel = "Soort"
+    override val segmentsLabel = "Intervallen"
+    override val planLabel = "Plan"
+    override val exportDiary = "Dagboek als CSV downloaden"
+    override val downloadReport = "Rapport downloaden"
+    override val reportTitle = "Trainingsrapport"
+    override val reportPrintHint = "Open Afdrukken in de browser en kies opslaan als pdf om een pdf te krijgen."
+    override val fileNotSaved = "Het bestand is niet opgeslagen"
+    override val tryAgain = "Probeer het opnieuw."
 }

@@ -1,5 +1,6 @@
 package com.runtrack.app.i18n
 
+import com.runtrack.domain.goal.GoalPeriod
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -234,6 +235,25 @@ internal object IndonesianStrings : Strings {
         }
     }
 
+    override val goalsAndRecords = "Target dan rekor"
+    override fun goalTitle(period: GoalPeriod) = when (period) {
+        GoalPeriod.WEEK -> "Target mingguan"
+        GoalPeriod.MONTH -> "Target bulanan"
+    }
+    override val setGoal = "Tetapkan target"
+    override val removeGoal = "Hapus target"
+    override fun doneOf(done: String, target: String) = "$done dari $target"
+    override fun goalLeft(distance: String) = "sisa $distance"
+    override val goalReached = "Target tercapai"
+    override fun goalLimits(min: Int, max: Int) = "Dari $min sampai $max km"
+    override val personalRecords = "Rekor pribadi"
+    override val longestRun = "Lari terjauh"
+    override val bestWeek = "Minggu terbaik"
+    override val bestMonth = "Bulan terbaik"
+    override val noRecords = "Rekormu akan muncul di sini setelah lari pertama."
+    override val recordRules =
+        "Waktu terbaik diambil dari lari dengan jarak hampir sama (paling banyak 1% lebih pendek atau 5% lebih jauh) dan dari repetisi tunggal. Interval yang dicatat tanpa repetisi tidak dihitung karena waktunya termasuk istirahat."
+
     override val whereFrom = "Dari mana angka ini"
     override val after = "Sekarang"
     override val before = "Sebelumnya"
@@ -342,4 +362,14 @@ internal object IndonesianStrings : Strings {
     override val gpxNoMovement = "Tidak ada pergerakan dalam berkas"
     override val gpxTooFar = "Jarak lebih dari 500 km"
     override val gpxTooFast = "Terlalu cepat untuk lari. Pastikan berkas berisi lari"
+
+    override val typeLabel = "Jenis"
+    override val segmentsLabel = "Interval"
+    override val planLabel = "Rencana"
+    override val exportDiary = "Unduh catatan sebagai CSV"
+    override val downloadReport = "Unduh laporan"
+    override val reportTitle = "Laporan latihan"
+    override val reportPrintHint = "Untuk mendapatkan PDF, buka Cetak di browser lalu pilih simpan sebagai PDF."
+    override val fileNotSaved = "File tidak tersimpan"
+    override val tryAgain = "Silakan coba lagi."
 }

@@ -8,12 +8,14 @@ class Storage(
     val workouts: WorkoutRepository,
     val accounts: AccountRepository,
     val templates: TemplateRepository,
+    val goals: GoalRepository,
 )
 
 fun inMemoryStorage() = Storage(
     workouts = InMemoryWorkoutRepository(),
     accounts = InMemoryAccountRepository(),
     templates = InMemoryTemplateRepository(),
+    goals = InMemoryGoalRepository(),
 )
 
 /** Выбирает хранилище: если задана переменная окружения DATABASE_URL, то PostgreSQL, иначе память. */
@@ -35,5 +37,6 @@ fun createStorage(env: Map<String, String>): Storage {
         workouts = PostgresWorkoutRepository(database),
         accounts = PostgresAccountRepository(database),
         templates = PostgresTemplateRepository(database),
+        goals = PostgresGoalRepository(database),
     )
 }
