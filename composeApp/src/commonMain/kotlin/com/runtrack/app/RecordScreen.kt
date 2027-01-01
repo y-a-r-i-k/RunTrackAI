@@ -26,7 +26,7 @@ import com.runtrack.diary.WorkoutForm
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.plan.phraseExample
 
-/** Экран записи: фраза или файл, затем проверка и сохранение. */
+/** Экран записи: фраза, файл или пробежки с телефона, затем проверка и сохранение. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RecordScreen(
@@ -39,6 +39,8 @@ internal fun RecordScreen(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
     onClose: () -> Unit,
+    /** Пробежки из хранилища устройства. Пусто там, где его нет. */
+    fromPhone: @Composable () -> Unit,
 ) {
     BackHandler(onClose)
     // Правка сохранённой тренировки открыта в дневнике, здесь ей не место
@@ -59,6 +61,8 @@ internal fun RecordScreen(
                 DraftCard(draft, state.isBusy, onDraftChange, onSave, onDiscard)
             } else {
                 FileCard(state.isBusy, onImportFile)
+                // Там готовые пробежки без отрезков, сравнить их с планом нельзя
+                if (state.plan == null) fromPhone()
             }
         }
     }

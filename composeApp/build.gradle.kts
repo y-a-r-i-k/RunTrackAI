@@ -54,6 +54,7 @@ kotlin {
             implementation(libs.ktor.client.cio)
             // Отсюда берём обработку системной кнопки «Назад»
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.health.connect)
         }
         wasmJsMain.dependencies { implementation(libs.ktor.client.js) }
     }

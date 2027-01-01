@@ -12,6 +12,7 @@ import com.runtrack.i18n.Language
 
 internal class PolishStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.POLISH
+    override val community = PolishCommunityStrings
 
     override val languageLabel = "Język"
     override val refresh = "Odśwież"
@@ -62,6 +63,21 @@ internal class PolishStrings(override val unit: DistanceUnit) : Strings {
     override val inWords = "Opisz słowami"
     override val fromFile = "Albo wczytaj plik"
     override val gpxHint = "Plik GPX / FIT z zegarka lub aplikacji, do 10 MB. Przed zapisaniem wszystko można sprawdzić."
+    override val fromPhone = "Albo pobierz z telefonu"
+    override fun healthHint(days: Int) = "Biegi z ostatnich $days dni z zegarków i aplikacji, które udostępniają dane w Health Connect. Wybierasz, które dodać."
+    override val showRuns = "Pokaż biegi"
+    override fun noNewRuns(days: Int) = "Brak nowych biegów z ostatnich $days dni. Sprawdź, czy Twoja aplikacja udostępnia dane w Health Connect."
+    override val similarInDiary = "Podobny jest już w dzienniku"
+    override fun skippedRuns(count: Int) = "Pominięte zapisy: $count. Brakuje w nich dystansu lub dane są niewiarygodne."
+    override fun addSelected(count: Int) = "Dodaj do dziennika: $count"
+    override val changeLaterHint = "Wszystkie zapiszą się jako lekkie. Rodzaj i samopoczucie zmienisz w dzienniku."
+    override val healthNoAccess = "Brak dostępu do biegów. Zezwól RunTrack AI na odczyt ćwiczeń i dystansu w Health Connect."
+    override val healthNotInstalled = "Brak Health Connect lub jest nieaktualny. Zainstaluj go z Google Play."
+    override val healthReadFailed = "Nie udało się odczytać danych Health Connect. Spróbuj ponownie."
+    override val openHealthConnect = "Otwórz Health Connect"
+    override val healthPrivacyTitle = "Po co dostęp do Health Connect"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI czyta tylko treningi i ich dystans z ostatnich $days dni i tylko wtedy, gdy naciśniesz „Pokaż biegi”. Na serwer trafiają wyłącznie biegi dodane do dziennika: data, dystans i czas. Aplikacja niczego nie zapisuje w Health Connect. Dostęp możesz cofnąć w każdej chwili w ustawieniach Health Connect."
     override val noWorkouts = "Nie ma jeszcze żadnych treningów. Zapisz pierwszy!"
     override val editWorkout = "Edytuj trening"
     override val checkDraft = "Sprawdź, czy wszystko się zgadza"

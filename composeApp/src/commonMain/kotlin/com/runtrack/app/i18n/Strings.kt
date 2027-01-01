@@ -20,6 +20,9 @@ internal interface Strings : ErrorStrings {
     /** В чём показываем дистанцию и темп. Лежит рядом с языком: от обоих зависит, как написать «8,2 км». */
     val unit: DistanceUnit
 
+    /** Раздел «Сообщество»: `strings.community.title`. */
+    val community: CommunityStrings
+
     // Общие кнопки
     val languageLabel: String
     val refresh: String
@@ -81,6 +84,22 @@ internal interface Strings : ErrorStrings {
     val deleteWorkoutQuestion: String
     val workoutCannotBeRestored: String
     fun forExample(value: String): String
+
+    // Пробежки из Health Connect
+    val fromPhone: String
+    fun healthHint(days: Int): String
+    val showRuns: String
+    fun noNewRuns(days: Int): String
+    val similarInDiary: String
+    fun skippedRuns(count: Int): String
+    fun addSelected(count: Int): String
+    val changeLaterHint: String
+    val healthNoAccess: String
+    val healthNotInstalled: String
+    val healthReadFailed: String
+    val openHealthConnect: String
+    val healthPrivacyTitle: String
+    fun healthPrivacy(days: Int): String
 
     // Запись результата по плану
     fun planResult(title: String): String

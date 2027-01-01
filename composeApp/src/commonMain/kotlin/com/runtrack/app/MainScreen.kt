@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 
@@ -38,6 +40,7 @@ internal enum class Section(val icon: ImageVector) {
     DIARY(AppIcons.Diary),
     STATISTICS(AppIcons.Statistics),
     TEMPLATES(AppIcons.Workouts),
+    COMMUNITY(AppIcons.Community),
     SETTINGS(AppIcons.Settings),
 }
 
@@ -45,6 +48,7 @@ private fun Strings.sectionTitle(section: Section): String = when (section) {
     Section.DIARY -> diary
     Section.STATISTICS -> statistics
     Section.TEMPLATES -> workouts
+    Section.COMMUNITY -> community.title
     Section.SETTINGS -> settings
 }
 
@@ -119,8 +123,20 @@ private fun BottomTabs(selected: Section?, onSelect: (Section) -> Unit) {
                 selected = section == selected,
                 onClick = { onSelect(section) },
                 icon = { Icon(section.icon, contentDescription = null) },
-                label = { Text(strings.sectionTitle(section), maxLines = 1) },
+                label = { TabLabel(strings.sectionTitle(section)) },
             )
         }
     }
+}
+
+/** На узком телефоне пять подписей не помещаются, поэтому длинную чуть уменьшаем, а не обрезаем. */
+@Composable
+private fun TabLabel(title: String) {
+    Text(
+        title,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+        letterSpacing = 0.sp,
+        maxLines = 1,
+        softWrap = false,
+    )
 }

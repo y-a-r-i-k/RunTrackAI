@@ -12,6 +12,7 @@ import com.runtrack.i18n.Language
 
 internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.INDONESIAN
+    override val community = IndonesianCommunityStrings
 
     override val languageLabel = "Bahasa"
     override val refresh = "Muat ulang"
@@ -62,6 +63,21 @@ internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override val inWords = "Ceritakan dengan kata-kata"
     override val fromFile = "Atau unggah file"
     override val gpxHint = "File GPX / FIT dari jam tangan atau aplikasi lari, maksimal 10 MB. Semuanya bisa diperiksa sebelum disimpan."
+    override val fromPhone = "Atau ambil dari ponsel"
+    override fun healthHint(days: Int) = "Lari $days hari terakhir dari jam tangan dan aplikasi yang membagikan data ke Health Connect. Kamu memilih mana yang ditambahkan."
+    override val showRuns = "Tampilkan lari"
+    override fun noNewRuns(days: Int) = "Tidak ada lari baru dalam $days hari terakhir. Pastikan aplikasi larimu membagikan data ke Health Connect."
+    override val similarInDiary = "Yang serupa sudah ada di catatan"
+    override fun skippedRuns(count: Int) = "Catatan dilewati: $count. Tidak ada jarak atau datanya tidak masuk akal."
+    override fun addSelected(count: Int) = "Tambahkan ke catatan: $count"
+    override val changeLaterHint = "Semua disimpan sebagai lari ringan. Jenis dan perasaan bisa diubah di catatan."
+    override val healthNoAccess = "Tidak ada akses ke data lari. Izinkan RunTrack AI membaca olahraga dan jarak di Health Connect."
+    override val healthNotInstalled = "Health Connect belum terpasang atau versinya lama. Pasang dari Google Play."
+    override val healthReadFailed = "Data Health Connect tidak bisa dibaca. Coba lagi."
+    override val openHealthConnect = "Buka Health Connect"
+    override val healthPrivacyTitle = "Mengapa akses Health Connect diperlukan"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI hanya membaca latihan dan jaraknya dari $days hari terakhir, dan hanya saat kamu mengetuk “Tampilkan lari”. Hanya lari yang kamu tambahkan ke catatan yang dikirim ke server: tanggal, jarak, dan waktu. Aplikasi tidak menulis apa pun ke Health Connect. Akses bisa dicabut kapan saja di pengaturan Health Connect."
     override val noWorkouts = "Belum ada latihan. Catat yang pertama!"
     override val editWorkout = "Ubah latihan"
     override val checkDraft = "Periksa apakah semuanya benar"

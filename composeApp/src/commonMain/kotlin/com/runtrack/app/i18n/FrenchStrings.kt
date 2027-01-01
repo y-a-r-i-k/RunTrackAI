@@ -12,6 +12,7 @@ import com.runtrack.i18n.Language
 
 internal class FrenchStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.FRENCH
+    override val community = FrenchCommunityStrings
 
     override val languageLabel = "Langue"
     override val refresh = "Actualiser"
@@ -62,6 +63,22 @@ internal class FrenchStrings(override val unit: DistanceUnit) : Strings {
     override val inWords = "Décrivez-la avec des mots"
     override val fromFile = "Ou importez un fichier"
     override val gpxHint = "Un fichier GPX / FIT de votre montre ou application, 10 Mo maximum. Vous pourrez tout vérifier avant d’enregistrer."
+    override val fromPhone = "Ou depuis votre téléphone"
+    override fun healthHint(days: Int) =
+        "Courses des $days derniers jours, issues des montres et applications qui partagent leurs données avec Health Connect. Vous choisissez celles à ajouter."
+    override val showRuns = "Afficher les courses"
+    override fun noNewRuns(days: Int) = "Aucune nouvelle course ces $days derniers jours. Vérifiez que votre application partage ses données avec Health Connect."
+    override val similarInDiary = "Une course semblable est déjà dans le journal"
+    override fun skippedRuns(count: Int) = "Enregistrements ignorés : $count. Distance absente ou données peu plausibles."
+    override fun addSelected(count: Int) = "Ajouter au journal : $count"
+    override val changeLaterHint = "Toutes seront enregistrées comme faciles. Vous pourrez changer le type et les sensations dans le journal."
+    override val healthNoAccess = "Pas d’accès à vos courses. Autorisez RunTrack AI à lire l’exercice et la distance dans Health Connect."
+    override val healthNotInstalled = "Health Connect est absent ou obsolète. Installez-le depuis Google Play."
+    override val healthReadFailed = "Impossible de lire les données de Health Connect. Réessayez."
+    override val openHealthConnect = "Ouvrir Health Connect"
+    override val healthPrivacyTitle = "Pourquoi l’accès à Health Connect est nécessaire"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI lit uniquement les séances et leur distance des $days derniers jours, et seulement quand vous touchez « Afficher les courses ». Seules les courses ajoutées au journal sont envoyées au serveur : date, distance et temps. L’application n’écrit rien dans Health Connect. Vous pouvez retirer l’accès à tout moment dans les réglages de Health Connect."
     override val noWorkouts = "Aucune séance pour l’instant. Notez la première !"
     override val editWorkout = "Modifier la séance"
     override val checkDraft = "Vérifiez que tout est correct"

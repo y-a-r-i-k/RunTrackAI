@@ -12,6 +12,7 @@ import com.runtrack.i18n.Language
 
 internal class ItalianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.ITALIAN
+    override val community = ItalianCommunityStrings
 
     override val languageLabel = "Lingua"
     override val refresh = "Aggiorna"
@@ -62,6 +63,21 @@ internal class ItalianStrings(override val unit: DistanceUnit) : Strings {
     override val inWords = "Descrivilo a parole"
     override val fromFile = "Oppure carica un file"
     override val gpxHint = "Un file GPX / FIT dall’orologio o dall’app, fino a 10 MB. Puoi controllare tutto prima di salvare."
+    override val fromPhone = "Oppure prendila dal telefono"
+    override fun healthHint(days: Int) = "Corse degli ultimi $days giorni da orologi e app che condividono i dati con Health Connect. Scegli tu quali aggiungere."
+    override val showRuns = "Mostra le corse"
+    override fun noNewRuns(days: Int) = "Nessuna nuova corsa negli ultimi $days giorni. Controlla che la tua app condivida i dati con Health Connect."
+    override val similarInDiary = "Nel diario ce n’è già una simile"
+    override fun skippedRuns(count: Int) = "Registrazioni saltate: $count. Manca la distanza o i dati non sono plausibili."
+    override fun addSelected(count: Int) = "Aggiungi al diario: $count"
+    override val changeLaterHint = "Saranno tutte salvate come facili. Puoi cambiare tipo e sensazioni nel diario."
+    override val healthNoAccess = "Nessun accesso alle corse. Consenti a RunTrack AI di leggere esercizio e distanza in Health Connect."
+    override val healthNotInstalled = "Health Connect manca o non è aggiornato. Installalo da Google Play."
+    override val healthReadFailed = "Impossibile leggere i dati di Health Connect. Riprova."
+    override val openHealthConnect = "Apri Health Connect"
+    override val healthPrivacyTitle = "Perché serve l’accesso a Health Connect"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI legge solo gli allenamenti e la loro distanza degli ultimi $days giorni, e solo quando tocchi «Mostra le corse». Al server vengono inviate solo le corse che aggiungi al diario: data, distanza e tempo. L’app non scrive nulla in Health Connect. Puoi revocare l’accesso in qualsiasi momento nelle impostazioni di Health Connect."
     override val noWorkouts = "Ancora nessun allenamento. Annota il primo!"
     override val editWorkout = "Modifica allenamento"
     override val checkDraft = "Controlla che sia tutto giusto"

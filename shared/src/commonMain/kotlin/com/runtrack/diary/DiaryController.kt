@@ -156,6 +156,19 @@ class DiaryController(
         }
     }
 
+    /** Сохраняет несколько готовых тренировок. После ошибки останавливается, а уже сохранённые остаются в дневнике. */
+    suspend fun saveAll(workouts: List<Workout>) = whenIdle {
+        for (workout in workouts) {
+            when (val result = gateway.save(workout)) {
+                is GatewayResult.Success -> _state.update { it.copy(workouts = it.workouts.withSaved(result.value)) }
+                is GatewayResult.Failure -> {
+                    _state.update { it.copy(error = result.reason) }
+                    return@whenIdle
+                }
+            }
+        }
+    }
+
     /** Порядок как на сервере: новая первой в своём дне, исправленная на прежнем месте. */
     private fun List<Workout>.withSaved(saved: Workout): List<Workout> {
         val updated = if (any { it.id == saved.id }) map { if (it.id == saved.id) saved else it } else listOf(saved) + this
