@@ -41,6 +41,7 @@ import com.runtrack.app.readableWidth
 import com.runtrack.community.CommunityController
 import com.runtrack.community.CommunityPage
 import com.runtrack.community.CommunityState
+import com.runtrack.domain.community.Membership
 import com.runtrack.domain.community.ReportReason
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +74,7 @@ internal fun DiscussionScreen(
                     }
                     // В заголовке экрана длинное название обрезается, поэтому здесь повторяем его целиком
                     Text(page.topic.title, style = MaterialTheme.typography.headlineSmall)
-                    CityLine(page.topic.city)
+                    PlaceLine(page.topic)
                     Text(page.topic.text)
                 }
             }
@@ -159,8 +160,18 @@ private fun PostHeader(
                 } else {
                     val isReported = id in state.reportedIds
                     Action(if (isReported) words.reported else words.report, PostQuestion.REPORT, enabled = !isReported)
+                    val isFollowed = author in state.followed
+                    DropdownMenuItem(
+                        text = { Text(if (isFollowed) words.unfollow else words.follow) },
+                        onClick = {
+                            isMenuOpen = false
+                            scope.launch { controller.setFollowed(author, !isFollowed) }
+                        },
+                    )
                     Action(words.block, PostQuestion.BLOCK)
-                    if (state.profile?.isModerator == true) Action(words.hide, PostQuestion.DELETE)
+                    // В своей группе основатель следит за порядком сам
+                    val isGroupOwner = state.group?.membership == Membership.OWNER
+                    if (isGroupOwner || state.profile?.isModerator == true) Action(words.hide, PostQuestion.DELETE)
                 }
             }
         }
