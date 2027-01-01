@@ -112,6 +112,22 @@ internal interface Strings : ErrorStrings {
     val duplicate: String
     val copyToMine: String
 
+    // План на неделю
+    val weekPlan: String
+    val templates: String
+
+    /** С понедельника по воскресенье. */
+    val weekdays: List<String>
+    val today: String
+    val thisWeek: String
+    val previousWeek: String
+    val nextWeek: String
+    val emptyWeekHint: String
+    val chooseWorkout: String
+    val done: String
+    val moveTo: String
+    val removeFromPlan: String
+
     // Форма шаблона
     val newTemplate: String
     val editTemplate: String

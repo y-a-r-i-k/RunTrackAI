@@ -23,7 +23,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -43,11 +45,29 @@ import com.runtrack.domain.template.WorkoutTemplate
 import com.runtrack.error.AppError
 import com.runtrack.templates.TemplatesState
 
-/** Раздел «Тренировки»: список шаблонов или шаги открытого шаблона. */
+/** Вкладки раздела «Тренировки». */
+internal enum class WorkoutsView { PLAN, TEMPLATES }
+
+@Composable
+internal fun WorkoutsTabs(selected: WorkoutsView, onSelect: (WorkoutsView) -> Unit) {
+    // Как в «Статистике»: вкладки не растягиваются на весь монитор
+    PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 0.dp) {
+        WorkoutsView.entries.forEach { view ->
+            val title = when (view) {
+                WorkoutsView.PLAN -> strings.weekPlan
+                WorkoutsView.TEMPLATES -> strings.templates
+            }
+            Tab(selected = view == selected, onClick = { onSelect(view) }, text = { Text(title) })
+        }
+    }
+}
+
+/** Вкладка «Шаблоны»: список или шаги открытого шаблона. */
 @Composable
 internal fun TemplatesScreen(
     state: TemplatesState,
     isWide: Boolean,
+    tabs: @Composable () -> Unit,
     onLevelChange: (TemplateLevel) -> Unit,
     onOpen: (WorkoutTemplate) -> Unit,
     onClose: () -> Unit,
@@ -72,6 +92,7 @@ internal fun TemplatesScreen(
 
     TemplatesScaffold(
         title = strings.workouts,
+        tabs = tabs,
         actions = {
             RefreshButton(onRefresh, enabled = !state.isBusy)
             if (isWide) Button(onClick = onCreate, modifier = Modifier.padding(end = 12.dp), enabled = !state.isBusy) { Text(strings.createTemplate) }
@@ -107,7 +128,7 @@ internal fun TemplatesScreen(
     }
 }
 
-private fun LazyGridScope.fullWidthItem(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
+internal fun LazyGridScope.fullWidthItem(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 private fun LazyGridScope.templateGroup(title: String, templates: List<WorkoutTemplate>, onOpen: (WorkoutTemplate) -> Unit) {
     // Заголовок над пустым местом только сбивал бы с толку
@@ -219,17 +240,21 @@ private fun StepCard(number: Int, step: TemplateStep) {
 internal fun TemplatesScaffold(
     title: String,
     navigation: @Composable () -> Unit = {},
+    tabs: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
     floatingButton: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = navigation,
-                actions = { actions() },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = navigation,
+                    actions = { actions() },
+                )
+                tabs()
+            }
         },
         floatingActionButton = floatingButton,
     ) { innerPadding -> content(Modifier.padding(innerPadding).fillMaxSize()) }

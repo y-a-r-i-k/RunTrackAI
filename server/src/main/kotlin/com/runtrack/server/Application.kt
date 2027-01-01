@@ -11,6 +11,7 @@ import com.runtrack.server.gpx.importFormats
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
 import com.runtrack.server.templates.templateRoutes
+import com.runtrack.server.week.weekPlanRoutes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.json
@@ -69,6 +70,7 @@ fun Application.module(
             workoutRoutes(parser, storage.workouts, importFormats)
             templateRoutes(storage.templates)
             goalRoutes(storage.goals)
+            weekPlanRoutes(storage.weekPlans)
         }
     }
 }

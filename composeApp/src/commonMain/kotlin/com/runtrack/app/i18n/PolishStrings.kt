@@ -138,6 +138,19 @@ internal object PolishStrings : Strings {
     override val duplicate = "Duplikuj"
     override val copyToMine = "Skopiuj do moich"
 
+    override val weekPlan = "Plan tygodnia"
+    override val templates = "Szablony"
+    override val weekdays = listOf("Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela")
+    override val today = "dzisiaj"
+    override val thisWeek = "Ten tydzień"
+    override val previousWeek = "Poprzedni tydzień"
+    override val nextWeek = "Następny tydzień"
+    override val emptyWeekHint = "Na ten tydzień nic jeszcze nie zaplanowano. Naciśnij „+” przy wybranym dniu i wybierz trening."
+    override val chooseWorkout = "Wybierz trening"
+    override val done = "Wykonano"
+    override val moveTo = "Przenieś na"
+    override val removeFromPlan = "Usuń z planu"
+
     override val newTemplate = "Nowy szablon"
     override val editTemplate = "Edytuj szablon"
     override val leaveQuestion = "Wyjść bez zapisywania?"
@@ -309,6 +322,7 @@ internal object PolishStrings : Strings {
     override val templateNotFound = "Nie znaleziono szablonu"
     override val templateIdMismatch = "Id w adresie nie zgadza się z id szablonu"
     override fun tooManyTemplates(max: Int) = "Możesz mieć najwyżej $max własnych szablonów"
+    override fun tooManyPlanned(max: Int) = "Na jeden dzień można zaplanować najwyżej $max treningów"
     override val templateTitleNeeded = "Wpisz nazwę szablonu"
 
     override val stepTitleNeeded = "wpisz nazwę"

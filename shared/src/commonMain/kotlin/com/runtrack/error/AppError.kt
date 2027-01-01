@@ -131,6 +131,10 @@ sealed interface AppError {
     @Serializable @SerialName("wrong_template_step")
     data class WrongTemplateStep(val number: Int, val problem: StepProblem) : AppError
 
+    /** На один день поставлено больше тренировок, чем разрешено. */
+    @Serializable @SerialName("too_many_planned")
+    data object TooManyPlanned : AppError
+
     // Импорт файла
 
     /** Пустой список значит, что импорт выключен. */

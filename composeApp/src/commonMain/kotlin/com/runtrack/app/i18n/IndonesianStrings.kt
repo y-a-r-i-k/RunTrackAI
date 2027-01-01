@@ -138,6 +138,20 @@ internal object IndonesianStrings : Strings {
     override val duplicate = "Duplikat"
     override val copyToMine = "Salin ke milik saya"
 
+    override val weekPlan = "Rencana mingguan"
+    override val templates = "Templat"
+    override val weekdays = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+    override val today = "hari ini"
+    override val thisWeek = "Minggu ini"
+    override val previousWeek = "Minggu sebelumnya"
+    override val nextWeek = "Minggu berikutnya"
+    override val emptyWeekHint =
+        "Belum ada rencana untuk minggu ini. Ketuk “+” di samping hari yang diinginkan, lalu pilih latihan."
+    override val chooseWorkout = "Pilih latihan"
+    override val done = "Selesai"
+    override val moveTo = "Pindahkan ke"
+    override val removeFromPlan = "Hapus dari rencana"
+
     override val newTemplate = "Templat baru"
     override val editTemplate = "Ubah templat"
     override val leaveQuestion = "Keluar tanpa menyimpan?"
@@ -313,6 +327,7 @@ internal object IndonesianStrings : Strings {
     override val templateNotFound = "Templat tidak ditemukan"
     override val templateIdMismatch = "Id pada alamat tidak cocok dengan templat"
     override fun tooManyTemplates(max: Int) = "Anda bisa memiliki paling banyak $max templat sendiri"
+    override fun tooManyPlanned(max: Int) = "Anda bisa merencanakan paling banyak $max latihan per hari"
     override val templateTitleNeeded = "Isi judul templat"
 
     override val stepTitleNeeded = "isi judul"
