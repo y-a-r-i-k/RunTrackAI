@@ -37,6 +37,36 @@ sealed interface AppError {
     @Serializable @SerialName("session_expired")
     data object SessionExpired : AppError
 
+    // «Сообщество»
+
+    @Serializable @SerialName("invalid_nickname")
+    data object InvalidNickname : AppError
+
+    @Serializable @SerialName("nickname_taken")
+    data object NicknameTaken : AppError
+
+    /** Писать можно только под ником. */
+    @Serializable @SerialName("nickname_needed")
+    data object NicknameNeeded : AppError
+
+    /** Модератор запретил этому бегуну писать. */
+    @Serializable @SerialName("writing_banned")
+    data object WritingBanned : AppError
+
+    /** Темы или комментария уже нет. */
+    @Serializable @SerialName("post_not_found")
+    data object PostNotFound : AppError
+
+    @Serializable @SerialName("runner_not_found")
+    data object RunnerNotFound : AppError
+
+    @Serializable @SerialName("moderator_only")
+    data object ModeratorOnly : AppError
+
+    /** Не заполнен заголовок или текст. */
+    @Serializable @SerialName("topic_incomplete")
+    data object TopicIncomplete : AppError
+
     // Связь с сервером
 
     @Serializable @SerialName("no_connection")

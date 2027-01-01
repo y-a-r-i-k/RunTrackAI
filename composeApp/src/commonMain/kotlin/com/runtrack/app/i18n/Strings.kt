@@ -16,6 +16,9 @@ import com.runtrack.i18n.Language
 internal interface Strings : ErrorStrings {
     val language: Language
 
+    /** Раздел «Сообщество»: `strings.community.title`. */
+    val community: CommunityStrings
+
     // Общие кнопки
     val languageLabel: String
     val refresh: String

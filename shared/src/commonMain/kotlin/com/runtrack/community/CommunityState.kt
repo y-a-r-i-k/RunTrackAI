@@ -1,0 +1,58 @@
+package com.runtrack.community
+
+import com.runtrack.domain.community.Comment
+import com.runtrack.domain.community.CommunityProfile
+import com.runtrack.domain.community.ModerationBoard
+import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewTopic
+import com.runtrack.domain.community.Topic
+import com.runtrack.error.AppError
+import com.runtrack.templates.cleanLine
+import com.runtrack.templates.cleanText
+
+/** Всё, что видно в разделе «Сообщество». */
+data class CommunityState(
+    /** null, пока сервер не ответил. */
+    val profile: CommunityProfile? = null,
+    val topics: List<Topic> = emptyList(),
+    val hasMoreTopics: Boolean = false,
+    val page: CommunityPage = CommunityPage.Topics,
+    /** На что уже пожаловались: повторная жалоба ничего не добавит, поэтому кнопку отключаем. */
+    val reportedIds: Set<Long> = emptySet(),
+    val error: AppError? = null,
+    val isBusy: Boolean = false,
+) {
+    val canWrite: Boolean get() = profile?.nickname != null && !profile.isBanned
+
+    fun isMine(author: String): Boolean = author == profile?.nickname
+}
+
+/** Что открыто. Sealed-тип, а не набор флагов: две страницы сразу открыться не могут. */
+sealed interface CommunityPage {
+    data object Topics : CommunityPage
+
+    /** Комментарии идут от старых к новым, как в переписке. */
+    data class Discussion(
+        val topic: Topic,
+        val comments: List<Comment> = emptyList(),
+        val hasEarlier: Boolean = false,
+        val draft: String = "",
+    ) : CommunityPage {
+        fun withDraft(text: String) = copy(draft = text.cleanText(NewComment.MAX_TEXT_LENGTH))
+    }
+
+    data class TopicEditor(val title: String = "", val text: String = "") : CommunityPage {
+        val hasChanges: Boolean get() = title.isNotBlank() || text.isNotBlank()
+
+        fun withTitle(value: String) = copy(title = value.cleanLine(NewTopic.MAX_TITLE_LENGTH))
+        fun withText(value: String) = copy(text = value.cleanText(NewTopic.MAX_TEXT_LENGTH))
+
+        /** null, если что-то не заполнено. */
+        fun toTopic(): NewTopic? = if (title.isBlank() || text.isBlank()) null else NewTopic(title.trim(), text.trim())
+    }
+
+    /** Мой ник и те, кого я скрыл. */
+    data class Profile(val blocked: List<String> = emptyList()) : CommunityPage
+
+    data class Moderation(val board: ModerationBoard = ModerationBoard(emptyList(), emptyList())) : CommunityPage
+}

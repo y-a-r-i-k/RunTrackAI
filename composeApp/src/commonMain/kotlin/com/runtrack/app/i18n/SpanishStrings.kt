@@ -11,6 +11,7 @@ import com.runtrack.i18n.Language
 
 internal object SpanishStrings : Strings {
     override val language = Language.SPANISH
+    override val community = SpanishCommunityStrings
 
     override val languageLabel = "Idioma"
     override val refresh = "Actualizar"

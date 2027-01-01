@@ -165,10 +165,10 @@ private fun parseMinutes(text: String): Int? {
 private fun formatMinutes(totalSec: Int): String = "${totalSec / 60}:${(totalSec % 60).toString().padStart(2, '0')}"
 
 /** Вместе с вставленным текстом приходят табуляции и невидимые символы, а модель их не принимает. */
-private fun String.cleanText(maxLength: Int): String =
+internal fun String.cleanText(maxLength: Int): String =
     map { if (it.isISOControl() && it != '\n') ' ' else it }.joinToString("").cutTo(maxLength)
 
-private fun String.cleanLine(maxLength: Int): String = replace('\n', ' ').cleanText(maxLength)
+internal fun String.cleanLine(maxLength: Int): String = replace('\n', ' ').cleanText(maxLength)
 
 // Эмодзи занимает два символа Char. Если граница пришлась на середину, убираем его целиком
 private fun String.cutTo(maxLength: Int): String =

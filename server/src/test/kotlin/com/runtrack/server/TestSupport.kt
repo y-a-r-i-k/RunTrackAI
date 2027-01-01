@@ -21,11 +21,14 @@ import kotlin.test.assertEquals
 /** Настоящие 600 000 повторов замедлили бы тесты, а логика от их числа не зависит. */
 fun fastAuthService(storage: Storage) = AuthService(storage.accounts, PasswordHasher(iterations = 1))
 
-fun serverTest(storage: Storage = inMemoryStorage(), block: suspend ApplicationTestBuilder.() -> Unit) =
-    testApplication {
-        application { module(FakeWorkoutParser(), storage, authService = fastAuthService(storage)) }
-        block()
-    }
+fun serverTest(
+    storage: Storage = inMemoryStorage(),
+    moderators: Set<String> = emptySet(),
+    block: suspend ApplicationTestBuilder.() -> Unit,
+) = testApplication {
+    application { module(FakeWorkoutParser(), storage, authService = fastAuthService(storage), moderators = moderators) }
+    block()
+}
 
 /** Клиент, который хранит cookie, как браузер. У каждого пользователя в тесте свой. */
 fun ApplicationTestBuilder.browser(): HttpClient = createClient { install(HttpCookies) }

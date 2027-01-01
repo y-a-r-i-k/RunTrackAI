@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory
 class Storage(
     val workouts: WorkoutRepository,
     val accounts: AccountRepository,
+    val community: CommunityRepository,
     val templates: TemplateRepository,
     val goals: GoalRepository,
     val weekPlans: WeekPlanRepository,
@@ -15,6 +16,7 @@ class Storage(
 fun inMemoryStorage() = Storage(
     workouts = InMemoryWorkoutRepository(),
     accounts = InMemoryAccountRepository(),
+    community = InMemoryCommunityRepository(),
     templates = InMemoryTemplateRepository(),
     goals = InMemoryGoalRepository(),
     weekPlans = InMemoryWeekPlanRepository(),
@@ -38,6 +40,7 @@ fun createStorage(env: Map<String, String>): Storage {
     return Storage(
         workouts = PostgresWorkoutRepository(database),
         accounts = PostgresAccountRepository(database),
+        community = PostgresCommunityRepository(database),
         templates = PostgresTemplateRepository(database),
         goals = PostgresGoalRepository(database),
         weekPlans = PostgresWeekPlanRepository(database),
