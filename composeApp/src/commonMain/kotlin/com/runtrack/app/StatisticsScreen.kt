@@ -58,7 +58,7 @@ import kotlinx.datetime.todayIn
 
 /** Вкладки раздела: каждая помещается на экран без долгой прокрутки. */
 internal enum class StatisticsView {
-    TOTALS, GOALS, WEEKS, COMPARISON, LEADERBOARD;
+    TOTALS, GOALS, LEADERBOARD, WEEKS, COMPARISON;
 
     /** У цели свой срок, а рекорды и сравнение ищем за всё время, поэтому там период выбирать не нужно. */
     val hasPeriod: Boolean get() = this == TOTALS || this == WEEKS
@@ -72,7 +72,7 @@ private fun Strings.viewTitle(view: StatisticsView): String = when (view) {
     StatisticsView.LEADERBOARD -> leaderboard.title
 }
 
-/** Раздел «Статистика»: итоги с графиками, цели и рекорды, числа по неделям, сравнение одинаковых тренировок и рейтинги. */
+/** Раздел «Статистика»: итоги с графиками, цели и рекорды, рейтинги, числа по неделям и сравнение одинаковых тренировок. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatisticsScreen(
