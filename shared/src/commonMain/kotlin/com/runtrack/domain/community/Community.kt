@@ -32,6 +32,8 @@ data class Topic(
     val commentCount: Int = 0,
     /** null, если тема не о каком-то одном городе. */
     val city: City? = null,
+    /** null, если тему видят все, а не участники одной группы. */
+    val group: GroupName? = null,
 )
 
 @Serializable
@@ -43,8 +45,9 @@ data class Page<T>(val items: List<T>, val hasMore: Boolean)
 
 /** Тело запроса на новую тему. Границы проверяет сама модель, как в WorkoutTemplate. */
 @Serializable
-data class NewTopic(val title: String, val text: String, val cityId: Int? = null) {
+data class NewTopic(val title: String, val text: String, val cityId: Int? = null, val groupId: Long? = null) {
     init {
+        require(cityId == null || groupId == null) { "Тема относится либо к городу, либо к группе" }
         require(title.isNotBlank() && title.length <= MAX_TITLE_LENGTH) { "Заголовок: от 1 до $MAX_TITLE_LENGTH символов" }
         require(text.isNotBlank() && text.length <= MAX_TEXT_LENGTH) { "Текст: от 1 до $MAX_TEXT_LENGTH символов" }
         require(title.isCleanText() && '\n' !in title && text.isCleanText()) { "В тексте есть недопустимые символы" }

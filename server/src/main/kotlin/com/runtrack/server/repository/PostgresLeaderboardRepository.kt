@@ -53,7 +53,7 @@ private object ImportedRunsTable : Table("imported_runs") {
     override val primaryKey = PrimaryKey(id)
 }
 
-private object MembersTable : Table("leaderboard_members") {
+private object RunnersTable : Table("leaderboard_members") {
     val userId = uuid("user_id") references ProfilesTable.userId
     val isParticipant = bool("is_participant")
     val gender = varchar("gender", 10).nullable()
@@ -65,7 +65,7 @@ private object MembersTable : Table("leaderboard_members") {
 }
 
 private object RunnerReportsTable : Table("leaderboard_reports") {
-    val runnerId = uuid("runner_id") references MembersTable.userId
+    val runnerId = uuid("runner_id") references RunnersTable.userId
     val reporterId = uuid("reporter_id") references UsersTable.id
 
     override val primaryKey = PrimaryKey(runnerId, reporterId)
@@ -76,13 +76,13 @@ class PostgresLeaderboardRepository(
     private val cities: CityCatalog = CityCatalog.bundled,
 ) : LeaderboardRepository {
 
-    private val membersWithNicknames = MembersTable.innerJoin(ProfilesTable, { userId }, { userId })
+    private val membersWithNicknames = RunnersTable.innerJoin(ProfilesTable, { userId }, { userId })
 
     /** Итоги файла считаются, только пока у того же бегуна есть тренировка с этим id. */
     private val visibleRuns = ImportedRunsTable
         .innerJoin(WorkoutsTable, { id }, { id }) { WorkoutsTable.ownerId eq ImportedRunsTable.ownerId }
-        .innerJoin(MembersTable, { ImportedRunsTable.ownerId }, { userId }) {
-            (MembersTable.isParticipant eq true) and (MembersTable.isExcluded eq false)
+        .innerJoin(RunnersTable, { ImportedRunsTable.ownerId }, { userId }) {
+            (RunnersTable.isParticipant eq true) and (RunnersTable.isExcluded eq false)
         }
 
     override suspend fun saveRun(owner: UserId, run: RankedRun) {
@@ -108,12 +108,12 @@ class PostgresLeaderboardRepository(
     }
 
     override suspend fun findRuns(query: RunQuery): Map<String, List<RankedRun>> = database.query {
-        val runs = visibleRuns.innerJoin(ProfilesTable, { MembersTable.userId }, { userId })
+        val runs = visibleRuns.innerJoin(ProfilesTable, { RunnersTable.userId }, { userId })
             .select(ImportedRunsTable.columns + ProfilesTable.nickname)
         query.place?.let { place ->
             runs.andWhere { (ImportedRunsTable.cityId eq place.cityId) and (ImportedRunsTable.isOutside eq place.isOutside) }
         }
-        query.gender?.let { gender -> runs.andWhere { MembersTable.gender eq gender.name } }
+        query.gender?.let { gender -> runs.andWhere { RunnersTable.gender eq gender.name } }
         query.dates?.let { dates ->
             runs.andWhere { (ImportedRunsTable.date greaterEq dates.start) and (ImportedRunsTable.date lessEq dates.endInclusive) }
         }
@@ -131,18 +131,18 @@ class PostgresLeaderboardRepository(
     }
 
     override suspend fun findMember(user: UserId): LeaderboardMember? = database.query {
-        MembersTable.selectAll().where { MembersTable.userId eq user.value }.singleOrNull()?.let {
-            LeaderboardMember(it[MembersTable.isParticipant], it[MembersTable.gender]?.let(Gender::valueOf), it[MembersTable.isExcluded])
+        RunnersTable.selectAll().where { RunnersTable.userId eq user.value }.singleOrNull()?.let {
+            LeaderboardMember(it[RunnersTable.isParticipant], it[RunnersTable.gender]?.let(Gender::valueOf), it[RunnersTable.isExcluded])
         }
     }
 
     override suspend fun saveMember(user: UserId, isParticipant: Boolean, gender: Gender?): Boolean = database.query {
         val hasNickname = ProfilesTable.select(ProfilesTable.userId).where { ProfilesTable.userId eq user.value }.any()
         if (hasNickname) {
-            MembersTable.upsert {
+            RunnersTable.upsert {
                 it[userId] = user.value
-                it[MembersTable.isParticipant] = isParticipant
-                it[MembersTable.gender] = gender?.name
+                it[RunnersTable.isParticipant] = isParticipant
+                it[RunnersTable.gender] = gender?.name
             }
         }
         hasNickname
@@ -160,9 +160,9 @@ class PostgresLeaderboardRepository(
 
     override suspend fun findReported(): List<ReportedRunner> = database.query {
         val reportCount = RunnerReportsTable.reporterId.count()
-        membersWithNicknames.innerJoin(RunnerReportsTable, { MembersTable.userId }, { runnerId })
+        membersWithNicknames.innerJoin(RunnerReportsTable, { RunnersTable.userId }, { runnerId })
             .select(ProfilesTable.nickname, reportCount)
-            .where { MembersTable.isExcluded eq false }
+            .where { RunnersTable.isExcluded eq false }
             .groupBy(ProfilesTable.nickname)
             .map { ReportedRunner(it[ProfilesTable.nickname], it[reportCount].toInt()) }
             // Сортирует код, а не база: порядок букв в ней зависит от языка, с которым её создали
@@ -177,22 +177,22 @@ class PostgresLeaderboardRepository(
 
     override suspend fun setExcluded(nickname: String, isExcluded: Boolean): Boolean = database.query {
         val runner = findUser(nickname) ?: return@query false
-        MembersTable.update({ MembersTable.userId eq runner }) { it[MembersTable.isExcluded] = isExcluded } > 0
+        RunnersTable.update({ RunnersTable.userId eq runner }) { it[RunnersTable.isExcluded] = isExcluded } > 0
     }
 
     override suspend fun findExcluded(): List<String> = database.query {
         membersWithNicknames.select(ProfilesTable.nickname)
-            .where { MembersTable.isExcluded eq true }
+            .where { RunnersTable.isExcluded eq true }
             .map { it[ProfilesTable.nickname] }
             .sortedBy(NicknameRules::key)
     }
 
     /** Только среди тех, кто хоть раз участвовал. */
     private fun findUser(nickname: String): Uuid? =
-        membersWithNicknames.select(MembersTable.userId)
+        membersWithNicknames.select(RunnersTable.userId)
             .where { ProfilesTable.nicknameKey eq NicknameRules.key(nickname) }
             .singleOrNull()
-            ?.get(MembersTable.userId)
+            ?.get(RunnersTable.userId)
 
     private fun ResultRow.toRun() = RankedRun(
         id = this[ImportedRunsTable.id],

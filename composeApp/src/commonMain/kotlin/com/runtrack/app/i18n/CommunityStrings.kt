@@ -31,7 +31,6 @@ internal interface CommunityStrings {
 
     // Города
     val city: String
-    val allCities: String
     val otherCity: String
     val noCity: String
     val findCity: String
@@ -39,6 +38,47 @@ internal interface CommunityStrings {
     val yourCity: String
     val yourCityHint: String
     val noTopicsInCity: String
+
+    // Подписки и группы
+    val topics: String
+    val groups: String
+    val allTopics: String
+    val follows: String
+    val noFollowedTopics: String
+    val follow: String
+    val unfollow: String
+    val nobodyFollowed: String
+    val group: String
+    val newGroup: String
+    val editGroup: String
+    val deleteGroup: String
+    val deleteGroupQuestion: String
+    val leaveGroup: String
+    val findGroup: String
+    val noGroups: String
+    val groupName: String
+    val groupDescription: String
+    val anyoneCanJoin: String
+    val anyoneCanJoinHint: String
+    val openGroup: String
+    val groupByRequest: String
+    val groupOwner: String
+    val youAreMember: String
+    val youAreOwner: String
+    val join: String
+    val askToJoin: String
+    val requestSent: String
+    val cancelRequest: String
+    val membersOnly: String
+    val members: String
+    val requests: String
+    val accept: String
+    val decline: String
+    val exclude: String
+    val excludeHint: String
+    fun memberCount(count: Int): String
+    fun requestCount(count: Int): String
+    fun excludeQuestion(nickname: String): String
 
     // Жалобы и блокировка
     val actions: String
@@ -78,4 +118,7 @@ internal interface CommunityStrings {
     val moderatorOnly: String
     val topicIncomplete: String
     val cityNotFound: String
+    val groupNotFound: String
+    val groupNameNeeded: String
+    fun tooManyGroups(max: Int): String
 }

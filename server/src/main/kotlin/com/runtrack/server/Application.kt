@@ -85,7 +85,7 @@ fun Application.module(
         authRoutes(authService, secureCookie = webOrigin.startsWith("https://"))
         // Всё, что внутри, доступно только после входа
         authenticate {
-            communityRoutes(storage.community, moderators)
+            communityRoutes(storage.community, storage.groups, moderators)
             leaderboardRoutes(storage.leaderboard, storage.community, moderators)
             workoutRoutes(parser, storage.workouts, importFormats, RunRecorder(storage.leaderboard, places))
             templateRoutes(storage.templates)

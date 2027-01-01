@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.strings
 import com.runtrack.community.CityPicker
+import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import kotlin.time.Duration.Companion.milliseconds
@@ -87,10 +88,11 @@ internal fun CityButton(city: City?, enabled: Boolean, onClick: () -> Unit) {
     OutlinedButton(onClick, enabled = enabled) { Text("${words.city}: ${city?.titleIn(strings.language) ?: words.noCity}") }
 }
 
-/** О каком городе тема. Если ни о каком, строки нет. */
+/** О каком городе тема или из какой она группы. Если ни то ни другое, строки нет. */
 @Composable
-internal fun CityLine(city: City?) {
-    if (city != null) {
-        Text(city.titleIn(strings.language), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+internal fun PlaceLine(topic: Topic, isGroupShown: Boolean = true) {
+    val place = topic.city?.titleIn(strings.language) ?: topic.group?.name?.takeIf { isGroupShown }
+    if (place != null) {
+        Text(place, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

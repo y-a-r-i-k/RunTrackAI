@@ -7,6 +7,7 @@ internal object TurkishLeaderboardStrings : LeaderboardStrings {
     override val weekDistance = "Bu haftaki mesafe"
     override val streak = "Art arda haftalar"
     override fun weeksInRow(count: Int) = "$count hf."
+    override val allCities = "Tüm şehirler"
     override val inCity = "Şehirde"
     override val outside = "Şehir dışında"
     override val everyone = "Herkes"

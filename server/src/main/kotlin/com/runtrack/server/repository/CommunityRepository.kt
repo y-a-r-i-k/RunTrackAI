@@ -27,15 +27,16 @@ interface CommunityRepository {
     /** Города, в которых больше всего видимых тем. */
     suspend fun findActiveCities(viewer: UserId, limit: Int): List<City>
 
-    /** Темы старше [before], сначала новые. Если [cityId] равен null, то из всех городов и без города. */
-    suspend fun findTopics(viewer: UserId, cityId: Int?, before: Long?, limit: Int): Page<Topic>
+    /** Темы старше [before], сначала новые. Темы чужих групп не попадают ни в одну ленту. */
+    suspend fun findTopics(viewer: UserId, filter: TopicFilter, before: Long?, limit: Int): Page<Topic>
 
-    /** Комментарии старше [before], сначала новые. null, если такой темы нет или она скрыта. */
+    /** Комментарии старше [before], сначала новые. null, если такой темы нет, она скрыта или в чужой группе. */
     suspend fun findComments(viewer: UserId, topicId: Long, before: Long?, limit: Int): Page<Comment>?
 
-    suspend fun addTopic(author: UserId, topic: NewTopic): Topic
+    /** null, если тема для группы, в которой [author] не состоит. */
+    suspend fun addTopic(author: UserId, topic: NewTopic): Topic?
 
-    /** null, если такой темы нет или она скрыта. */
+    /** null, если такой темы нет, она скрыта или в чужой группе. */
     suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment?
 
     /** Удаляет запись совсем, а тему вместе с комментариями. false, если это не запись [author]. */
@@ -43,6 +44,9 @@ interface CommunityRepository {
 
     /** Скрывает запись от всех. false, если её нет или она уже скрыта. */
     suspend fun hide(postId: Long): Boolean
+
+    /** То же, но только для записей в группе, которую основал [owner]. */
+    suspend fun hideInOwnGroup(owner: UserId, postId: Long): Boolean
 
     /** Повторная жалоба того же человека ничего не меняет. false, если записи нет. */
     suspend fun report(reporter: UserId, postId: Long, reason: ReportReason): Boolean
@@ -56,9 +60,24 @@ interface CommunityRepository {
     suspend fun unblock(viewer: UserId, nickname: String)
     suspend fun findBlocked(viewer: UserId): List<String>
 
+    /** false, если такого ника нет или он свой. Блокировка снимает подписку. */
+    suspend fun follow(viewer: UserId, nickname: String): Boolean
+    suspend fun unfollow(viewer: UserId, nickname: String)
+    suspend fun findFollowed(viewer: UserId): List<String>
+
     /** false, если такого ника нет. */
     suspend fun setBanned(nickname: String, isBanned: Boolean): Boolean
     suspend fun findBanned(): List<String>
+}
+
+/** Какие темы нужны. */
+sealed interface TopicFilter {
+    data object All : TopicFilter
+
+    /** Темы тех, на кого подписан спрашивающий. */
+    data object Followed : TopicFilter
+    data class InCity(val id: Int) : TopicFilter
+    data class InGroup(val id: Long) : TopicFilter
 }
 
 data class Runner(val nickname: String, val isBanned: Boolean, val city: City? = null)

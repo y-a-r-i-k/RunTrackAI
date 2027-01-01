@@ -2,8 +2,12 @@ package com.runtrack.server.community
 
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
+import com.runtrack.domain.community.Group
+import com.runtrack.domain.community.GroupMembers
+import com.runtrack.domain.community.Membership
 import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.Topic
@@ -12,6 +16,7 @@ import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.postJson
 import com.runtrack.server.putJson
+import com.runtrack.server.repository.inMemoryStorage
 import com.runtrack.server.serverTest
 import com.runtrack.server.signedInBrowser
 import io.ktor.client.HttpClient
@@ -29,12 +34,13 @@ import kotlin.test.assertFalse
 import kotlinx.serialization.json.Json
 
 private const val TOPIC = """{"title":"Где бегать зимой?","text":"Посоветуйте парк"}"""
+private const val GROUP = """{"name":"Марафонцы","description":"","isOpen":true}"""
 
 class CommunityRoutesTest {
 
     @Test
     fun everythingRequiresSignIn() = serverTest {
-        listOf("profile", "cities", "topics", "topics/1/comments", "blocks", "moderation").forEach {
+        listOf("profile", "cities", "topics", "topics/1/comments", "blocks", "follows", "groups", "groups/1/members", "moderation").forEach {
             assertEquals(HttpStatusCode.Unauthorized, client.get("/community/$it").status, it)
         }
         assertEquals(HttpStatusCode.Unauthorized, client.postJson("/community/topics", TOPIC).status)
@@ -109,6 +115,85 @@ class CommunityRoutesTest {
         signedInBrowser().putJson("/community/profile/city", """{"cityId":551487}""")
             .assertFails(HttpStatusCode.Forbidden, AppError.NicknameNeeded)
         assertEquals(HttpStatusCode.BadRequest, anna.get("/community/topics?city=abc").status)
+    }
+
+    @Test
+    fun closedGroupIsOnlyForMembers() = serverTest {
+        val anna = runner("Анна", "anna@example.com")
+        val boris = runner("Boris")
+        val group = anna.addGroup(isOpen = false)
+        val path = "groups/${group.id}"
+        val response = anna.postJson("/community/topics", """{"title":"Сбор","text":"В 7","groupId":${group.id}}""")
+        val topic = Json.decodeFromString<Topic>(response.bodyAsText())
+
+        boris.get("/community/$path/members").assertFails(HttpStatusCode.NotFound, AppError.GroupNotFound)
+        boris.postJson("/community/topics", """{"title":"a","text":"a","groupId":${group.id}}""")
+            .assertFails(HttpStatusCode.NotFound, AppError.GroupNotFound)
+        boris.addComment(topic.id, "Впустите").assertFails(HttpStatusCode.NotFound, AppError.PostNotFound)
+        assertEquals(emptyList(), boris.read<Page<Topic>>("topics?group=${group.id}").items)
+
+        boris.put("/community/$path/membership")
+        assertEquals(Membership.REQUESTED, boris.read<Group>(path).membership)
+        boris.put("/community/$path/members/Boris").assertFails(HttpStatusCode.NotFound, AppError.RunnerNotFound)
+        assertEquals(HttpStatusCode.NoContent, anna.put("/community/$path/members/Boris").status)
+        assertEquals(GroupMembers(listOf("Boris", "Анна")), boris.read("$path/members"))
+        assertEquals(listOf(topic), boris.read<Page<Topic>>("topics?group=${group.id}").items)
+
+        val rude = boris.postJson("/community/topics/${topic.id}/comments", """{"text":"Грубость"}""")
+        val comment = Json.decodeFromString<Comment>(rude.bodyAsText())
+        assertEquals(HttpStatusCode.NoContent, anna.delete("/community/posts/${comment.id}").status, "основатель следит за порядком")
+        assertEquals(HttpStatusCode.NoContent, boris.delete("/community/$path/membership").status)
+        boris.delete("/community/$path").assertFails(HttpStatusCode.NotFound, AppError.GroupNotFound)
+        assertEquals(HttpStatusCode.NoContent, anna.delete("/community/$path").status)
+    }
+
+    @Test
+    fun groupInputIsChecked() = serverTest(moderators = setOf("moderator@example.com")) {
+        signedInBrowser().let {
+            it.postJson("/community/groups", GROUP).assertFails(HttpStatusCode.Forbidden, AppError.NicknameNeeded)
+            it.put("/community/groups/1/membership").assertFails(HttpStatusCode.Forbidden, AppError.NicknameNeeded)
+        }
+        val anna = runner("Anna")
+        listOf(
+            """{"name":" ","description":"","isOpen":true}""", """{"name":"a\nb","description":"","isOpen":true}""",
+            """{"name":"a","isOpen":true}""",
+            Json.encodeToString(mapOf("name" to "a".repeat(NewGroup.MAX_NAME_LENGTH + 1), "description" to "")),
+        ).forEach { assertEquals(HttpStatusCode.BadRequest, anna.postJson("/community/groups", it).status, it) }
+        val both = """{"title":"a","text":"a","cityId":551487,"groupId":1}"""
+        assertEquals(HttpStatusCode.BadRequest, anna.postJson("/community/topics", both).status)
+        assertEquals(HttpStatusCode.BadRequest, anna.get("/community/topics?group=abc").status)
+
+        // Модератор убирает группу, в которой сам не состоит
+        val group = anna.addGroup(isOpen = true)
+        assertEquals(HttpStatusCode.NoContent, runner("Moderator").delete("/community/groups/${group.id}").status)
+        assertEquals(emptyList(), anna.read<List<Group>>("groups"))
+    }
+
+    @Test
+    fun oneRunnerCannotFloodWithGroups() {
+        val storage = inMemoryStorage()
+        serverTest(storage) {
+            val anna = runner("Anna")
+            val group = anna.addGroup(isOpen = true)
+            val owner = storage.accounts.findByEmail("Anna@example.com".lowercase())
+            repeat(NewGroup.MAX_OWN_GROUPS - 1) {
+                storage.groups.addGroup(checkNotNull(owner).user.id, NewGroup(group.name, "", isOpen = true))
+            }
+            anna.postJson("/community/groups", GROUP).assertFails(HttpStatusCode.Conflict, AppError.TooManyGroups)
+        }
+    }
+
+    @Test
+    fun runnerFollowsAnother() = serverTest {
+        val anna = runner("Анна", "anna@example.com")
+        val topic = runner("Boris").addTopic()
+        anna.addTopic()
+        assertEquals(HttpStatusCode.NoContent, anna.put("/community/follows/Boris").status)
+        assertEquals(listOf("Boris"), anna.read("follows"))
+        assertEquals(listOf(topic), anna.read<Page<Topic>>("topics?followed=true").items)
+        assertEquals(HttpStatusCode.NoContent, anna.delete("/community/follows/Boris").status)
+        assertEquals(emptyList(), anna.read<Page<Topic>>("topics?followed=true").items)
+        anna.put("/community/follows/Nobody").assertFails(HttpStatusCode.NotFound, AppError.RunnerNotFound)
     }
 
     @Test
@@ -238,6 +323,12 @@ class CommunityRoutesTest {
 
     private suspend fun HttpClient.addTopic(): Topic {
         val response = postJson("/community/topics", TOPIC)
+        assertEquals(HttpStatusCode.Created, response.status)
+        return Json.decodeFromString(response.bodyAsText())
+    }
+
+    private suspend fun HttpClient.addGroup(isOpen: Boolean): Group {
+        val response = postJson("/community/groups", """{"name":"Марафонцы","description":"","isOpen":$isOpen}""")
         assertEquals(HttpStatusCode.Created, response.status)
         return Json.decodeFromString(response.bodyAsText())
     }

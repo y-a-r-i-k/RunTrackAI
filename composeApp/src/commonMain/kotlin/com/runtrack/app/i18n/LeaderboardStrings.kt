@@ -12,6 +12,7 @@ internal interface LeaderboardStrings {
 
     /** «5 нед.» в строке рейтинга по регулярности. */
     fun weeksInRow(count: Int): String
+    val allCities: String
     val inCity: String
     val outside: String
     val everyone: String

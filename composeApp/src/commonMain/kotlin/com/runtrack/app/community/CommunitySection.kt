@@ -21,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +50,7 @@ import com.runtrack.app.readableWidth
 import com.runtrack.community.CommunityController
 import com.runtrack.community.CommunityPage
 import com.runtrack.community.CommunityState
+import com.runtrack.community.Feed
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
@@ -83,17 +86,33 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
             onQueryChange = controller::changeCityQuery,
             onSearch = controller::findCities,
             onChoose = choose,
-            // В списке тем для этого есть кнопка «Все города»
+            // В списке тем для этого есть кнопка «Все темы»
             onNoCity = if (state.page == CommunityPage.Topics) null else ({ choose(null) }),
             onClose = controller::closeCityPicker,
         )
     }
+    val tabs = @Composable {
+        CommunityTabs(isGroups = state.page == CommunityPage.Groups) { isGroups ->
+            if (!state.isBusy) scope.launch { if (isGroups) controller.openGroups() else controller.openTopics() }
+        }
+    }
     when (val page = state.page) {
-        CommunityPage.Topics -> TopicList(state, isWide, listState, controller, scope)
+        CommunityPage.Topics -> TopicList(state, isWide, listState, tabs, controller, scope)
+        CommunityPage.Groups -> GroupListScreen(state, isWide, tabs, controller, scope)
+        is CommunityPage.GroupEditor -> GroupEditorScreen(page, state, controller, scope)
+        is CommunityPage.Members -> GroupMembersScreen(page, state.group, state, controller, scope)
         is CommunityPage.Discussion -> DiscussionScreen(page, state, controller, scope)
         is CommunityPage.TopicEditor -> TopicEditorScreen(page, state, controller, scope)
         is CommunityPage.Profile -> CommunityProfileScreen(page, state, controller, scope)
         is CommunityPage.Moderation -> ModerationScreen(page, state, controller, scope)
+    }
+}
+
+@Composable
+private fun CommunityTabs(isGroups: Boolean, onSelect: (isGroups: Boolean) -> Unit) {
+    PrimaryScrollableTabRow(selectedTabIndex = if (isGroups) 1 else 0, edgePadding = 0.dp) {
+        Tab(selected = !isGroups, onClick = { onSelect(false) }, text = { Text(strings.community.topics) })
+        Tab(selected = isGroups, onClick = { onSelect(true) }, text = { Text(strings.community.groups) })
     }
 }
 
@@ -139,30 +158,43 @@ internal fun NicknameField(value: String, onChange: (String) -> Unit) {
     )
 }
 
+/** Лента тем. Если открыта группа, то это её страница: те же темы, а вместо фильтров описание. */
 @Composable
 private fun TopicList(
     state: CommunityState,
     isWide: Boolean,
     listState: LazyListState,
+    tabs: @Composable () -> Unit,
     controller: CommunityController,
     scope: CoroutineScope,
 ) {
     val words = strings.community
+    val group = state.group
+    val isModerator = state.profile?.isModerator == true
+    val canStartTopic = state.canWrite && (group == null || group.isMember)
+    val closeGroup: () -> Unit = { scope.launch { controller.openGroups() } }
+    if (group != null) BackHandler(closeGroup)
     TemplatesScaffold(
-        title = words.title,
+        title = group?.name ?: words.title,
+        // Именно null, а не пустая кнопка: по нему заголовок понимает, что это сам раздел, и ставит «Настройки»
+        navigation = if (group == null) null else { { BackButton(closeGroup, enabled = !state.isBusy) } },
+        tabs = { if (group == null) tabs() },
         actions = {
-            if (state.profile?.isModerator == true) {
-                TextButton(onClick = { scope.launch { controller.openModeration() } }, enabled = !state.isBusy) { Text(words.moderation) }
+            if (group == null) {
+                if (isModerator) {
+                    TextButton(onClick = { scope.launch { controller.openModeration() } }, enabled = !state.isBusy) { Text(words.moderation) }
+                }
+                TextButton(onClick = { scope.launch { controller.openProfile() } }, enabled = !state.isBusy) { Text(words.profile) }
             }
-            TextButton(onClick = { scope.launch { controller.openProfile() } }, enabled = !state.isBusy) { Text(words.profile) }
             RefreshButton({ scope.launch { controller.refresh() } }, enabled = !state.isBusy)
-            if (isWide && state.canWrite) {
+            if (group != null) GroupMenu(group, isModerator, state.isBusy, controller, scope)
+            if (isWide && canStartTopic) {
                 Button(onClick = controller::startTopic, modifier = Modifier.padding(end = 12.dp)) { Text(words.newTopic) }
             }
         },
         floatingButton = {
             // На телефоне до нижнего угла легче дотянуться, а заголовку нужна вся ширина
-            if (!isWide && state.canWrite) {
+            if (!isWide && canStartTopic) {
                 ExtendedFloatingActionButton(
                     text = { Text(words.newTopic) },
                     icon = { Icon(AppIcons.Add, contentDescription = null) },
@@ -179,16 +211,26 @@ private fun TopicList(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                CityFilter(state, onOther = controller::openCityPicker) { scope.launch { controller.showCity(it) } }
+                if (group != null) {
+                    GroupHeader(group, state.isBusy, controller, scope)
+                } else {
+                    FeedFilter(state, onOther = controller::openCityPicker) { scope.launch { controller.show(it) } }
+                }
             }
             if (!state.canWrite) item { ErrorText(AppError.WritingBanned) }
             state.error?.let { item { ErrorText(it) } }
             // При ошибке список может быть пустым просто потому, что не загрузился
             if (state.topics.isEmpty() && !state.isBusy && state.error == null) item {
-                Text(if (state.city == null) words.noTopics else words.noTopicsInCity)
+                when (val feed = state.feed) {
+                    Feed.All -> Text(words.noTopics)
+                    Feed.Followed -> Text(words.noFollowedTopics)
+                    is Feed.InCity -> Text(words.noTopicsInCity)
+                    // Не участнику о темах уже сказано в описании группы
+                    is Feed.InGroup -> if (feed.group.isMember) Text(words.noTopics)
+                }
             }
             items(state.topics, key = { it.id }) { topic ->
-                TopicCard(topic, enabled = !state.isBusy) { scope.launch { controller.open(topic) } }
+                TopicCard(topic, showGroup = group == null, enabled = !state.isBusy) { scope.launch { controller.open(topic) } }
             }
             if (state.hasMoreTopics) {
                 item {
@@ -199,30 +241,34 @@ private fun TopicList(
     }
 }
 
-/** Все города, свой и тот, который сейчас выбран. Остальные через поиск. */
+/** Все темы, подписки, свой город и тот, который сейчас выбран. Остальные города через поиск. */
 @Composable
-private fun CityFilter(state: CommunityState, onOther: () -> Unit, onChoose: (City?) -> Unit) {
+private fun FeedFilter(state: CommunityState, onOther: () -> Unit, onChoose: (Feed) -> Unit) {
     val words = strings.community
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         @Composable
         fun Chip(title: String, isSelected: Boolean, onClick: () -> Unit) =
             FilterChip(isSelected, onClick = { if (!state.isBusy) onClick() }, label = { Text(title) })
 
-        Chip(words.allCities, isSelected = state.city == null) { onChoose(null) }
+        @Composable
+        fun Chip(title: String, feed: Feed) = Chip(title, isSelected = feed == state.feed) { onChoose(feed) }
+
+        Chip(words.allTopics, Feed.All)
+        Chip(words.follows, Feed.Followed)
         listOfNotNull(state.profile?.city, state.city).distinct().forEach { city ->
-            Chip(city.titleIn(strings.language), isSelected = city == state.city) { onChoose(city) }
+            Chip(city.titleIn(strings.language), Feed.InCity(city))
         }
         Chip(words.otherCity, isSelected = false, onOther)
     }
 }
 
 @Composable
-private fun TopicCard(topic: Topic, enabled: Boolean, onClick: () -> Unit) {
+private fun TopicCard(topic: Topic, showGroup: Boolean, enabled: Boolean, onClick: () -> Unit) {
     // Во время запроса нажатие не сработает, но серым список не делаем: он мигал бы при каждом обновлении
     Card(onClick = { if (enabled) onClick() }, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AuthorLine(topic.author, topic.createdAt)
-            CityLine(topic.city)
+            PlaceLine(topic, isGroupShown = showGroup)
             Text(topic.title, style = MaterialTheme.typography.titleMedium)
             Text(topic.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(
@@ -273,7 +319,12 @@ private fun TopicEditorScreen(
                 label = { Text(words.topicText) },
                 minLines = 6,
             )
-            CityButton(page.city, enabled = !state.isBusy, controller::openCityPicker)
+            val group = page.group
+            if (group == null) {
+                CityButton(page.city, enabled = !state.isBusy, controller::openCityPicker)
+            } else {
+                Text("${words.group}: ${group.name}. ${words.membersOnly}")
+            }
             // Пока открыт поиск города, ошибку показывает он
             if (state.cityPicker == null) ErrorText(state.error)
             Button(onClick = { scope.launch { controller.publishTopic() } }, enabled = !state.isBusy) { Text(words.publish) }

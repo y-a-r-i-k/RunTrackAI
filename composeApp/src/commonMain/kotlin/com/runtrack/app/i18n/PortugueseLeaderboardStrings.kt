@@ -7,6 +7,7 @@ internal object PortugueseLeaderboardStrings : LeaderboardStrings {
     override val weekDistance = "Distância nesta semana"
     override val streak = "Semanas seguidas"
     override fun weeksInRow(count: Int) = "$count sem."
+    override val allCities = "Todas as cidades"
     override val inCity = "Na cidade"
     override val outside = "Fora da cidade"
     override val everyone = "Todos"

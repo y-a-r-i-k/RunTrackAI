@@ -7,6 +7,7 @@ internal object RussianLeaderboardStrings : LeaderboardStrings {
     override val weekDistance = "Дистанция за неделю"
     override val streak = "Недели подряд"
     override fun weeksInRow(count: Int) = "$count нед."
+    override val allCities = "Все города"
     override val inCity = "В городе"
     override val outside = "За городом"
     override val everyone = "Все"

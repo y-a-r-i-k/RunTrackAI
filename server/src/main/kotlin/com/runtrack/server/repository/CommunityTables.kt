@@ -1,5 +1,6 @@
 package com.runtrack.server.repository
 
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.NicknameRules
 import org.jetbrains.exposed.v1.core.Table
@@ -28,8 +29,36 @@ internal object PostsTable : Table("community_posts") {
     val createdAt = timestampWithTimeZone("created_at")
     val isHidden = bool("is_hidden").databaseGenerated()
     val cityId = integer("city_id").nullable()
+    val groupId = (long("group_id") references GroupsTable.id).nullable()
 
     override val primaryKey = PrimaryKey(id)
+}
+
+internal object GroupsTable : Table("community_groups") {
+    val id = long("id").autoIncrement()
+    val ownerId = uuid("owner_id") references ProfilesTable.userId
+    val name = varchar("name", NewGroup.MAX_NAME_LENGTH)
+    val nameKey = varchar("name_key", 3 * NewGroup.MAX_NAME_LENGTH)
+    val description = varchar("description", NewGroup.MAX_DESCRIPTION_LENGTH)
+    val isOpen = bool("is_open")
+    val isHidden = bool("is_hidden").databaseGenerated()
+
+    override val primaryKey = PrimaryKey(id)
+}
+
+internal object MembersTable : Table("community_members") {
+    val groupId = long("group_id") references GroupsTable.id
+    val userId = uuid("user_id") references ProfilesTable.userId
+    val isAccepted = bool("is_accepted")
+
+    override val primaryKey = PrimaryKey(groupId, userId)
+}
+
+internal object FollowsTable : Table("community_follows") {
+    val followerId = uuid("follower_id") references ProfilesTable.userId
+    val followedId = uuid("followed_id") references ProfilesTable.userId
+
+    override val primaryKey = PrimaryKey(followerId, followedId)
 }
 
 internal object ReportsTable : Table("community_reports") {

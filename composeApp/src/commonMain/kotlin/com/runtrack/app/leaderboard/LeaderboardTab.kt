@@ -149,7 +149,7 @@ private fun Filters(state: LeaderboardState, controller: LeaderboardController, 
                 scope.launch { controller.chooseCity(city) }
                 Unit
             }
-            Chip(strings.community.allCities, filter.city == null, state.isBusy) { choose(null) }
+            Chip(words.allCities, filter.city == null, state.isBusy) { choose(null) }
             listOfNotNull(state.profile?.city, filter.city).distinct().forEach { city ->
                 Chip(city.titleIn(strings.language), city == filter.city, state.isBusy) { choose(city) }
             }
