@@ -14,9 +14,10 @@ class AuthController(private val gateway: AuthGateway) {
 
     /** Вызывается при запуске: если прошлый вход ещё действует, пароль не нужен. */
     suspend fun restore() {
+        _state.value = AuthState.Checking
         _state.value = when (val result = gateway.currentAccount()) {
             is GatewayResult.Success -> result.value?.let { AuthState.SignedIn(it) } ?: AuthState.SignedOut()
-            is GatewayResult.Failure -> AuthState.SignedOut(error = result.reason)
+            is GatewayResult.Failure -> AuthState.CheckFailed(result.reason)
         }
     }
 
