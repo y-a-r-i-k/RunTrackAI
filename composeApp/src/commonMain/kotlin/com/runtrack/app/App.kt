@@ -50,7 +50,7 @@ fun App(serverUrl: String) {
     var appearance by remember { mutableStateOf(storage.loadAppearance()) }
     LaunchedEffect(language) { announceLanguage(language) }
 
-    val httpClient = remember { createHttpClient() }
+    val httpClient = rememberHttpClient()
     val auth = remember(serverUrl) { AuthController(KtorAuthGateway(serverUrl, httpClient)) }
     val state by auth.state.collectAsState()
 
@@ -89,6 +89,7 @@ private fun AppContent(
 
     when (val current = state) {
         AuthState.Checking -> LoadingScreen()
+        is AuthState.CheckFailed -> CheckFailedScreen(current.error, onRetry = { scope.launch { auth.restore() } })
         is AuthState.SignedOut -> AuthScreen(
             state = current,
             languageMenu = { LanguageMenu(onLanguageChange) },

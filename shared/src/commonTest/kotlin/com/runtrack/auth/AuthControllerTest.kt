@@ -22,6 +22,18 @@ class AuthControllerTest {
     }
 
     @Test
+    fun noConnectionAtStartDoesNotAskForPassword() = runTest {
+        gateway.current = anna
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
+        controller.restore()
+        assertEquals(AuthState.CheckFailed(AppError.NoConnection), controller.state.value)
+
+        gateway.failure = null
+        controller.restore()
+        assertEquals(AuthState.SignedIn(anna), controller.state.value)
+    }
+
+    @Test
     fun registrationChecksInputBeforeSending() = runTest {
         controller.restore()
         controller.register("anna@example.com", "short")
@@ -71,7 +83,7 @@ class AuthControllerTest {
         var failure: GatewayResult.Failure? = null
         var requests = 0
 
-        override suspend fun currentAccount() = GatewayResult.Success(current)
+        override suspend fun currentAccount() = failure ?: GatewayResult.Success(current)
         override suspend fun register(credentials: Credentials) = enter(credentials)
         override suspend fun signIn(credentials: Credentials) = enter(credentials)
         override suspend fun signOut() = failure ?: GatewayResult.Success(Unit)

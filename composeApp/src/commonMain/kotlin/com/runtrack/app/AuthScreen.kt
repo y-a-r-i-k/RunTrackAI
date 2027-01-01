@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.strings
 import com.runtrack.auth.AuthState
 import com.runtrack.auth.CredentialRules
+import com.runtrack.error.AppError
 
 /** Вход и регистрация на одном экране: поля одинаковые, отличается только действие. */
 @Composable
@@ -90,6 +91,13 @@ internal fun AuthScreen(
 
 @Composable
 internal fun LoadingScreen() = CenteredScreen { CircularProgressIndicator() }
+
+@Composable
+internal fun CheckFailedScreen(error: AppError, onRetry: () -> Unit) = CenteredScreen {
+    Text("RunTrack AI", style = MaterialTheme.typography.headlineMedium)
+    Text(strings.describe(error))
+    Button(onClick = onRetry) { Text(strings.refresh) }
+}
 
 @Composable
 private fun CenteredScreen(content: @Composable () -> Unit) {
