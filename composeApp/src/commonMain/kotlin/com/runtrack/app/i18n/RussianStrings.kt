@@ -39,6 +39,7 @@ internal class RussianStrings(override val unit: DistanceUnit) : Strings {
     override val diary = "Дневник"
     override val statistics = "Статистика"
     override val workouts = "Тренировки"
+    override val routes = "Маршруты"
     override val settings = "Настройки"
 
     override val theme = "Тема"
@@ -315,6 +316,20 @@ internal class RussianStrings(override val unit: DistanceUnit) : Strings {
     }
     override val samePeriodLength = "Оба периода одной длины и заканчиваются в один и тот же день недели."
 
+    override val startAddress = "Адрес или место старта"
+    override val startHint = "Или нажмите на карту"
+    override val startPoint = "Старт"
+    override val pointOnMap = "точка на карте"
+    override val findPlace = "Найти"
+    override val fewerHills = "Меньше подъёмов"
+    override val withoutStairs = "Без лестниц"
+    override val buildRoute = "Построить маршрут"
+    override val anotherRoute = "Другой вариант"
+    override val climb = "Подъём"
+    override val routeHint = "Маршрут кольцевой: начнётся и закончится в одной точке. Длина может немного отличаться от заданной. Адрес и точка старта отправляются сервису OpenRouteService."
+    override val zoomIn = "Приблизить"
+    override val zoomOut = "Отдалить"
+
     override val invalidEmail = "Проверьте адрес почты"
     override fun passwordTooShort(min: Int) = "Пароль должен быть не короче $min символов"
     override fun passwordTooLong(max: Int) = "Пароль должен быть не длиннее $max символов"
@@ -361,6 +376,12 @@ internal class RussianStrings(override val unit: DistanceUnit) : Strings {
     override fun stepCount(max: Int) = "число движений от 1 до $max"
     override fun stepReps(max: Int) = "повторов от 1 до $max"
     override fun stepRest(max: String) = "отдых укажите как 1:30 или 2, не больше $max"
+
+    override val routesNotConfigured = "Маршруты пока не подключены: на сервере не задан ключ OpenRouteService"
+    override val routesUnavailable = "Сервис маршрутов сейчас недоступен"
+    override val routesLimitReached = "Сервис маршрутов получил слишком много запросов. Попробуйте позже"
+    override val routeNotFound = "Отсюда маршрут не построить. Выберите точку ближе к дороге или другую длину"
+    override val placeNotFound = "Такого места не нашлось. Уточните адрес"
 
     override fun onlyFormats(formats: String) = "Можно загрузить только файл $formats"
     override val importOff = "Импорт файлов отключён"

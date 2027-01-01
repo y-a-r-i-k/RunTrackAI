@@ -4,11 +4,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Route(
-    val id: String,
-    val name: String,
     val points: List<GeoPoint>,
     val distanceMeters: Int,
-    val elevationGainMeters: Int,
+    /** Сколько метров вверх за весь маршрут. null, если движок не знает высот: показать ноль было бы неправдой. */
+    val elevationGainMeters: Int? = null,
 )
 
 @Serializable

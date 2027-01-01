@@ -239,7 +239,8 @@ private fun StepCard(number: Int, step: TemplateStep) {
 @Composable
 internal fun TemplatesScaffold(
     title: String,
-    navigation: @Composable () -> Unit = {},
+    /** Кнопка «Назад». null в самом разделе: там в другом углу стоят «Настройки». */
+    navigation: (@Composable () -> Unit)? = null,
     tabs: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
     floatingButton: @Composable () -> Unit = {},
@@ -250,8 +251,11 @@ internal fun TemplatesScaffold(
             Column {
                 TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = navigation,
-                    actions = { actions() },
+                    navigationIcon = navigation ?: {},
+                    actions = {
+                        actions()
+                        if (navigation == null) SettingsButton()
+                    },
                 )
                 tabs()
             }

@@ -65,6 +65,12 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.TemplateTitleNeeded -> templateTitleNeeded
     is AppError.WrongTemplateStep -> "${step(error.number)}: ${describe(error.problem)}"
 
+    AppError.RoutesNotConfigured -> routesNotConfigured
+    AppError.RoutesUnavailable -> routesUnavailable
+    AppError.RoutesLimitReached -> routesLimitReached
+    AppError.RouteNotFound -> routeNotFound
+    AppError.PlaceNotFound -> placeNotFound
+
     is AppError.UnsupportedFormat ->
         if (error.supportedExtensions.isEmpty()) importOff else onlyFormats(error.supportedExtensions.joinToString { ".$it" })
     AppError.FileTooLarge -> fileTooLarge

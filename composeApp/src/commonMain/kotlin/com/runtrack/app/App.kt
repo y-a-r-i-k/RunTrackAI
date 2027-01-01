@@ -35,10 +35,12 @@ import com.runtrack.integration.SourceImportController
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorGoalGateway
+import com.runtrack.network.KtorRouteGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWeekPlanGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
+import com.runtrack.routes.RoutesController
 import com.runtrack.templates.TemplatesController
 import com.runtrack.week.WeekPlanController
 import io.ktor.client.HttpClient
@@ -79,8 +81,8 @@ fun App(serverUrl: String) {
 
     CompositionLocalProvider(LocalStrings provides remember(language, unit) { stringsFor(language, unit) }) {
         RunTrackTheme(appearance) {
-            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut ->
-                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut)
+            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut, onClose ->
+                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut, onClose)
             }
         }
     }
@@ -94,7 +96,7 @@ private fun AppContent(
     serverUrl: String,
     language: Language,
     onLanguageChange: (Language) -> Unit,
-    settings: @Composable (Account, onSignOut: () -> Unit) -> Unit,
+    settings: @Composable (Account, onSignOut: () -> Unit, onClose: (() -> Unit)?) -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
     val scope = rememberCoroutineScope()
@@ -111,8 +113,8 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language, current.account) {
-                settings(current.account) { scope.launch { auth.signOut() } }
+            SignedInContent(serverUrl, client, language, current.account) { onClose ->
+                settings(current.account, { scope.launch { auth.signOut() } }, onClose)
             }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
         }
@@ -129,7 +131,7 @@ private fun SignedInContent(
     client: HttpClient,
     language: Language,
     account: Account,
-    settings: @Composable () -> Unit,
+    settings: @Composable (onClose: (() -> Unit)?) -> Unit,
 ) {
     // Контроллеры создаются один раз, а язык и единицы должны видеть всегда свежие
     val currentLanguage by rememberUpdatedState(language)
@@ -138,6 +140,7 @@ private fun SignedInContent(
     val community = remember(client) { CommunityController(KtorCommunityGateway(serverUrl, client)) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
+    val routes = remember(client) { RoutesController(KtorRouteGateway(serverUrl, client), language = { currentLanguage }) }
     val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
     val goalsState by goals.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
@@ -145,6 +148,8 @@ private fun SignedInContent(
     val weekPlan = remember(client) { WeekPlanController(KtorWeekPlanGateway(serverUrl, client), today = ::today) }
     var workoutsView by rememberSaveable { mutableStateOf(WorkoutsView.PLAN) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
+    // Сюда возвращает «Назад» из «Настроек» на телефоне
+    var sectionBeforeSettings by rememberSaveable { mutableStateOf(Section.DIARY) }
     var openedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
     // Экран записи открывается поверх любого раздела, а «Назад» возвращает туда, откуда его открыли
     var isRecording by rememberSaveable { mutableStateOf(false) }
@@ -190,6 +195,7 @@ private fun SignedInContent(
         onSelect = {
             // Повторное нажатие на «Дневник» возвращает к списку
             if (it == section && !isRecording) openedWorkoutId = null
+            if (it == Section.SETTINGS && section != Section.SETTINGS) sectionBeforeSettings = section
             section = it
             isRecording = false
         },
@@ -273,8 +279,9 @@ private fun SignedInContent(
                     isRecording = true
                 },
             )
+            Section.ROUTES -> RoutesSection(routes, isWide)
             Section.COMMUNITY -> CommunitySection(community, isWide)
-            Section.SETTINGS -> settings()
+            Section.SETTINGS -> settings(if (isWide) null else ({ section = sectionBeforeSettings }))
         }
     }
 }
@@ -338,6 +345,33 @@ private fun TemplatesSection(
             onDelete = { scope.launch { controller.delete() } },
         )
     }
+}
+
+/** Раздел «Маршруты». */
+@Composable
+private fun RoutesSection(controller: RoutesController, isWide: Boolean) {
+    val state by controller.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    // Спрашиваем при открытии раздела, а не приложения: многим маршруты не понадобятся
+    LaunchedEffect(controller) { if (controller.state.value.isConfigured != true) controller.check() }
+    val unit = strings.unit
+    LaunchedEffect(controller, unit) { controller.onUnitChange(unit) }
+    RoutesScreen(
+        state = state,
+        isWide = isWide,
+        actions = RouteActions(
+            onRefresh = { scope.launch { controller.check() } },
+            onQueryChange = controller::onQueryChange,
+            onSearch = { scope.launch { controller.search() } },
+            onChoosePlace = controller::choosePlace,
+            onChoosePoint = controller::choosePoint,
+            onDistanceChange = controller::onDistanceChange,
+            onAvoidHillsChange = controller::onAvoidHillsChange,
+            onAvoidStepsChange = controller::onAvoidStepsChange,
+            onBuild = { scope.launch { controller.build() } },
+            onBuildAnother = { scope.launch { controller.buildAnother() } },
+        ),
+    )
 }
 
 @Composable

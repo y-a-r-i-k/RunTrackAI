@@ -62,8 +62,11 @@ internal fun SettingsScreen(
     onUnitChange: (DistanceUnit) -> Unit,
     onLanguageChange: (Language) -> Unit,
     onSignOut: () -> Unit,
+    /** null на широком экране: там возвращает меню слева. */
+    onClose: (() -> Unit)?,
 ) {
-    Scaffold(topBar = { TopAppBar(title = { Text(strings.settings) }) }) { innerPadding ->
+    if (onClose != null) BackHandler(onClose)
+    Scaffold(topBar = { TopAppBar(title = { Text(strings.settings) }, navigationIcon = { if (onClose != null) BackButton(onClose) }) }) { innerPadding ->
         Column(
             Modifier.padding(innerPadding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

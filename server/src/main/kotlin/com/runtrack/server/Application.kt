@@ -2,6 +2,7 @@ package com.runtrack.server
 
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.gpx.TrackFormat
+import com.runtrack.domain.route.RoutePlanner
 import com.runtrack.server.ai.createWorkoutParser
 import com.runtrack.server.auth.AuthService
 import com.runtrack.server.auth.authRoutes
@@ -12,6 +13,8 @@ import com.runtrack.server.goals.goalRoutes
 import com.runtrack.server.gpx.importFormats
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
+import com.runtrack.server.routes.createRoutePlanner
+import com.runtrack.server.routes.plannerRoutes
 import com.runtrack.server.templates.templateRoutes
 import com.runtrack.server.week.weekPlanRoutes
 import io.ktor.http.HttpHeaders
@@ -34,10 +37,11 @@ fun main() {
     val storage = createStorage(System.getenv())
     val importFormats = importFormats(System.getenv())
 
+    val planner = createRoutePlanner(System.getenv())
     val moderators = moderatorEmails(System.getenv())
 
     embeddedServer(Netty, port = port) {
-        module(parser, storage, webOrigin, importFormats = importFormats, moderators = moderators)
+        module(parser, storage, webOrigin, importFormats = importFormats, moderators = moderators, planner = planner)
     }.start(wait = true)
 }
 
@@ -52,6 +56,8 @@ fun Application.module(
     authService: AuthService = AuthService(storage.accounts),
     importFormats: Set<TrackFormat> = TrackFormat.entries.toSet(),
     moderators: Set<String> = emptySet(),
+    /** null, если ключа нет: остальное приложение должно работать и без маршрутов. */
+    planner: RoutePlanner? = null,
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
@@ -77,6 +83,7 @@ fun Application.module(
             communityRoutes(storage.community, moderators)
             workoutRoutes(parser, storage.workouts, importFormats)
             templateRoutes(storage.templates)
+            plannerRoutes(planner)
             goalRoutes(storage.goals)
             weekPlanRoutes(storage.weekPlans)
         }

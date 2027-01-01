@@ -93,6 +93,7 @@ internal fun DiaryScreen(
                 actions = {
                     ExportButton(strings.exportDiary, onExport, enabled = !state.isBusy && state.workouts.isNotEmpty())
                     RefreshButton(onRefresh, enabled = !state.isBusy)
+                    SettingsButton()
                 },
             )
         },

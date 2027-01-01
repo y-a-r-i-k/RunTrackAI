@@ -39,6 +39,7 @@ internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override val diary = "Catatan"
     override val statistics = "Statistik"
     override val workouts = "Latihan"
+    override val routes = "Rute"
     override val settings = "Pengaturan"
 
     override val theme = "Tema"
@@ -320,6 +321,20 @@ internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     }
     override val samePeriodLength = "Kedua periode sama panjang dan berakhir pada hari yang sama dalam minggu."
 
+    override val startAddress = "Alamat atau tempat mulai"
+    override val startHint = "Atau ketuk peta"
+    override val startPoint = "Mulai"
+    override val pointOnMap = "titik di peta"
+    override val findPlace = "Cari"
+    override val fewerHills = "Lebih sedikit tanjakan"
+    override val withoutStairs = "Tanpa tangga"
+    override val buildRoute = "Buat rute"
+    override val anotherRoute = "Pilihan lain"
+    override val climb = "Tanjakan"
+    override val routeHint = "Rute berbentuk putaran: mulai dan selesai di titik yang sama. Jaraknya bisa sedikit berbeda. Alamat dan titik mulai dikirim ke OpenRouteService."
+    override val zoomIn = "Perbesar"
+    override val zoomOut = "Perkecil"
+
     override val invalidEmail = "Periksa alamat email"
     override fun passwordTooShort(min: Int) = "Kata sandi minimal $min karakter"
     override fun passwordTooLong(max: Int) = "Kata sandi maksimal $max karakter"
@@ -367,6 +382,12 @@ internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override fun stepCount(max: Int) = "jumlah gerakan dari 1 sampai $max"
     override fun stepReps(max: Int) = "pengulangan dari 1 sampai $max"
     override fun stepRest(max: String) = "tulis istirahat seperti 1:30 atau 2, paling banyak $max"
+
+    override val routesNotConfigured = "Rute belum terhubung: kunci OpenRouteService belum ada di server"
+    override val routesUnavailable = "Layanan rute sedang tidak tersedia"
+    override val routesLimitReached = "Layanan rute menerima terlalu banyak permintaan. Coba lagi nanti"
+    override val routeNotFound = "Rute tidak bisa dibuat dari sini. Pilih titik yang lebih dekat ke jalan atau jarak lain"
+    override val placeNotFound = "Tempat tidak ditemukan. Tulis alamat yang lebih lengkap"
 
     override fun onlyFormats(formats: String) = "Hanya berkas $formats yang bisa diunggah"
     override val importOff = "Impor berkas dimatikan"

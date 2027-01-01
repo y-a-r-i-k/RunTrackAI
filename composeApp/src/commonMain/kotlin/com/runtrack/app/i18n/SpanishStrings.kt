@@ -39,6 +39,7 @@ internal class SpanishStrings(override val unit: DistanceUnit) : Strings {
     override val diary = "Diario"
     override val statistics = "Estadísticas"
     override val workouts = "Entrenos"
+    override val routes = "Rutas"
     override val settings = "Ajustes"
 
     override val theme = "Tema"
@@ -317,6 +318,20 @@ internal class SpanishStrings(override val unit: DistanceUnit) : Strings {
     }
     override val samePeriodLength = "Ambos periodos duran lo mismo y terminan el mismo día de la semana."
 
+    override val startAddress = "Dirección o lugar de salida"
+    override val startHint = "O toca el mapa"
+    override val startPoint = "Salida"
+    override val pointOnMap = "punto en el mapa"
+    override val findPlace = "Buscar"
+    override val fewerHills = "Menos cuestas"
+    override val withoutStairs = "Sin escaleras"
+    override val buildRoute = "Crear ruta"
+    override val anotherRoute = "Otra opción"
+    override val climb = "Desnivel"
+    override val routeHint = "La ruta es circular: empieza y termina en el mismo punto. La distancia puede variar un poco. La dirección y el punto de salida se envían a OpenRouteService."
+    override val zoomIn = "Acercar"
+    override val zoomOut = "Alejar"
+
     override val invalidEmail = "Revisa el correo"
     override fun passwordTooShort(min: Int) = "La contraseña debe tener al menos $min caracteres"
     override fun passwordTooLong(max: Int) = "La contraseña no puede tener más de $max caracteres"
@@ -364,6 +379,12 @@ internal class SpanishStrings(override val unit: DistanceUnit) : Strings {
     override fun stepCount(max: Int) = "los movimientos deben ser de 1 a $max"
     override fun stepReps(max: Int) = "las repeticiones deben ser de 1 a $max"
     override fun stepRest(max: String) = "indica el descanso como 1:30 o 2, máximo $max"
+
+    override val routesNotConfigured = "Las rutas aún no están conectadas: falta la clave de OpenRouteService en el servidor"
+    override val routesUnavailable = "El servicio de rutas no está disponible ahora"
+    override val routesLimitReached = "El servicio de rutas ha recibido demasiadas solicitudes. Inténtalo más tarde"
+    override val routeNotFound = "No se puede crear una ruta desde aquí. Elige un punto más cerca de un camino u otra distancia"
+    override val placeNotFound = "No se ha encontrado ese lugar. Precisa la dirección"
 
     override fun onlyFormats(formats: String) = "Solo se pueden subir archivos $formats"
     override val importOff = "La importación de archivos está desactivada"

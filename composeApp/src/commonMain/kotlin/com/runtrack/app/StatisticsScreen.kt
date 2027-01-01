@@ -128,6 +128,7 @@ internal fun StatisticsScreen(
                             ExportButton(strings.downloadReport, onExport, enabled = !state.isBusy && statistics.totals.workoutCount > 0)
                         }
                         RefreshButton(onRefresh, enabled = !state.isBusy)
+                        SettingsButton()
                     },
                 )
                 // Прокручиваемый ряд не растягивает вкладки на весь монитор и не рвёт длинные слова на телефоне
