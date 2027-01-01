@@ -12,7 +12,7 @@ import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
 
 /** Порт к серверу для раздела «Сообщество». */
-interface CommunityGateway {
+interface CommunityGateway : GroupGateway {
     suspend fun loadProfile(): GatewayResult<CommunityProfile>
 
     /** Первый ник заодно означает согласие с правилами. */
@@ -25,10 +25,10 @@ interface CommunityGateway {
     suspend fun findCities(query: String): GatewayResult<List<City>>
 
     /**
-     * Сначала новые темы. [cityId] равен null, если нужны темы всех городов.
+     * Сначала новые темы.
      * [before] это id последней показанной, null для первой страницы.
      */
-    suspend fun loadTopics(cityId: Int?, before: Long?): GatewayResult<Page<Topic>>
+    suspend fun loadTopics(feed: Feed, before: Long?): GatewayResult<Page<Topic>>
 
     /** Последние комментарии перед [before], тоже от новых к старым. */
     suspend fun loadComments(topicId: Long, before: Long?): GatewayResult<Page<Comment>>
@@ -42,6 +42,10 @@ interface CommunityGateway {
 
     suspend fun loadBlocked(): GatewayResult<List<String>>
     suspend fun setBlocked(nickname: String, isBlocked: Boolean): GatewayResult<Unit>
+
+    /** Ники тех, на кого я подписан. */
+    suspend fun loadFollowed(): GatewayResult<List<String>>
+    suspend fun setFollowed(nickname: String, isFollowed: Boolean): GatewayResult<Unit>
 
     // Только для модератора
 

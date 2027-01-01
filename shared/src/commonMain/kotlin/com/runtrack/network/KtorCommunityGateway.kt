@@ -1,11 +1,15 @@
 package com.runtrack.network
 
 import com.runtrack.community.CommunityGateway
+import com.runtrack.community.Feed
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
+import com.runtrack.domain.community.Group
+import com.runtrack.domain.community.GroupMembers
 import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NewHomeCity
 import com.runtrack.domain.community.NewNickname
 import com.runtrack.domain.community.NewReport
@@ -43,9 +47,14 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     override suspend fun findCities(query: String): GatewayResult<List<City>> =
         send { client.get("$url/cities") { parameter("query", query) } }
 
-    override suspend fun loadTopics(cityId: Int?, before: Long?): GatewayResult<Page<Topic>> = send {
+    override suspend fun loadTopics(feed: Feed, before: Long?): GatewayResult<Page<Topic>> = send {
         client.get("$url/topics") {
-            parameter("city", cityId)
+            when (feed) {
+                Feed.All -> Unit
+                Feed.Followed -> parameter("followed", true)
+                is Feed.InCity -> parameter("city", feed.city.id)
+                is Feed.InGroup -> parameter("group", feed.group.id)
+            }
             parameter("before", before)
         }
     }
@@ -68,6 +77,37 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     override suspend fun setBlocked(nickname: String, isBlocked: Boolean): GatewayResult<Unit> =
         switch("$url/blocks", nickname, isBlocked)
 
+    override suspend fun loadFollowed(): GatewayResult<List<String>> = send { client.get("$url/follows") }
+
+    override suspend fun setFollowed(nickname: String, isFollowed: Boolean): GatewayResult<Unit> =
+        switch("$url/follows", nickname, isFollowed)
+
+    override suspend fun findGroups(query: String): GatewayResult<List<Group>> =
+        send { client.get("$url/groups") { parameter("query", query) } }
+
+    override suspend fun loadGroup(id: Long): GatewayResult<Group> = send { client.get("$url/groups/$id") }
+
+    override suspend fun addGroup(group: NewGroup): GatewayResult<Group> = send { client.postJson("$url/groups", group) }
+
+    override suspend fun updateGroup(id: Long, group: NewGroup): GatewayResult<Group> =
+        send { client.putJson("$url/groups/$id", group) }
+
+    override suspend fun deleteGroup(id: Long): GatewayResult<Unit> = sendWithoutAnswer { client.delete("$url/groups/$id") }
+
+    override suspend fun joinGroup(id: Long): GatewayResult<Group> = send { client.put("$url/groups/$id/membership") }
+
+    override suspend fun leaveGroup(id: Long): GatewayResult<Unit> =
+        sendWithoutAnswer { client.delete("$url/groups/$id/membership") }
+
+    override suspend fun loadMembers(groupId: Long): GatewayResult<GroupMembers> =
+        send { client.get("$url/groups/$groupId/members") }
+
+    override suspend fun acceptMember(groupId: Long, nickname: String): GatewayResult<Unit> =
+        switch("$url/groups/$groupId/members", nickname, isOn = true)
+
+    override suspend fun removeMember(groupId: Long, nickname: String): GatewayResult<Unit> =
+        switch("$url/groups/$groupId/members", nickname, isOn = false)
+
     override suspend fun loadModeration(): GatewayResult<ModerationBoard> = send { client.get("$url/moderation") }
 
     override suspend fun dismissReports(postId: Long): GatewayResult<Unit> =
@@ -76,7 +116,7 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     override suspend fun setBanned(nickname: String, isBanned: Boolean): GatewayResult<Unit> =
         switch("$url/bans", nickname, isBanned)
 
-    /** Блокировка и запрет устроены одинаково: PUT включает, DELETE снимает. Кириллицу в адресе нужно закодировать. */
+    /** Блокировка, подписка, запрет и участие в группе устроены одинаково: PUT включает, DELETE снимает. Кириллицу в адресе нужно закодировать. */
     private suspend fun switch(listUrl: String, nickname: String, isOn: Boolean): GatewayResult<Unit> = sendWithoutAnswer {
         val itemUrl = "$listUrl/${nickname.encodeURLPathPart()}"
         if (isOn) client.put(itemUrl) else client.delete(itemUrl)

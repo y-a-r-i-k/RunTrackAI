@@ -1,7 +1,9 @@
 package com.runtrack.community
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.community.Group
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
@@ -22,7 +24,10 @@ class CommunityController(private val gateway: CommunityGateway) {
     suspend fun refresh() = whenIdle {
         gateway.loadProfile().onSuccess { profile -> _state.update { it.copy(profile = profile) } }
         // Без ника показываем знакомство с разделом, темы для него не нужны
-        if (_state.value.profile?.nickname != null) loadOpenPage()
+        if (_state.value.profile?.nickname != null) {
+            loadFollowed()
+            loadOpenPage()
+        }
     }
 
     /** Первый ник или смена старого. */
@@ -40,11 +45,115 @@ class CommunityController(private val gateway: CommunityGateway) {
         }
     }
 
-    /** Оставляет в списке темы одного города, null возвращает все. */
-    suspend fun showCity(city: City?) = whenIdle {
-        // Старый список убираем сразу: при ошибке под новым городом остались бы чужие темы
-        _state.update { it.copy(city = city, topics = emptyList(), hasMoreTopics = false) }
-        loadTopics()
+    suspend fun show(feed: Feed) = whenIdle { openFeed(feed) }
+
+    /** Вкладка с темами. */
+    suspend fun openTopics() = openPage(CommunityPage.Topics)
+
+    // Группы
+
+    /** Вкладка с группами. Из открытой группы тоже возвращает сюда. */
+    suspend fun openGroups() = whenIdle {
+        _state.update { state ->
+            val isGroupOpen = state.feed is Feed.InGroup
+            state.copy(
+                page = CommunityPage.Groups,
+                feed = if (isGroupOpen) Feed.All else state.feed,
+                topics = if (isGroupOpen) emptyList() else state.topics,
+                hasMoreTopics = !isGroupOpen && state.hasMoreTopics,
+            )
+        }
+        loadOpenPage()
+    }
+
+    fun changeGroupQuery(query: String) =
+        _state.update { it.copy(groups = it.groups.copy(query = query.take(NewGroup.MAX_NAME_LENGTH)), error = null) }
+
+    /** Идёт мимо [whenIdle], как и поиск города. */
+    suspend fun findGroups() {
+        val query = _state.value.groups.query
+        gateway.findGroups(query).onSuccess { found ->
+            _state.update { if (it.groups.query == query) it.copy(groups = GroupList(query, found)) else it }
+        }
+    }
+
+    suspend fun openGroup(group: Group) = whenIdle {
+        _state.update { it.copy(page = CommunityPage.Topics) }
+        openFeed(Feed.InGroup(group))
+    }
+
+    suspend fun joinGroup() = whenIdle {
+        val group = _state.value.group ?: return@whenIdle
+        gateway.joinGroup(group.id).onSuccess { openFeed(Feed.InGroup(it)) }
+    }
+
+    /** Выходит из группы или отзывает заявку. */
+    suspend fun leaveGroup() = whenIdle {
+        val group = _state.value.group ?: return@whenIdle
+        gateway.leaveGroup(group.id).onSuccess {
+            // Чужие темы убираем сразу: участникам они больше не видны
+            _state.update { it.copy(topics = emptyList(), hasMoreTopics = false) }
+            loadOpenPage()
+        }
+    }
+
+    suspend fun deleteGroup() = whenIdle {
+        val group = _state.value.group ?: return@whenIdle
+        gateway.deleteGroup(group.id).onSuccess {
+            _state.update {
+                it.copy(page = CommunityPage.Groups, feed = Feed.All, topics = emptyList(), hasMoreTopics = false)
+            }
+            loadOpenPage()
+        }
+    }
+
+    fun startGroup() = _state.update { it.copy(page = CommunityPage.GroupEditor(), error = null) }
+
+    fun editGroup() = _state.update { state ->
+        val group = state.group ?: return@update state
+        state.copy(page = CommunityPage.GroupEditor(group.id, group.name, group.description, group.isOpen), error = null)
+    }
+
+    fun changeGroup(change: (CommunityPage.GroupEditor) -> CommunityPage.GroupEditor) = _state.update { state ->
+        if (state.isBusy) state else state.updatePage(change).copy(error = null)
+    }
+
+    /** Создаёт или правит группу и открывает её. */
+    suspend fun saveGroup() = whenIdle {
+        val editor = _state.value.page as? CommunityPage.GroupEditor ?: return@whenIdle
+        val group = editor.toGroup()
+        if (group == null) {
+            _state.update { it.copy(error = AppError.GroupNameNeeded) }
+            return@whenIdle
+        }
+        val saved = if (editor.id == null) gateway.addGroup(group) else gateway.updateGroup(editor.id, group)
+        saved.onSuccess { created ->
+            _state.update { it.copy(page = CommunityPage.Topics) }
+            openFeed(Feed.InGroup(created))
+        }
+    }
+
+    suspend fun openMembers() = openPage(CommunityPage.Members())
+
+    suspend fun acceptMember(nickname: String) = whenIdle {
+        val group = _state.value.group ?: return@whenIdle
+        gateway.acceptMember(group.id, nickname).onSuccess { loadOpenPage() }
+    }
+
+    /** Исключает участника или отклоняет заявку. */
+    suspend fun removeMember(nickname: String) = whenIdle {
+        val group = _state.value.group ?: return@whenIdle
+        gateway.removeMember(group.id, nickname).onSuccess { loadOpenPage() }
+    }
+
+    // Подписки
+
+    suspend fun setFollowed(nickname: String, isFollowed: Boolean) = whenIdle {
+        gateway.setFollowed(nickname, isFollowed).onSuccess {
+            _state.update { it.copy(followed = if (isFollowed) it.followed + nickname else it.followed - nickname) }
+            // Лента подписок только что изменилась
+            if (_state.value.feed == Feed.Followed) loadTopics()
+        }
     }
 
     // Выбор города
@@ -70,18 +179,19 @@ class CommunityController(private val gateway: CommunityGateway) {
     suspend fun chooseCity(city: City?) {
         closeCityPicker()
         when (_state.value.page) {
-            CommunityPage.Topics -> showCity(city)
+            CommunityPage.Topics -> show(if (city == null) Feed.All else Feed.InCity(city))
             is CommunityPage.TopicEditor -> changeTopic { it.copy(city = city) }
             is CommunityPage.Profile -> whenIdle {
                 gateway.saveHomeCity(city?.id).onSuccess { profile -> _state.update { it.copy(profile = profile) } }
             }
-            is CommunityPage.Discussion, is CommunityPage.Moderation -> Unit
+            // На остальных страницах города не выбирают
+            else -> Unit
         }
     }
 
     suspend fun loadMoreTopics() = whenIdle {
         val last = _state.value.topics.lastOrNull() ?: return@whenIdle
-        gateway.loadTopics(_state.value.city?.id, before = last.id).onSuccess { page ->
+        gateway.loadTopics(_state.value.feed, before = last.id).onSuccess { page ->
             _state.update { it.copy(topics = it.topics + page.items, hasMoreTopics = page.hasMore) }
         }
     }
@@ -92,10 +202,13 @@ class CommunityController(private val gateway: CommunityGateway) {
 
     suspend fun openModeration() = openPage(CommunityPage.Moderation())
 
-    /** Из ленты города пишут, скорее всего, в этот же город. */
-    fun startTopic() = _state.update { it.copy(page = CommunityPage.TopicEditor(city = it.city), error = null) }
+    /** Из ленты города или группы пишут, скорее всего, туда же. */
+    fun startTopic() = _state.update { it.copy(page = CommunityPage.TopicEditor(city = it.city, group = it.group), error = null) }
 
-    fun close() = _state.update { it.copy(page = CommunityPage.Topics, error = null) }
+    fun close() = _state.update { state ->
+        val isNewGroup = (state.page as? CommunityPage.GroupEditor)?.let { it.id == null } ?: false
+        state.copy(page = if (isNewGroup) CommunityPage.Groups else CommunityPage.Topics, error = null)
+    }
 
     fun changeTopic(change: (CommunityPage.TopicEditor) -> CommunityPage.TopicEditor) = _state.update { state ->
         // Пока идёт отправка, форму не меняем: иначе новая правка молча пропала бы
@@ -116,10 +229,8 @@ class CommunityController(private val gateway: CommunityGateway) {
         // При ошибке форма остаётся открытой, и текст не пропадёт
         gateway.addTopic(topic).onSuccess { created ->
             _state.update { state ->
-                // Тема о другом городе в открытую ленту не входит
-                val isListed = state.city == null || state.city == created.city
                 state.copy(
-                    topics = if (isListed) listOf(created) + state.topics else state.topics,
+                    topics = if (state.feed.contains(created)) listOf(created) + state.topics else state.topics,
                     page = CommunityPage.Discussion(created),
                 )
             }
@@ -182,6 +293,8 @@ class CommunityController(private val gateway: CommunityGateway) {
                 // Открытую тему закрываем, только если скрыли её автора, а не одного из комментаторов
                 state.copy(
                     topics = state.topics.filterNot { it.author == nickname },
+                    // Сервер вместе с этим снимает и подписку
+                    followed = state.followed - nickname,
                     page = if (topicAuthor == nickname) CommunityPage.Topics else state.page,
                 )
             }
@@ -221,14 +334,24 @@ class CommunityController(private val gateway: CommunityGateway) {
 
     private suspend fun loadOpenPage() {
         when (val page = _state.value.page) {
-            CommunityPage.Topics -> loadTopics()
+            CommunityPage.Topics -> {
+                loadOpenGroup()
+                loadTopics()
+            }
+            CommunityPage.Groups -> findGroups()
+            is CommunityPage.Members -> _state.value.group?.let { group ->
+                loadOpenGroup()
+                gateway.loadMembers(group.id).onSuccess { list ->
+                    _state.update { state -> state.updatePage<CommunityPage.Members> { it.copy(list = list) } }
+                }
+            }
             is CommunityPage.Discussion -> gateway.loadComments(page.topic.id, before = null).onSuccess { loaded ->
                 _state.update { state ->
                     // Черновик не трогаем: его могли начать, пока шёл запрос
                     state.updateDiscussion(page.topic.id) { it.copy(comments = loaded.items.reversed(), hasEarlier = loaded.hasMore) }
                 }
             }
-            is CommunityPage.TopicEditor -> Unit
+            is CommunityPage.TopicEditor, is CommunityPage.GroupEditor -> Unit
             is CommunityPage.Profile -> gateway.loadBlocked().onSuccess { blocked ->
                 _state.update { state -> state.updatePage<CommunityPage.Profile> { it.copy(blocked = blocked) } }
             }
@@ -238,8 +361,24 @@ class CommunityController(private val gateway: CommunityGateway) {
         }
     }
 
+    private suspend fun openFeed(feed: Feed) {
+        // Старый список убираем сразу: при ошибке под новым названием остались бы чужие темы
+        _state.update { it.copy(feed = feed, topics = emptyList(), hasMoreTopics = false) }
+        loadTopics()
+    }
+
+    /** Пока группа открыта, могли принять мою заявку или прийти новые. */
+    private suspend fun loadOpenGroup() {
+        val group = _state.value.group ?: return
+        gateway.loadGroup(group.id).onSuccess { loaded -> _state.update { it.copy(feed = Feed.InGroup(loaded)) } }
+    }
+
+    private suspend fun loadFollowed() {
+        gateway.loadFollowed().onSuccess { nicknames -> _state.update { it.copy(followed = nicknames.toSet()) } }
+    }
+
     private suspend fun loadTopics() {
-        gateway.loadTopics(_state.value.city?.id, before = null).onSuccess { page ->
+        gateway.loadTopics(_state.value.feed, before = null).onSuccess { page ->
             _state.update { it.copy(topics = page.items, hasMoreTopics = page.hasMore) }
         }
     }
