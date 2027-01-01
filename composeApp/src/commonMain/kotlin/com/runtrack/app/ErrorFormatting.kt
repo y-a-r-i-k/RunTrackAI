@@ -3,6 +3,7 @@ package com.runtrack.app
 import com.runtrack.app.i18n.Strings
 import com.runtrack.auth.CredentialRules
 import com.runtrack.domain.ai.phraseExamples
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.gpx.MAX_TRACK_METERS
 import com.runtrack.domain.template.TemplateLibrary
@@ -31,6 +32,9 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.ModeratorOnly -> community.moderatorOnly
     AppError.TopicIncomplete -> community.topicIncomplete
     AppError.CityNotFound -> community.cityNotFound
+    AppError.GroupNotFound -> community.groupNotFound
+    AppError.GroupNameNeeded -> community.groupNameNeeded
+    AppError.TooManyGroups -> community.tooManyGroups(NewGroup.MAX_OWN_GROUPS)
 
     AppError.NoConnection -> noConnection
     AppError.TooManyAttempts -> tooManyAttempts

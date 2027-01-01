@@ -3,8 +3,13 @@ package com.runtrack.community
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
+import com.runtrack.domain.community.Group
+import com.runtrack.domain.community.GroupMembers
+import com.runtrack.domain.community.GroupName
+import com.runtrack.domain.community.Membership
 import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
@@ -26,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 private val now = Instant.parse("2026-12-31T10:00:00Z")
 private val kazan = City(551487, "RU", "Kazan")
 private val moscow = City(524901, "RU", "Moscow")
+private val closedGroup = Group(7, "Марафонцы", "", isOpen = false, owner = "Boris", memberCount = 1, membership = Membership.NONE)
 
 class CommunityControllerTest {
     private val gateway = FakeGateway()
@@ -217,9 +223,86 @@ class CommunityControllerTest {
     fun failedCityFilterDoesNotShowOtherTopics() = runTest {
         controller.refresh()
         gateway.failure = GatewayResult.Failure(AppError.NoConnection)
-        controller.showCity(kazan)
+        controller.show(Feed.InCity(kazan))
         assertEquals(kazan to emptyList(), state.city to state.topics)
         assertEquals(AppError.NoConnection, state.error)
+    }
+
+    @Test
+    fun newGroupOpensAndGetsTopics() = runTest {
+        controller.refresh()
+        controller.openGroups()
+        controller.startGroup()
+        controller.saveGroup()
+        assertEquals(AppError.GroupNameNeeded, state.error)
+        controller.close()
+        assertEquals(CommunityPage.Groups, state.page)
+
+        controller.startGroup()
+        controller.changeGroup { it.withName(" Марафонцы ") }
+        controller.saveGroup()
+        assertEquals("Марафонцы", state.group?.name)
+        assertEquals(emptyList(), state.topics, "общих тем на странице группы нет")
+
+        controller.startTopic()
+        controller.changeTopic { it.withTitle("Сбор").withText("В 7") }
+        controller.publishTopic()
+        controller.close()
+        assertEquals("Марафонцы", state.group?.name, "из темы возвращаемся в группу")
+        assertEquals(listOf("Сбор"), state.topics.map { it.title })
+
+        controller.editGroup()
+        controller.changeGroup { it.withName("Бегуны") }
+        controller.saveGroup()
+        assertEquals("Бегуны", state.group?.name)
+        controller.deleteGroup()
+        assertEquals(CommunityPage.Groups to Feed.All, state.page to state.feed)
+        assertEquals(emptyList(), state.groups.items)
+    }
+
+    @Test
+    fun acceptedRequestShowsUpAfterRefresh() = runTest {
+        gateway.groups = listOf(closedGroup)
+        controller.refresh()
+        controller.openGroups()
+        controller.openGroup(state.groups.items.single())
+        controller.joinGroup()
+        assertEquals(Membership.REQUESTED, state.group?.membership)
+
+        gateway.groups = listOf(closedGroup.copy(membership = Membership.MEMBER))
+        controller.refresh()
+        assertEquals(Membership.MEMBER, state.group?.membership)
+
+        controller.leaveGroup()
+        assertEquals(Membership.NONE, state.group?.membership)
+        controller.openGroups()
+        assertEquals(Feed.All, state.feed)
+    }
+
+    @Test
+    fun ownerAnswersRequests() = runTest {
+        gateway.groups = listOf(closedGroup.copy(membership = Membership.OWNER))
+        gateway.members = GroupMembers(listOf("Anna"), listOf("Boris", "Vera"))
+        controller.refresh()
+        controller.openGroup(gateway.groups.single())
+        controller.openMembers()
+        controller.acceptMember("Boris")
+        controller.removeMember("Vera")
+        assertEquals(CommunityPage.Members(GroupMembers(listOf("Anna", "Boris"))), state.page)
+        controller.close()
+        assertEquals(CommunityPage.Topics, state.page)
+    }
+
+    @Test
+    fun followingChangesItsFeed() = runTest {
+        controller.refresh()
+        controller.show(Feed.Followed)
+        assertEquals(emptyList(), state.topics)
+        controller.setFollowed("Boris", isFollowed = true)
+        assertEquals(setOf("Boris"), state.followed)
+        assertEquals(3, state.topics.size)
+        controller.block("Boris")
+        assertEquals(emptySet(), state.followed)
     }
 
     @Test
@@ -266,6 +349,9 @@ private class FakeGateway : CommunityGateway {
     var gate: CompletableDeferred<Unit>? = null
     var topicRequests = 0
     private var blocked = emptyList<String>()
+    private var followed = emptyList<String>()
+    var groups = emptyList<Group>()
+    var members = GroupMembers(emptyList())
 
     override suspend fun loadProfile() = answer { profile }
     override suspend fun saveNickname(nickname: String) = answer { CommunityProfile(nickname).also { profile = it } }
@@ -279,9 +365,17 @@ private class FakeGateway : CommunityGateway {
         return answer { listOf(kazan, moscow).filter { it.name.startsWith(query) } }
     }
 
-    override suspend fun loadTopics(cityId: Int?, before: Long?) = answer {
+    override suspend fun loadTopics(feed: Feed, before: Long?) = answer {
         topicRequests++
-        page(topics.filter { (before == null || it.id < before) && (cityId == null || it.city?.id == cityId) })
+        val found = topics.filter {
+            when (feed) {
+                Feed.All -> true
+                Feed.Followed -> it.author in followed
+                is Feed.InCity -> it.city == feed.city
+                is Feed.InGroup -> it.group?.id == feed.group.id
+            }
+        }
+        page(found.filter { before == null || it.id < before })
     }
 
     override suspend fun loadComments(topicId: Long, before: Long?): GatewayResult<Page<Comment>> {
@@ -290,7 +384,8 @@ private class FakeGateway : CommunityGateway {
     }
 
     override suspend fun addTopic(topic: NewTopic) = answer {
-        Topic(100, topic.title, topic.text, "Anna", now, city = listOf(kazan, moscow).find { it.id == topic.cityId })
+        Topic(100, topic.title, topic.text, "Anna", now, city = listOf(kazan, moscow).find { it.id == topic.cityId }, group = topic.groupId?.let { GroupName(it, "Группа") })
+            .also { topics = listOf(it) + topics }
     }
     override suspend fun addComment(topicId: Long, comment: NewComment) = answer { Comment(101, comment.text, "Anna", now) }
 
@@ -304,6 +399,46 @@ private class FakeGateway : CommunityGateway {
 
     override suspend fun setBlocked(nickname: String, isBlocked: Boolean) = answer {
         blocked = if (isBlocked) blocked + nickname else blocked - nickname
+    }
+
+    override suspend fun loadFollowed() = answer { followed }
+
+    override suspend fun setFollowed(nickname: String, isFollowed: Boolean) = answer {
+        followed = if (isFollowed) followed + nickname else followed - nickname
+    }
+
+    override suspend fun findGroups(query: String) = answer { groups.filter { query in it.name } }
+    override suspend fun loadGroup(id: Long) = answer { groups.first { it.id == id } }
+
+    override suspend fun addGroup(group: NewGroup) = answer {
+        Group(8, group.name, group.description, group.isOpen, "Anna", memberCount = 1, membership = Membership.OWNER).also { groups = groups + it }
+    }
+
+    override suspend fun updateGroup(id: Long, group: NewGroup) = answer { change(id) { it.copy(name = group.name) } }
+    override suspend fun deleteGroup(id: Long) = answer { groups = groups.filterNot { it.id == id } }
+
+    override suspend fun joinGroup(id: Long) = answer {
+        change(id) { it.copy(membership = if (it.isOpen) Membership.MEMBER else Membership.REQUESTED) }
+    }
+
+    override suspend fun leaveGroup(id: Long) = answer {
+        change(id) { it.copy(membership = Membership.NONE) }
+        Unit
+    }
+
+    override suspend fun loadMembers(groupId: Long) = answer { members }
+
+    override suspend fun acceptMember(groupId: Long, nickname: String) = answer {
+        members = GroupMembers(members.members + nickname, members.requests - nickname)
+    }
+
+    override suspend fun removeMember(groupId: Long, nickname: String) = answer {
+        members = GroupMembers(members.members - nickname, members.requests - nickname)
+    }
+
+    private fun change(id: Long, change: (Group) -> Group): Group {
+        groups = groups.map { if (it.id == id) change(it) else it }
+        return groups.first { it.id == id }
     }
 
     override suspend fun loadModeration() = answer { board }

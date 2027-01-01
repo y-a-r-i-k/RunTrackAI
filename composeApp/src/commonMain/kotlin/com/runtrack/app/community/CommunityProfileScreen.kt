@@ -76,6 +76,11 @@ internal fun CommunityProfileScreen(
                     CityButton(state.profile?.city, enabled = !state.isBusy, controller::openCityPicker)
                 }
             }
+            item { Text(words.follows, style = MaterialTheme.typography.titleMedium) }
+            if (state.followed.isEmpty()) item { Text(words.nobodyFollowed) }
+            items(state.followed.toList()) {
+                RunnerRow(it, words.unfollow, enabled = !state.isBusy) { scope.launch { controller.setFollowed(it, isFollowed = false) } }
+            }
             item { Text(words.blockedRunners, style = MaterialTheme.typography.titleMedium) }
             if (page.blocked.isEmpty()) item { Text(words.nobodyBlocked) }
             items(page.blocked) { RunnerRow(it, words.unblock, enabled = !state.isBusy) { scope.launch { controller.unblock(it) } } }
@@ -167,7 +172,7 @@ private fun ReportedCard(
 }
 
 @Composable
-private fun RunnerRow(nickname: String, action: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun RunnerRow(nickname: String, action: String, enabled: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(nickname, Modifier.weight(1f))
         TextButton(onClick = onClick, enabled = enabled) { Text(action) }

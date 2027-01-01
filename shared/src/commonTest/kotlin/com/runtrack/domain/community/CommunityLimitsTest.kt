@@ -38,6 +38,17 @@ class CommunityLimitsTest {
         rejects({ NewComment("") }, { NewComment("a".repeat(1_001)) }, { NewComment("a\u0000") })
     }
 
+    @Test
+    fun group() {
+        NewGroup("a".repeat(50), "a".repeat(500), isOpen = true)
+        NewGroup("a", "", isOpen = false)
+        rejects(
+            { NewGroup(" ", "", true) }, { NewGroup("a".repeat(51), "", true) }, { NewGroup("a\nb", "", true) },
+            { NewGroup("a", "a".repeat(501), true) }, { NewGroup("a", "\u0000", true) },
+            { NewTopic("a", "a", cityId = 1, groupId = 1) },
+        )
+    }
+
     private fun rejects(vararg inputs: () -> Any) = inputs.forEachIndexed { index, input ->
         assertFailsWith<IllegalArgumentException>("Прошло неверное значение номер ${index + 1}") { input() }
     }

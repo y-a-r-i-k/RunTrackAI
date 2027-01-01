@@ -1,10 +1,12 @@
 package com.runtrack.network
 
+import com.runtrack.community.Feed
 import com.runtrack.diary.GatewayResult
 import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
 import io.ktor.client.HttpClient
@@ -25,11 +27,13 @@ class KtorCommunityGatewayTest {
     @Test
     fun asksForPages() = runTest {
         val gateway = gateway(HttpStatusCode.OK, """{"items":[],"hasMore":false}""")
-        gateway.loadTopics(cityId = null, before = null)
-        gateway.loadTopics(cityId = 551487, before = 7)
+        gateway.loadTopics(Feed.All, before = null)
+        gateway.loadTopics(Feed.InCity(City(551487, "RU", "Kazan")), before = 7)
+        gateway.loadTopics(Feed.Followed, before = null)
         gateway.loadComments(topicId = 3, before = 9)
 
-        assertSent("GET /community/topics", "GET /community/topics?city=551487&before=7", "GET /community/topics/3/comments?before=9")
+        assertSent("GET /community/topics", "GET /community/topics?city=551487&before=7",
+            "GET /community/topics?followed=true", "GET /community/topics/3/comments?before=9")
     }
 
     @Test
@@ -38,7 +42,7 @@ class KtorCommunityGatewayTest {
             "city":{"id":551487,"country":"RU","name":"Kazan","names":{"ru":"Казань"}}}"""
         val gateway = gateway(HttpStatusCode.OK, """{"items":[$topic],"hasMore":true}""")
 
-        val page = assertIs<GatewayResult.Success<Page<Topic>>>(gateway.loadTopics(cityId = null, before = null)).value
+        val page = assertIs<GatewayResult.Success<Page<Topic>>>(gateway.loadTopics(Feed.All, before = null)).value
         assertEquals("Анна", page.items.single().author)
         assertEquals("Казань, RU", page.items.single().city?.titleIn(Language.RUSSIAN))
     }
@@ -52,10 +56,16 @@ class KtorCommunityGatewayTest {
         gateway.setBlocked("Анна", isBlocked = true)
         gateway.setBlocked("Anna", isBlocked = false)
         gateway.setBanned("Anna", isBanned = true)
+        gateway.setFollowed("Anna", isFollowed = true)
+        gateway.leaveGroup(4)
+        gateway.acceptMember(4, "Anna")
+        gateway.removeMember(4, "Anna")
 
         assertSent(
             "DELETE /community/posts/5", "POST /community/posts/5/reports", "DELETE /community/posts/5/reports",
             "PUT /community/blocks/%D0%90%D0%BD%D0%BD%D0%B0", "DELETE /community/blocks/Anna", "PUT /community/bans/Anna",
+            "PUT /community/follows/Anna", "DELETE /community/groups/4/membership",
+            "PUT /community/groups/4/members/Anna", "DELETE /community/groups/4/members/Anna",
         )
     }
 

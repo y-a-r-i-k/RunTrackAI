@@ -71,6 +71,17 @@ sealed interface AppError {
     @Serializable @SerialName("city_not_found")
     data object CityNotFound : AppError
 
+    /** Группы нет, или она недоступна этому бегуну. */
+    @Serializable @SerialName("group_not_found")
+    data object GroupNotFound : AppError
+
+    @Serializable @SerialName("group_name_needed")
+    data object GroupNameNeeded : AppError
+
+    /** Один бегун основал слишком много групп. */
+    @Serializable @SerialName("too_many_groups")
+    data object TooManyGroups : AppError
+
     // Связь с сервером
 
     @Serializable @SerialName("no_connection")

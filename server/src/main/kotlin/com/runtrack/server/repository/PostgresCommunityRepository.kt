@@ -1,6 +1,7 @@
 package com.runtrack.server.repository
 
 import com.runtrack.domain.community.Comment
+import com.runtrack.domain.community.GroupName
 import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.NicknameRules
@@ -16,6 +17,7 @@ import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 import kotlin.uuid.Uuid
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -28,6 +30,7 @@ import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notInSubQuery
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -45,7 +48,10 @@ class PostgresCommunityRepository(
     private val cities: CityCatalog = CityCatalog.bundled,
 ) : CommunityRepository {
 
-    private val postsWithAuthors = PostsTable innerJoin ProfilesTable
+    // Условие пишем сами: таблица групп тоже ссылается на профили, и Exposed не знал бы, какую связь выбрать
+    private val postsWithAuthors = PostsTable
+        .join(ProfilesTable, JoinType.INNER, PostsTable.authorId, ProfilesTable.userId)
+        .join(GroupsTable, JoinType.LEFT, PostsTable.groupId, GroupsTable.id)
 
     override suspend fun findRunner(user: UserId): Runner? = database.query {
         ProfilesTable.selectAll()
@@ -85,10 +91,16 @@ class PostgresCommunityRepository(
             .mapNotNull { findCity(it[PostsTable.cityId]) }
     }
 
-    override suspend fun findTopics(viewer: UserId, cityId: Int?, before: Long?, limit: Int): Page<Topic> = database.query {
+    override suspend fun findTopics(viewer: UserId, filter: TopicFilter, before: Long?, limit: Int): Page<Topic> = database.query {
         val visible = visibleTo(viewer)
         val topics = PostsTable.topicId.isNull() and visible
-        val page = findPage(if (cityId == null) topics else topics and (PostsTable.cityId eq cityId), before, limit)
+        val condition = when (filter) {
+            TopicFilter.All -> topics
+            TopicFilter.Followed -> topics and (PostsTable.authorId inSubQuery followedBy(viewer))
+            is TopicFilter.InCity -> topics and (PostsTable.cityId eq filter.id)
+            is TopicFilter.InGroup -> topics and (PostsTable.groupId eq filter.id)
+        }
+        val page = findPage(condition, before, limit)
         val commentCount = PostsTable.id.count()
         val counts = PostsTable.select(PostsTable.topicId, commentCount)
             .where { (PostsTable.topicId inList page.items.map { it[PostsTable.id] }) and visible }
@@ -99,18 +111,21 @@ class PostgresCommunityRepository(
 
     override suspend fun findComments(viewer: UserId, topicId: Long, before: Long?, limit: Int): Page<Comment>? =
         database.query {
-            if (!isOpenTopic(topicId)) return@query null
+            if (!isOpenTopic(viewer, topicId)) return@query null
             val page = findPage((PostsTable.topicId eq topicId) and visibleTo(viewer), before, limit)
             Page(page.items.map { it.toComment() }, page.hasMore)
         }
 
-    override suspend fun addTopic(author: UserId, topic: NewTopic): Topic = database.query {
-        val id = insertPost(author, topicId = null, title = topic.title, text = topic.text, cityId = topic.cityId)
+    override suspend fun addTopic(author: UserId, topic: NewTopic): Topic? = database.query {
+        // Копия в переменной нужна компилятору: NewTopic из другого модуля, и проверку поля на null он не запоминает
+        val groupId = topic.groupId
+        if (groupId != null && !isMember(author, groupId)) return@query null
+        val id = insertPost(author, topicId = null, title = topic.title, text = topic.text, cityId = topic.cityId, groupId = groupId)
         findPost(id).toTopic(commentCount = 0)
     }
 
     override suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment? = database.query {
-        if (!isOpenTopic(topicId)) return@query null
+        if (!isOpenTopic(author, topicId)) return@query null
         findPost(insertPost(author, topicId, title = null, text = comment.text)).toComment()
     }
 
@@ -122,6 +137,17 @@ class PostgresCommunityRepository(
 
     override suspend fun hide(postId: Long): Boolean = database.query {
         PostsTable.update({ (PostsTable.id eq postId) and (PostsTable.isHidden eq false) }) { it[isHidden] = true } > 0
+    }
+
+    override suspend fun hideInOwnGroup(owner: UserId, postId: Long): Boolean = database.query {
+        val ownGroups = GroupsTable.select(GroupsTable.id).where { GroupsTable.ownerId eq owner.value }
+        val ownTopics = PostsTable.select(PostsTable.id).where { PostsTable.groupId inSubQuery ownGroups }
+        PostsTable.update(
+            {
+                (PostsTable.id eq postId) and (PostsTable.isHidden eq false) and
+                    ((PostsTable.id inSubQuery ownTopics) or (PostsTable.topicId inSubQuery ownTopics))
+            },
+        ) { it[isHidden] = true } > 0
     }
 
     override suspend fun report(reporter: UserId, postId: Long, reason: ReportReason): Boolean = database.query {
@@ -170,6 +196,7 @@ class PostgresCommunityRepository(
             it[blockerId] = viewer.value
             it[blockedId] = target
         }
+        FollowsTable.deleteWhere { (followerId eq viewer.value) and (followedId eq target) }
         true
     }
 
@@ -184,6 +211,33 @@ class PostgresCommunityRepository(
     override suspend fun findBlocked(viewer: UserId): List<String> = database.query {
         (BlocksTable innerJoin ProfilesTable).select(ProfilesTable.nickname)
             .where { BlocksTable.blockerId eq viewer.value }
+            .map { it[ProfilesTable.nickname] }
+            .sortedBy(NicknameRules::key)
+    }
+
+    override suspend fun follow(viewer: UserId, nickname: String): Boolean = database.query {
+        val target = findUserId(nickname)
+        // Подписка ссылается на профиль, поэтому сначала нужен свой ник
+        if (target == null || target == viewer.value || !hasProfile(viewer)) return@query false
+        FollowsTable.insertIgnore {
+            it[followerId] = viewer.value
+            it[followedId] = target
+        }
+        true
+    }
+
+    override suspend fun unfollow(viewer: UserId, nickname: String) {
+        database.query {
+            findUserId(nickname)?.let { target ->
+                FollowsTable.deleteWhere { (followerId eq viewer.value) and (followedId eq target) }
+            }
+        }
+    }
+
+    override suspend fun findFollowed(viewer: UserId): List<String> = database.query {
+        FollowsTable.join(ProfilesTable, JoinType.INNER, FollowsTable.followedId, ProfilesTable.userId)
+            .select(ProfilesTable.nickname)
+            .where { FollowsTable.followerId eq viewer.value }
             .map { it[ProfilesTable.nickname] }
             .sortedBy(NicknameRules::key)
     }
@@ -205,8 +259,23 @@ class PostgresCommunityRepository(
 
     private fun visibleTo(viewer: UserId): Op<Boolean> {
         val blocked = BlocksTable.select(BlocksTable.blockedId).where { BlocksTable.blockerId eq viewer.value }
-        return (PostsTable.isHidden eq false) and (PostsTable.authorId notInSubQuery blocked)
+        // Одно условие на все ленты: забыть про чужую группу в каком-то из запросов нельзя.
+        // У комментария группы нет, но к нему не попасть, не открыв саму тему
+        return (PostsTable.isHidden eq false) and (PostsTable.authorId notInSubQuery blocked) and
+            (PostsTable.groupId.isNull() or (PostsTable.groupId inSubQuery groupsOf(viewer)))
     }
+
+    private fun groupsOf(user: UserId) = (MembersTable innerJoin GroupsTable).select(GroupsTable.id)
+        .where { (MembersTable.userId eq user.value) and (MembersTable.isAccepted eq true) and (GroupsTable.isHidden eq false) }
+
+    private fun isMember(user: UserId, groupId: Long): Boolean =
+        !GroupsTable.selectAll().where { (GroupsTable.id eq groupId) and (GroupsTable.id inSubQuery groupsOf(user)) }.empty()
+
+    private fun followedBy(user: UserId) =
+        FollowsTable.select(FollowsTable.followedId).where { FollowsTable.followerId eq user.value }
+
+    private fun hasProfile(user: UserId): Boolean =
+        !ProfilesTable.selectAll().where { ProfilesTable.userId eq user.value }.empty()
 
     /**
      * Страницу отсчитываем от id, а не от номера строки (OFFSET): если за это время появилась новая тема,
@@ -222,8 +291,12 @@ class PostgresCommunityRepository(
         return Page(rows.take(limit), hasMore = rows.size > limit)
     }
 
-    private fun isOpenTopic(id: Long): Boolean = !PostsTable.selectAll()
-        .where { (PostsTable.id eq id) and PostsTable.topicId.isNull() and (PostsTable.isHidden eq false) }
+    /** Тему скрытого бегуна открыть можно: её могли открыть до блокировки. Тему чужой группы нельзя никогда. */
+    private fun isOpenTopic(viewer: UserId, id: Long): Boolean = !PostsTable.selectAll()
+        .where {
+            (PostsTable.id eq id) and PostsTable.topicId.isNull() and (PostsTable.isHidden eq false) and
+                (PostsTable.groupId.isNull() or (PostsTable.groupId inSubQuery groupsOf(viewer)))
+        }
         .empty()
 
     private fun insertPost(
@@ -232,12 +305,14 @@ class PostgresCommunityRepository(
         title: String?,
         text: String,
         cityId: Int? = null,
+        groupId: Long? = null,
     ): Long = PostsTable.insert {
         it[PostsTable.topicId] = topicId
         it[authorId] = author.value
         it[PostsTable.title] = title
         it[PostsTable.text] = text
         it[PostsTable.cityId] = cityId
+        it[PostsTable.groupId] = groupId
         it[createdAt] = nowInMillis().toJavaInstant().atOffset(ZoneOffset.UTC)
     }[PostsTable.id]
 
@@ -258,6 +333,7 @@ class PostgresCommunityRepository(
         createdAt = createdAt(),
         commentCount = commentCount,
         city = findCity(this[PostsTable.cityId]),
+        group = this[PostsTable.groupId]?.let { GroupName(it, this[GroupsTable.name]) },
     )
 
     private fun ResultRow.toComment() =
