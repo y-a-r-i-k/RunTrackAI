@@ -28,6 +28,7 @@ import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
+import com.runtrack.integration.SourceImportController
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorGoalGateway
 import com.runtrack.network.KtorTemplateGateway
@@ -101,7 +102,7 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language) {
+            SignedInContent(serverUrl, client, language, current.account) {
                 settings(current.account) { scope.launch { auth.signOut() } }
             }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
@@ -118,6 +119,7 @@ private fun SignedInContent(
     serverUrl: String,
     client: HttpClient,
     language: Language,
+    account: Account,
     settings: @Composable () -> Unit,
 ) {
     // Контроллеры создаются один раз, а язык должны видеть всегда свежий
@@ -167,6 +169,11 @@ private fun SignedInContent(
         }
     }
 
+    val phoneSource = rememberPhoneSource()
+    val phoneImport = remember(controller, phoneSource, account) {
+        phoneSource?.let { SourceImportController(it, controller, accountKey = account.email) }
+    }
+
     MainScreen(
         selected = section.takeUnless { isRecording },
         onSelect = {
@@ -188,6 +195,19 @@ private fun SignedInContent(
                 onSave = saveWorkout,
                 onDiscard = controller::discardDraft,
                 onClose = { isRecording = false },
+                fromPhone = {
+                    if (phoneSource != null && phoneImport != null) PhoneCard(
+                        source = phoneSource,
+                        controller = phoneImport,
+                        diary = state.workouts,
+                        isDiaryBusy = state.isBusy,
+                        onAdded = {
+                            openedWorkoutId = null
+                            section = Section.DIARY
+                            isRecording = false
+                        },
+                    )
+                },
             )
         } else when (section) {
             Section.DIARY -> DiaryScreen(
