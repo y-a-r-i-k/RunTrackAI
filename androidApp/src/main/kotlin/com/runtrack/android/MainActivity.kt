@@ -11,7 +11,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // 10.0.2.2: так эмулятор видит компьютер, на котором запущен. localhost внутри него это он сам
-        setContent { App(serverUrl = "http://10.0.2.2:8080") }
+        setContent { App(serverUrl = BuildConfig.SERVER_URL) }
     }
 }

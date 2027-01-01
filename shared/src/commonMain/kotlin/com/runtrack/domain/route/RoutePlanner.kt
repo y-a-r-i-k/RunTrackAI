@@ -1,6 +1,7 @@
 package com.runtrack.domain.route
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.GeoPoint
 import com.runtrack.domain.model.Route
 import com.runtrack.i18n.Language
@@ -8,6 +9,9 @@ import kotlinx.serialization.Serializable
 
 /** Меньше километра кольцо не построить, а больше 50 км за одну пробежку нужно немногим. */
 val ROUTE_DISTANCE_METERS = 1_000..50_000
+
+/** Те же границы целым числом в выбранных единицах: 1–50 км или 1–31 миля. */
+fun routeDistanceLimits(unit: DistanceUnit): IntRange = 1..(unit.toThousandths(ROUTE_DISTANCE_METERS.last.toLong()) / 1000).toInt()
 
 /**
  * Параметры маршрута. Сейчас их выбирает человек, позже ИИ переведёт в них фразу

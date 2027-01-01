@@ -21,9 +21,9 @@ import com.runtrack.app.i18n.strings
 import com.runtrack.diary.WorkoutForm
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
-import com.runtrack.domain.model.paceSecPerKm
+import com.runtrack.domain.model.paceSec
 import com.runtrack.i18n.formatDate
-import com.runtrack.i18n.formatKilometers
+import com.runtrack.i18n.formatThousandths
 import kotlinx.datetime.LocalDate
 
 /** Форма тренировки: одна и та же для проверки новой записи и для правки сохранённой. */
@@ -46,7 +46,14 @@ internal fun DraftCard(
                 Text(strings.totals(form.source))
                 PlanComparisonView(form.source)
             } else {
-                FormField(strings.distanceKm, form.distance, form.isDistanceValid, form.language.formatKilometers(10_500), isBusy) { onChange(form.copy(distance = it)) }
+                FormField(
+                    // Единицы самой формы, а не настройки: их могли сменить, пока форма открыта
+                    strings.distanceLabel(form.unit),
+                    form.distance,
+                    form.isDistanceValid,
+                    form.language.formatThousandths(10_500),
+                    isBusy,
+                ) { onChange(form.copy(distance = it)) }
                 FormField(strings.time, form.duration, form.isDurationValid, "55:30, 1:05:00", isBusy) { onChange(form.copy(duration = it)) }
             }
             FormField(strings.date, form.date, form.isDateValid, form.language.formatDate(LocalDate(2026, 12, 29)), isBusy) { onChange(form.copy(date = it)) }
@@ -109,4 +116,4 @@ private fun <T> ChoiceChips(
 
 /** «10,0 км · 55:00 · 5:30 мин/км». */
 private fun Strings.totals(workout: Workout): String =
-    "${formatDistance(workout.distanceMeters)} · ${formatDuration(workout.durationSec)} · ${formatDuration(workout.paceSecPerKm)} $minutesPerKilometer"
+    "${formatDistance(workout.distanceMeters)} · ${formatDuration(workout.durationSec)} · ${formatPace(workout.paceSec(unit))} $paceUnit"

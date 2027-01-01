@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,8 +10,9 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object DutchStrings : Strings {
+internal class DutchStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.DUTCH
+    override val community = DutchCommunityStrings
 
     override val languageLabel = "Taal"
     override val refresh = "Vernieuwen"
@@ -48,6 +50,11 @@ internal object DutchStrings : Strings {
     override val mainColorHint = "De andere kleuren passen zich aan."
     override val anyHue = "Elke tint"
     override val account = "Account"
+    override val unitLabel = "Afstandseenheid"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Kilometers"
+        DistanceUnit.MILES -> "Mijlen"
+    }
 
     override val howWasRun = "Hoe ging je loop?"
     override fun phrasePlaceholder(run: String, series: String) = "$run of $series"
@@ -57,10 +64,25 @@ internal object DutchStrings : Strings {
     override val inWords = "Beschrijf in woorden"
     override val fromFile = "Of upload een bestand"
     override val gpxHint = "Een GPX / FIT-bestand van je horloge of app, tot 10 MB. Je kunt alles controleren voordat je opslaat."
+    override val fromPhone = "Of haal het van je telefoon"
+    override fun healthHint(days: Int) = "Runs van de laatste $days dagen uit horloges en apps die gegevens delen met Health Connect. Jij kiest welke je toevoegt."
+    override val showRuns = "Runs tonen"
+    override fun noNewRuns(days: Int) = "Geen nieuwe runs in de laatste $days dagen. Controleer of je hardloopapp gegevens deelt met Health Connect."
+    override val similarInDiary = "Er staat al een vergelijkbare in het dagboek"
+    override fun skippedRuns(count: Int) = "Overgeslagen: $count. De afstand ontbreekt of de gegevens zijn ongeloofwaardig."
+    override fun addSelected(count: Int) = "Toevoegen aan dagboek: $count"
+    override val changeLaterHint = "Alles wordt als rustig opgeslagen. Type en gevoel kun je in het dagboek wijzigen."
+    override val healthNoAccess = "Geen toegang tot je runs. Sta RunTrack AI toe om training en afstand te lezen in Health Connect."
+    override val healthNotInstalled = "Health Connect ontbreekt of is verouderd. Installeer het via Google Play."
+    override val healthReadFailed = "Health Connect-gegevens konden niet worden gelezen. Probeer het opnieuw."
+    override val openHealthConnect = "Health Connect openen"
+    override val healthPrivacyTitle = "Waarom toegang tot Health Connect nodig is"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI leest alleen trainingen en hun afstand van de laatste $days dagen, en alleen als je op ‘Runs tonen’ tikt. Alleen de runs die je aan het dagboek toevoegt gaan naar de server: datum, afstand en tijd. De app schrijft niets naar Health Connect. Je kunt de toegang altijd intrekken in de instellingen van Health Connect."
     override val noWorkouts = "Nog geen trainingen. Noteer je eerste!"
     override val editWorkout = "Training bewerken"
     override val checkDraft = "Controleer of alles klopt"
-    override val distanceKm = "Afstand, km"
+    override val distance = "Afstand"
     override val time = "Tijd"
     override val date = "Datum"
     override val feeling = "Gevoel"
@@ -74,10 +96,10 @@ internal object DutchStrings : Strings {
     override val recordWithoutPlan = "Noteren zonder plan"
 
     override val kilometers = "km"
+    override val miles = "mi"
     override val meters = "m"
     override val minutes = "min"
     override val hours = "u"
-    override val minutesPerKilometer = "min/km"
 
     override fun distanceInTime(distance: String, time: String) = "$distance in $time"
     override fun seriesInTime(series: String, time: String) = "$series in $time"
@@ -139,6 +161,19 @@ internal object DutchStrings : Strings {
     override val duplicate = "Dupliceren"
     override val copyToMine = "Naar mijn sjablonen kopiëren"
 
+    override val weekPlan = "Weekplan"
+    override val templates = "Sjablonen"
+    override val weekdays = listOf("Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag")
+    override val today = "vandaag"
+    override val thisWeek = "Deze week"
+    override val previousWeek = "Vorige week"
+    override val nextWeek = "Volgende week"
+    override val emptyWeekHint = "Er is nog niets gepland voor deze week. Tik op ‘+’ naast een dag en kies een training."
+    override val chooseWorkout = "Kies een training"
+    override val done = "Gedaan"
+    override val moveTo = "Verplaatsen naar"
+    override val removeFromPlan = "Uit het plan halen"
+
     override val newTemplate = "Nieuw sjabloon"
     override val editTemplate = "Sjabloon bewerken"
     override val leaveQuestion = "Weggaan zonder opslaan?"
@@ -162,7 +197,7 @@ internal object DutchStrings : Strings {
     override fun plan(title: String) = "Plan: $title"
     override fun beyondPlan(series: String) = "Buiten het plan: $series"
     override fun byPlan(series: String) = "Gepland: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done van $planned gedaan"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: $done van $planned gedaan"
     override fun averageRep(time: String, pace: String) = "Gemiddeld $time, tempo $pace"
     override fun paceHeld(usual: String) =
         "Je tempo zakte niet: alle herhalingen lagen dicht bij je gewone tijd van $usual of waren sneller"
@@ -186,8 +221,8 @@ internal object DutchStrings : Strings {
     override val week = "Week"
     override val showCalculation = "Berekening tonen"
     override val tapNumberHint = "Tik op een onderstreept getal om de formule en de trainingen erachter te zien."
-    override val volumeByWeek = "Volume per week, km"
-    override val paceByWeek = "Tempo, min/km (hoger is sneller)"
+    override val volumeByWeek get() = "Volume per week, $distanceUnit"
+    override val paceByWeek get() = "Tempo, $paceUnit (hoger is sneller)"
     override val noData = "geen gegevens"
 
     override val nothingToCompareYet = "nog niets om mee te vergelijken"
@@ -209,8 +244,12 @@ internal object DutchStrings : Strings {
     override val collapse = "Inklappen"
     override fun showAll(count: Int) = "Alles tonen: $count"
     override val paceUnchanged = "Zelfde tempo"
-    override fun paceFasterPerKm(difference: String) = "Tempo $difference per kilometer sneller"
-    override fun paceSlowerPerKm(difference: String) = "Tempo $difference per kilometer langzamer"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "per kilometer"
+        DistanceUnit.MILES -> "per mijl"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Tempo $difference $perUnit sneller"
+    override fun paceSlowerPerUnit(difference: String) = "Tempo $difference $perUnit langzamer"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -245,7 +284,7 @@ internal object DutchStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done van $target"
     override fun goalLeft(distance: String) = "nog $distance"
     override val goalReached = "Doel gehaald"
-    override fun goalLimits(min: Int, max: Int) = "Van $min tot $max km"
+    override fun goalLimits(min: Int, max: Int) = "Van $min tot $max $distanceUnit"
     override val personalRecords = "Persoonlijke records"
     override val longestRun = "Langste loop"
     override val bestWeek = "Beste week"
@@ -268,11 +307,16 @@ internal object DutchStrings : Strings {
     override val differenceFormula = "Nu − eerder"
     override fun roundedInStatistics(value: String) = "In de statistieken afgerond op $value."
     override fun roundedToMinutes(value: String) = "In de statistieken afgerond op minuten: $value."
-    override val paceIsNotAveraged =
-        "We tellen tijd en afstand op, niet de tempo’s: anders zou 1 km het gemiddelde even sterk beïnvloeden als 30 km."
+    override val paceIsNotAveraged get() =
+        "We tellen tijd en afstand op, niet de tempo’s: anders zou 1 $distanceUnit het gemiddelde even sterk beïnvloeden als 30 $distanceUnit."
     override val secondsDropped = "Delen van een seconde laten we weg."
+    override val milesRounded =
+        "Mijlen worden uit meters omgerekend en afgerond, dus het laatste cijfer kan iets afwijken."
     override val percentsRounded = "Percentages ronden we af op hele getallen."
-    override val minusMeansFaster = "Een minteken betekent sneller: een kilometer kost minder tijd."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Een minteken betekent sneller: een kilometer kost minder tijd."
+        DistanceUnit.MILES -> "Een minteken betekent sneller: een mijl kost minder tijd."
+    }
     override val samePeriodLength = "Beide periodes zijn even lang en eindigen op dezelfde dag van de week."
 
     override val startAddress = "Startadres of plaats"
@@ -288,7 +332,6 @@ internal object DutchStrings : Strings {
     override val routeHint = "De route is een rondje: start en finish zijn op hetzelfde punt. De lengte kan iets afwijken. Het adres en startpunt worden naar OpenRouteService gestuurd."
     override val zoomIn = "Inzoomen"
     override val zoomOut = "Uitzoomen"
-    override fun distanceRange(min: Int, max: Int) = "Van $min tot $max km"
 
     override val invalidEmail = "Controleer het e-mailadres"
     override fun passwordTooShort(min: Int) = "Het wachtwoord moet minstens $min tekens lang zijn"
@@ -328,6 +371,7 @@ internal object DutchStrings : Strings {
     override val templateNotFound = "Sjabloon niet gevonden"
     override val templateIdMismatch = "De id in het adres komt niet overeen met het sjabloon"
     override fun tooManyTemplates(max: Int) = "Je kunt hooguit $max eigen sjablonen hebben"
+    override fun tooManyPlanned(max: Int) = "Je kunt hooguit $max trainingen per dag plannen"
     override val templateTitleNeeded = "Vul een titel voor het sjabloon in"
 
     override val stepTitleNeeded = "vul een titel in"
@@ -359,7 +403,7 @@ internal object DutchStrings : Strings {
     override val gpxWrongDate = "De datum van de loop in het bestand klopt niet"
     override val gpxTooLong = "De opname duurt langer dan twee dagen"
     override val gpxNoMovement = "Er is geen beweging in het bestand"
-    override val gpxTooFar = "De afstand is meer dan 500 km"
+    override fun gpxTooFar(limit: String) = "De afstand is meer dan $limit"
     override val gpxTooFast = "Te snel voor hardlopen. Controleer of het bestand een loop bevat"
 
     override val typeLabel = "Soort"

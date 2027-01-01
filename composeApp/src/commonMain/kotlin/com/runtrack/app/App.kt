@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLocale
+import com.runtrack.app.community.CommunitySection
 import com.runtrack.app.export.rememberExport
 import com.runtrack.app.i18n.LocalStrings
 import com.runtrack.app.i18n.strings
@@ -22,20 +23,26 @@ import com.runtrack.app.i18n.stringsFor
 import com.runtrack.auth.Account
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
+import com.runtrack.community.CommunityController
 import com.runtrack.diary.DiaryController
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.plan.WorkoutPlan
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.error.AppError
 import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
+import com.runtrack.integration.SourceImportController
 import com.runtrack.network.KtorAuthGateway
+import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorGoalGateway
 import com.runtrack.network.KtorRouteGateway
 import com.runtrack.network.KtorTemplateGateway
+import com.runtrack.network.KtorWeekPlanGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
 import com.runtrack.routes.RoutesController
 import com.runtrack.templates.TemplatesController
+import com.runtrack.week.WeekPlanController
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -49,10 +56,11 @@ fun App(serverUrl: String) {
     val storage = rememberSettingsStorage()
     val systemLanguage = LocalLocale.current.language
     var language by remember { mutableStateOf(storage.loadLanguage(systemLanguage)) }
+    var unit by remember { mutableStateOf(storage.loadUnit()) }
     var appearance by remember { mutableStateOf(storage.loadAppearance()) }
     LaunchedEffect(language) { announceLanguage(language) }
 
-    val httpClient = remember { createHttpClient() }
+    val httpClient = rememberHttpClient()
     val auth = remember(serverUrl) { AuthController(KtorAuthGateway(serverUrl, httpClient)) }
     val state by auth.state.collectAsState()
 
@@ -62,15 +70,19 @@ fun App(serverUrl: String) {
         language = chosen
         storage.saveLanguage(chosen)
     }
+    val changeUnit = { chosen: DistanceUnit ->
+        unit = chosen
+        storage.saveUnit(chosen)
+    }
     val changeAppearance = { chosen: Appearance ->
         appearance = chosen
         storage.saveAppearance(chosen)
     }
 
-    CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
+    CompositionLocalProvider(LocalStrings provides remember(language, unit) { stringsFor(language, unit) }) {
         RunTrackTheme(appearance) {
-            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut ->
-                SettingsScreen(account, appearance, changeAppearance, changeLanguage, onSignOut)
+            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut, onClose ->
+                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut, onClose)
             }
         }
     }
@@ -84,13 +96,14 @@ private fun AppContent(
     serverUrl: String,
     language: Language,
     onLanguageChange: (Language) -> Unit,
-    settings: @Composable (Account, onSignOut: () -> Unit) -> Unit,
+    settings: @Composable (Account, onSignOut: () -> Unit, onClose: (() -> Unit)?) -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
     val scope = rememberCoroutineScope()
 
     when (val current = state) {
         AuthState.Checking -> LoadingScreen()
+        is AuthState.CheckFailed -> CheckFailedScreen(current.error, onRetry = { scope.launch { auth.restore() } })
         is AuthState.SignedOut -> AuthScreen(
             state = current,
             languageMenu = { LanguageMenu(onLanguageChange) },
@@ -100,8 +113,8 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language) {
-                settings(current.account) { scope.launch { auth.signOut() } }
+            SignedInContent(serverUrl, client, language, current.account) { onClose ->
+                settings(current.account, { scope.launch { auth.signOut() } }, onClose)
             }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
         }
@@ -117,11 +130,14 @@ private fun SignedInContent(
     serverUrl: String,
     client: HttpClient,
     language: Language,
-    settings: @Composable () -> Unit,
+    account: Account,
+    settings: @Composable (onClose: (() -> Unit)?) -> Unit,
 ) {
-    // Контроллеры создаются один раз, а язык должны видеть всегда свежий
+    // Контроллеры создаются один раз, а язык и единицы должны видеть всегда свежие
     val currentLanguage by rememberUpdatedState(language)
-    val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }) }
+    val currentUnit by rememberUpdatedState(strings.unit)
+    val controller = remember(client) { DiaryController(KtorWorkoutGateway(serverUrl, client), language = { currentLanguage }, unit = { currentUnit }) }
+    val community = remember(client) { CommunityController(KtorCommunityGateway(serverUrl, client)) }
     val state by controller.state.collectAsState()
     val templates = remember(client) { TemplatesController(KtorTemplateGateway(serverUrl, client), language = { currentLanguage }) }
     val routes = remember(client) { RoutesController(KtorRouteGateway(serverUrl, client), language = { currentLanguage }) }
@@ -129,7 +145,11 @@ private fun SignedInContent(
     val goalsState by goals.state.collectAsState()
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
+    val weekPlan = remember(client) { WeekPlanController(KtorWeekPlanGateway(serverUrl, client), today = ::today) }
+    var workoutsView by rememberSaveable { mutableStateOf(WorkoutsView.PLAN) }
     var section by rememberSaveable { mutableStateOf(Section.DIARY) }
+    // Сюда возвращает «Назад» из «Настроек» на телефоне
+    var sectionBeforeSettings by rememberSaveable { mutableStateOf(Section.DIARY) }
     var openedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
     // Экран записи открывается поверх любого раздела, а «Назад» возвращает туда, откуда его открыли
     var isRecording by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +157,7 @@ private fun SignedInContent(
 
     LaunchedEffect(controller) { controller.refresh() }
     LaunchedEffect(goals) { goals.refresh() }
+    LaunchedEffect(weekPlan) { weekPlan.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
 
@@ -164,11 +185,17 @@ private fun SignedInContent(
         }
     }
 
+    val phoneSource = rememberPhoneSource()
+    val phoneImport = remember(controller, phoneSource, account) {
+        phoneSource?.let { SourceImportController(it, controller, accountKey = account.email) }
+    }
+
     MainScreen(
         selected = section.takeUnless { isRecording },
         onSelect = {
             // Повторное нажатие на «Дневник» возвращает к списку
             if (it == section && !isRecording) openedWorkoutId = null
+            if (it == Section.SETTINGS && section != Section.SETTINGS) sectionBeforeSettings = section
             section = it
             isRecording = false
         },
@@ -185,6 +212,19 @@ private fun SignedInContent(
                 onSave = saveWorkout,
                 onDiscard = controller::discardDraft,
                 onClose = { isRecording = false },
+                fromPhone = {
+                    if (phoneSource != null && phoneImport != null) PhoneCard(
+                        source = phoneSource,
+                        controller = phoneImport,
+                        diary = state.workouts,
+                        isDiaryBusy = state.isBusy,
+                        onAdded = {
+                            openedWorkoutId = null
+                            section = Section.DIARY
+                            isRecording = false
+                        },
+                    )
+                },
             )
         } else when (section) {
             Section.DIARY -> DiaryScreen(
@@ -230,24 +270,36 @@ private fun SignedInContent(
             )
             Section.TEMPLATES -> TemplatesSection(
                 controller = templates,
+                weekPlan = weekPlan,
                 isWide = isWide,
+                view = workoutsView,
+                onViewChange = { workoutsView = it },
                 onRecord = { plan ->
                     controller.startResult(plan)
                     isRecording = true
                 },
             )
             Section.ROUTES -> RoutesSection(routes, isWide)
-            Section.SETTINGS -> settings()
+            Section.COMMUNITY -> CommunitySection(community, isWide)
+            Section.SETTINGS -> settings(if (isWide) null else ({ section = sectionBeforeSettings }))
         }
     }
 }
 
-/** Раздел «Тренировки»: список с открытым шаблоном или форма своего шаблона. */
+/** Раздел «Тренировки»: план на неделю, список шаблонов, открытый шаблон или форма своего. */
 @Composable
-private fun TemplatesSection(controller: TemplatesController, isWide: Boolean, onRecord: (WorkoutPlan) -> Unit) {
+private fun TemplatesSection(
+    controller: TemplatesController,
+    weekPlan: WeekPlanController,
+    isWide: Boolean,
+    view: WorkoutsView,
+    onViewChange: (WorkoutsView) -> Unit,
+    onRecord: (WorkoutPlan) -> Unit,
+) {
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
     val editor = state.editor
+    val tabs = @Composable { WorkoutsTabs(view, onViewChange) }
     if (editor != null) {
         TemplateFormScreen(
             editor = editor,
@@ -257,10 +309,31 @@ private fun TemplatesSection(controller: TemplatesController, isWide: Boolean, o
             onSave = { scope.launch { controller.save() } },
             onClose = controller::closeEditor,
         )
+    } else if (view == WorkoutsView.PLAN && state.opened == null) {
+        // Открытый из плана шаблон показывает ветка ниже, а «Назад» возвращает сюда
+        val planState by weekPlan.state.collectAsState()
+        WeekPlanScreen(
+            state = planState,
+            templates = state,
+            tabs = tabs,
+            actions = WeekPlanActions(
+                onShowWeek = { scope.launch { weekPlan.showWeek(it) } },
+                onRefresh = {
+                    scope.launch { weekPlan.refresh() }
+                    scope.launch { controller.refresh() }
+                },
+                onAdd = { template, day -> scope.launch { weekPlan.add(template, day) } },
+                onDone = { workout, isDone -> scope.launch { weekPlan.setDone(workout, isDone) } },
+                onMove = { workout, day -> scope.launch { weekPlan.move(workout, day) } },
+                onRemove = { scope.launch { weekPlan.remove(it) } },
+                onOpen = controller::open,
+            ),
+        )
     } else {
         TemplatesScreen(
             state = state,
             isWide = isWide,
+            tabs = tabs,
             onLevelChange = controller::chooseLevel,
             onOpen = controller::open,
             onClose = controller::close,
@@ -281,6 +354,8 @@ private fun RoutesSection(controller: RoutesController, isWide: Boolean) {
     val scope = rememberCoroutineScope()
     // Спрашиваем при открытии раздела, а не приложения: многим маршруты не понадобятся
     LaunchedEffect(controller) { if (controller.state.value.isConfigured != true) controller.check() }
+    val unit = strings.unit
+    LaunchedEffect(controller, unit) { controller.onUnitChange(unit) }
     RoutesScreen(
         state = state,
         isWide = isWide,

@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,8 +10,9 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object EnglishStrings : Strings {
+internal class EnglishStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.ENGLISH
+    override val community = EnglishCommunityStrings
 
     override val languageLabel = "Language"
     override val refresh = "Refresh"
@@ -48,6 +50,11 @@ internal object EnglishStrings : Strings {
     override val mainColorHint = "The other colors will adjust to it."
     override val anyHue = "Any shade"
     override val account = "Account"
+    override val unitLabel = "Distance units"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Kilometers"
+        DistanceUnit.MILES -> "Miles"
+    }
 
     override val howWasRun = "How was your run?"
     override fun phrasePlaceholder(run: String, series: String) = "$run or $series"
@@ -57,10 +64,25 @@ internal object EnglishStrings : Strings {
     override val inWords = "Describe it in words"
     override val fromFile = "Or upload a file"
     override val gpxHint = "A GPX / FIT file from a running watch or app, up to 10 MB. You can check everything before saving."
+    override val fromPhone = "Or get it from your phone"
+    override fun healthHint(days: Int) = "Runs from the last $days days, from watches and apps that share data with Health Connect. You choose which ones to add."
+    override val showRuns = "Show runs"
+    override fun noNewRuns(days: Int) = "No new runs in the last $days days. Check that your running app shares data with Health Connect."
+    override val similarInDiary = "A similar one is already in the diary"
+    override fun skippedRuns(count: Int) = "Skipped records: $count. They have no distance or the data looks implausible."
+    override fun addSelected(count: Int) = "Add to diary: $count"
+    override val changeLaterHint = "All will be saved as easy runs. You can change the type and feeling in the diary."
+    override val healthNoAccess = "No access to your runs. Allow RunTrack AI to read exercise and distance in Health Connect."
+    override val healthNotInstalled = "Health Connect is missing or out of date. Install it from Google Play."
+    override val healthReadFailed = "Could not read Health Connect data. Try again."
+    override val openHealthConnect = "Open Health Connect"
+    override val healthPrivacyTitle = "Why Health Connect access is needed"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI reads only workouts and their distance from the last $days days, and only when you tap “Show runs”. Only the runs you add to the diary are sent to the server: date, distance and time. The app writes nothing to Health Connect. You can revoke access at any time in Health Connect settings."
     override val noWorkouts = "No workouts yet. Record your first one!"
     override val editWorkout = "Edit workout"
     override val checkDraft = "Check that everything is right"
-    override val distanceKm = "Distance, km"
+    override val distance = "Distance"
     override val time = "Time"
     override val date = "Date"
     override val feeling = "How it felt"
@@ -74,10 +96,10 @@ internal object EnglishStrings : Strings {
     override val recordWithoutPlan = "Record without a plan"
 
     override val kilometers = "km"
+    override val miles = "mi"
     override val meters = "m"
     override val minutes = "min"
     override val hours = "h"
-    override val minutesPerKilometer = "min/km"
 
     override fun distanceInTime(distance: String, time: String) = "$distance in $time"
     override fun seriesInTime(series: String, time: String) = "$series in $time"
@@ -139,6 +161,19 @@ internal object EnglishStrings : Strings {
     override val duplicate = "Duplicate"
     override val copyToMine = "Copy to mine"
 
+    override val weekPlan = "Week plan"
+    override val templates = "Templates"
+    override val weekdays = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    override val today = "today"
+    override val thisWeek = "This week"
+    override val previousWeek = "Previous week"
+    override val nextWeek = "Next week"
+    override val emptyWeekHint = "Nothing is planned for this week yet. Tap “+” next to a day and choose a workout."
+    override val chooseWorkout = "Choose a workout"
+    override val done = "Done"
+    override val moveTo = "Move to"
+    override val removeFromPlan = "Remove from plan"
+
     override val newTemplate = "New template"
     override val editTemplate = "Edit template"
     override val leaveQuestion = "Leave without saving?"
@@ -162,7 +197,7 @@ internal object EnglishStrings : Strings {
     override fun plan(title: String) = "Plan: $title"
     override fun beyondPlan(series: String) = "Beyond the plan: $series"
     override fun byPlan(series: String) = "Planned: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done of $planned done"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: $done of $planned done"
     override fun averageRep(time: String, pace: String) = "Average $time, pace $pace"
     override fun paceHeld(usual: String) = "Your pace held: every rep was close to your usual time of $usual or faster"
     override fun paceDropped(reps: List<Int>, usual: String) =
@@ -184,8 +219,8 @@ internal object EnglishStrings : Strings {
     override val week = "Week"
     override val showCalculation = "Show calculation"
     override val tapNumberHint = "Tap an underlined number to see the formula and the workouts behind it."
-    override val volumeByWeek = "Weekly volume, km"
-    override val paceByWeek = "Pace, min/km (higher is faster)"
+    override val volumeByWeek get() = "Weekly volume, $distanceUnit"
+    override val paceByWeek get() = "Pace, $paceUnit (higher is faster)"
     override val noData = "no data"
 
     override val nothingToCompareYet = "nothing to compare with yet"
@@ -207,8 +242,12 @@ internal object EnglishStrings : Strings {
     override val collapse = "Collapse"
     override fun showAll(count: Int) = "Show all: $count"
     override val paceUnchanged = "Same pace"
-    override fun paceFasterPerKm(difference: String) = "Pace is $difference per kilometer faster"
-    override fun paceSlowerPerKm(difference: String) = "Pace is $difference per kilometer slower"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "per kilometer"
+        DistanceUnit.MILES -> "per mile"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Pace is $difference $perUnit faster"
+    override fun paceSlowerPerUnit(difference: String) = "Pace is $difference $perUnit slower"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -243,7 +282,7 @@ internal object EnglishStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done of $target"
     override fun goalLeft(distance: String) = "$distance to go"
     override val goalReached = "Goal reached"
-    override fun goalLimits(min: Int, max: Int) = "From $min to $max km"
+    override fun goalLimits(min: Int, max: Int) = "From $min to $max $distanceUnit"
     override val personalRecords = "Personal records"
     override val longestRun = "Longest run"
     override val bestWeek = "Biggest week"
@@ -266,11 +305,16 @@ internal object EnglishStrings : Strings {
     override val differenceFormula = "Now − before"
     override fun roundedInStatistics(value: String) = "Rounded to $value in statistics."
     override fun roundedToMinutes(value: String) = "Rounded to minutes in statistics: $value."
-    override val paceIsNotAveraged =
-        "We add up time and distance, not paces: otherwise 1 km would affect the average as much as 30 km."
+    override val paceIsNotAveraged get() =
+        "We add up time and distance, not paces: otherwise 1 $distanceUnit would affect the average as much as 30 $distanceUnit."
     override val secondsDropped = "Fractions of a second are dropped."
+    override val milesRounded =
+        "Miles are converted from meters and rounded, so the last digit may differ slightly."
     override val percentsRounded = "Percentages are rounded to whole numbers."
-    override val minusMeansFaster = "Minus means faster: each kilometer takes less time."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Minus means faster: each kilometer takes less time."
+        DistanceUnit.MILES -> "Minus means faster: each mile takes less time."
+    }
     override val samePeriodLength = "Both periods have the same length and end on the same day of the week."
 
     override val startAddress = "Start address or place"
@@ -286,7 +330,6 @@ internal object EnglishStrings : Strings {
     override val routeHint = "The route is a loop: it starts and ends at the same point. Its length may differ slightly from what you set. The address and starting point are sent to OpenRouteService."
     override val zoomIn = "Zoom in"
     override val zoomOut = "Zoom out"
-    override fun distanceRange(min: Int, max: Int) = "From $min to $max km"
 
     override val invalidEmail = "Check the email address"
     override fun passwordTooShort(min: Int) = "The password must be at least $min characters long"
@@ -326,6 +369,7 @@ internal object EnglishStrings : Strings {
     override val templateNotFound = "Template not found"
     override val templateIdMismatch = "The id in the address does not match the template"
     override fun tooManyTemplates(max: Int) = "You can have at most $max templates of your own"
+    override fun tooManyPlanned(max: Int) = "You can plan at most $max workouts per day"
     override val templateTitleNeeded = "Enter a template title"
 
     override val stepTitleNeeded = "enter a title"
@@ -357,7 +401,7 @@ internal object EnglishStrings : Strings {
     override val gpxWrongDate = "The date of the run in the file is wrong"
     override val gpxTooLong = "The recording is longer than two days"
     override val gpxNoMovement = "There is no movement in the file"
-    override val gpxTooFar = "The distance is over 500 km"
+    override fun gpxTooFar(limit: String) = "The distance is over $limit"
     override val gpxTooFast = "Too fast for running. Check that the file contains a run"
 
     override val typeLabel = "Type"

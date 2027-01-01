@@ -1,5 +1,6 @@
 package com.runtrack.domain.statistics
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.runningSec
@@ -23,14 +24,18 @@ data class WorkoutComparison(
     val now: Workout get() = attempts.first()
     val before: Workout get() = attempts.last()
 
-    /** Меньше нуля значит быстрее: на километр уходит меньше секунд. */
-    val paceDifferenceSec: Long get() = now.runningPaceSecPerKm - before.runningPaceSecPerKm
+    /** Меньше нуля значит быстрее: на километр или милю уходит меньше секунд. */
+    fun paceDifferenceSec(unit: DistanceUnit): Long = now.runningPaceSec(unit) - before.runningPaceSec(unit)
 
+    /** Всегда по темпу на километр: вывод не должен меняться от того, в чём показаны числа. */
     val speed: Change
-        get() = when {
-            abs(paceDifferenceSec) * 100 <= before.runningPaceSecPerKm * PACE_TOLERANCE_PERCENT -> Change.SAME
-            paceDifferenceSec < 0 -> Change.BETTER
-            else -> Change.WORSE
+        get() {
+            val difference = paceDifferenceSec(DistanceUnit.KILOMETERS)
+            return when {
+                abs(difference) * 100 <= before.runningPaceSec(DistanceUnit.KILOMETERS) * PACE_TOLERANCE_PERCENT -> Change.SAME
+                difference < 0 -> Change.BETTER
+                else -> Change.WORSE
+            }
         }
 
     /** null, если самочувствие не указано хотя бы в одной из двух тренировок: угадывать его нельзя. */
@@ -54,9 +59,8 @@ val Workout.runningSec: Int
 val Workout.runningMeters: Int
     get() = if (segments.isEmpty()) distanceMeters else segments.totalDistanceMeters()
 
-/** Темп самого бега, в отличие от paceSecPerKm, куда входит и отдых. */
-val Workout.runningPaceSecPerKm: Long
-    get() = runningSec * 1000L / runningMeters
+/** Темп самого бега, в отличие от paceSec, куда входит и отдых. */
+fun Workout.runningPaceSec(unit: DistanceUnit): Long = unit.paceSec(runningSec.toLong(), runningMeters.toLong())
 
 /** Находит повторявшиеся тренировки. Сверху те, что были недавно. */
 fun compareWorkouts(workouts: List<Workout>, today: LocalDate): List<WorkoutComparison> {

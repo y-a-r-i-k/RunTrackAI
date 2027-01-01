@@ -9,8 +9,9 @@ import com.runtrack.app.formatDuration
 import com.runtrack.app.formatHours
 import com.runtrack.app.formatPace
 import com.runtrack.app.i18n.Strings
+import com.runtrack.app.paceLabel
 import com.runtrack.domain.model.Workout
-import com.runtrack.domain.model.paceSecPerKm
+import com.runtrack.domain.model.paceSec
 import com.runtrack.domain.statistics.TrainingStatistics
 import com.runtrack.domain.statistics.WeekStatistics
 import com.runtrack.i18n.formatDate
@@ -54,7 +55,7 @@ private fun Strings.summary(statistics: TrainingStatistics): String {
     val totals = statistics.totals
     val cards = listOfNotNull(
         card(volume, formatDistance(totals.distanceMeters), describeDistanceTrend(statistics.trend.distancePercent)),
-        totals.paceSecPerKm?.let { card("$averagePace, $minutesPerKilometer", formatPace(it), describePaceTrend(statistics.trend.paceSecPerKm)) },
+        totals.paceSec?.let { card("$averagePace, $paceUnit", formatPace(it), describePaceTrend(statistics.trend.paceSec)) },
         card(time, formatHours(totals.durationSec)),
         card(workouts, totals.workoutCount.toString()),
     ).joinToString("\n")
@@ -71,35 +72,35 @@ private fun card(label: String, value: String, trend: String? = null): String {
 
 private fun Strings.charts(weeks: List<WeekStatistics>): String {
     val distance = figure(volumeByWeek, distanceSvg(weeks))
-    val pace = if (weeks.any { it.totals.paceSecPerKm != null }) "\n" + figure(paceByWeek, paceSvg(weeks)) else ""
+    val pace = if (weeks.any { it.totals.paceSec != null }) "\n" + figure(paceByWeek, paceSvg(weeks)) else ""
     return "<div class=\"charts\">\n$distance$pace\n</div>"
 }
 
 private fun figure(title: String, svg: String): String = "<figure><figcaption>${escapeHtml(title)}</figcaption>$svg</figure>"
 
 private fun Strings.weekTable(weeks: List<WeekStatistics>): String = table(
-    header = listOf(week, volume, time, "$pace, $minutesPerKilometer", workouts),
+    header = listOf(week, volume, time, paceLabel(), workouts),
     rows = weeks.asReversed().filter { it.totals.workoutCount > 0 }.map { week ->
         val totals = week.totals
         listOf(
             dates(week),
             formatDistance(totals.distanceMeters),
             formatHours(totals.durationSec),
-            totals.paceSecPerKm?.let { formatPace(it) } ?: "–",
+            totals.paceSec?.let { formatPace(it) } ?: "–",
             totals.workoutCount.toString(),
         )
     },
 )
 
 private fun Strings.workoutTable(workouts: List<Workout>): String = table(
-    header = listOf(date, typeLabel, volume, time, "$pace, $minutesPerKilometer", feeling, segmentsLabel),
+    header = listOf(date, typeLabel, volume, time, paceLabel(), feeling, segmentsLabel),
     rows = workouts.map { workout ->
         listOf(
             language.formatDate(workout.date),
             workoutType(workout.type),
             formatDistance(workout.distanceMeters),
             formatDuration(workout.durationSec),
-            formatPace(workout.paceSecPerKm.toLong()),
+            formatPace(workout.paceSec(unit)),
             workout.feeling?.let { feelingTitle(it) } ?: "–",
             workout.segments.joinToString("; ") { describe(it) }.ifEmpty { "–" },
         )

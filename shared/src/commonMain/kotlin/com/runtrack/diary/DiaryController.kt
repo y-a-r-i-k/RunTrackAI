@@ -7,6 +7,7 @@ import com.runtrack.domain.gpx.PickedFile
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.gpx.toWorkout
 import com.runtrack.domain.gpx.unsupportedFormatReason
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.plan.ResultPhrase
 import com.runtrack.domain.plan.WorkoutPlan
@@ -27,8 +28,9 @@ import kotlinx.datetime.TimeZoneContext
 /** Логика экрана дневника. Не знает ни о Compose, ни о HTTP, поэтому проверяется обычными тестами. */
 class DiaryController(
     private val gateway: WorkoutGateway,
-    /** Функция, а не значение: язык меняют, пока приложение открыто. */
+    /** Функции, а не значения: язык и единицы меняют, пока приложение открыто. */
     private val language: () -> Language,
+    private val unit: () -> DistanceUnit,
     private val timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
 
@@ -55,7 +57,7 @@ class DiaryController(
         val plan = _state.value.plan
         val result = if (plan == null) gateway.parse(_state.value.text, language()) else parseResult(_state.value.text, plan)
         when (result) {
-            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false, language())) }
+            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false, language(), unit())) }
             is ParseResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
@@ -92,7 +94,7 @@ class DiaryController(
 
     /** Открывает сохранённую тренировку для правки. */
     fun edit(workout: Workout) {
-        _state.update { if (it.isBusy) it else it.copy(draft = WorkoutForm(workout, isSaved = true, language()), error = null) }
+        _state.update { if (it.isBusy) it else it.copy(draft = WorkoutForm(workout, isSaved = true, language(), unit()), error = null) }
     }
 
     suspend fun delete(workout: Workout) = whenIdle {
@@ -113,7 +115,7 @@ class DiaryController(
         // План тоже: в файле только итоги, сравнивать по отрезкам нечего
         _state.update { it.copy(draft = null, plan = null) }
         when (val result = file.send()) {
-            is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false, language())) }
+            is GpxImportResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.run.toWorkout(timeZone), isSaved = false, language(), unit())) }
             is GpxImportResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
@@ -151,6 +153,19 @@ class DiaryController(
             }
             // Черновик остаётся: после сбоя сети не нужно вводить фразу заново
             is GatewayResult.Failure -> _state.update { it.copy(error = result.reason) }
+        }
+    }
+
+    /** Сохраняет несколько готовых тренировок. После ошибки останавливается, а уже сохранённые остаются в дневнике. */
+    suspend fun saveAll(workouts: List<Workout>) = whenIdle {
+        for (workout in workouts) {
+            when (val result = gateway.save(workout)) {
+                is GatewayResult.Success -> _state.update { it.copy(workouts = it.workouts.withSaved(result.value)) }
+                is GatewayResult.Failure -> {
+                    _state.update { it.copy(error = result.reason) }
+                    return@whenIdle
+                }
+            }
         }
     }
 

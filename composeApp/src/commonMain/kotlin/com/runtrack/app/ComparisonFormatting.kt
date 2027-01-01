@@ -17,10 +17,11 @@ internal fun Strings.comparisonTitle(workout: Workout): String {
 }
 
 internal fun Strings.paceChange(comparison: WorkoutComparison): String {
-    val difference = formatPace(comparison.paceDifferenceSec.absoluteValue)
+    val differenceSec = comparison.paceDifferenceSec(unit)
+    val difference = formatPace(differenceSec.absoluteValue)
     return when {
-        comparison.paceDifferenceSec == 0L -> paceUnchanged
-        comparison.paceDifferenceSec < 0 -> paceFasterPerKm(difference)
-        else -> paceSlowerPerKm(difference)
+        differenceSec == 0L -> paceUnchanged
+        differenceSec < 0 -> paceFasterPerUnit(difference)
+        else -> paceSlowerPerUnit(difference)
     }
 }

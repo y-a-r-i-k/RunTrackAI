@@ -22,7 +22,7 @@ import com.runtrack.app.i18n.strings
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.statistics.WorkoutComparison
 import com.runtrack.domain.statistics.runningMeters
-import com.runtrack.domain.statistics.runningPaceSecPerKm
+import com.runtrack.domain.statistics.runningPaceSec
 import com.runtrack.domain.statistics.runningSec
 import com.runtrack.i18n.formatDate
 
@@ -79,7 +79,7 @@ private fun Attempt(label: String, workout: Workout) {
         Text("$label, ${strings.language.formatDate(workout.date)}", style = MaterialTheme.typography.labelLarge)
         Text(
             strings.distanceInTime(strings.formatDistance(workout.runningMeters), formatDuration(workout.runningSec)) +
-                " · ${formatPace(workout.runningPaceSecPerKm)} ${strings.minutesPerKilometer}",
+                " · ${formatPace(workout.runningPaceSec(strings.unit))} ${strings.paceUnit}",
         )
         workout.feeling?.let { Text(strings.feelingLine(it)) }
     }

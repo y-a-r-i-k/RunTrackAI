@@ -1,5 +1,6 @@
 package com.runtrack.domain.plan
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.runningSec
@@ -27,8 +28,8 @@ data class DistanceComparison(
 
     /** null, если таких отрезков не бегали. */
     val averageSec: Int? get() = if (done.isEmpty()) null else done.sumOf { it.runningSec() } / doneReps
-    val paceSecPerKm: Int?
-        get() = if (done.isEmpty()) null else (done.sumOf { it.runningSec() } * 1000L / done.totalDistanceMeters()).toInt()
+    fun paceSec(unit: DistanceUnit): Long? =
+        if (done.isEmpty()) null else unit.paceSec(done.sumOf { it.runningSec().toLong() }, done.totalDistanceMeters().toLong())
 
     /**
      * Время каждого повтора по порядку. Пусто, если бегун назвал только общее время:

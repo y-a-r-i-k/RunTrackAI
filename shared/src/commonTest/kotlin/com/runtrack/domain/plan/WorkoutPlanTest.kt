@@ -1,6 +1,7 @@
 package com.runtrack.domain.plan
 
 import com.runtrack.domain.ai.workoutFromSegments
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.template.StepUnit
@@ -94,7 +95,7 @@ class WorkoutPlanTest {
         assertEquals(30, result.usualSec)
         assertEquals(listOf(5, 6), result.slowReps)
         assertEquals(31, result.averageSec)
-        assertEquals(155, result.paceSecPerKm)
+        assertEquals(155, result.paceSec(DistanceUnit.KILOMETERS))
     }
 
     @Test
@@ -126,7 +127,7 @@ class WorkoutPlanTest {
 
         assertEquals(listOf(1, 0), comparison.distances.map { it.doneReps })
         assertNull(comparison.distances.last().averageSec)
-        assertNull(comparison.distances.last().paceSecPerKm)
+        assertNull(comparison.distances.last().paceSec(DistanceUnit.KILOMETERS))
         assertEquals(listOf(Segment(2, 100, 15, 15)), comparison.extra)
         assertNull(done.comparePlan())
     }

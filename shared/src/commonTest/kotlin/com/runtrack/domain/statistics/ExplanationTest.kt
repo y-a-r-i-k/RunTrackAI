@@ -1,5 +1,6 @@
 package com.runtrack.domain.statistics
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import kotlin.test.Test
@@ -49,7 +50,7 @@ class ExplanationTest {
         assertEquals(listOf(intervals), explanation.totals.skippedInPace)
         assertEquals(10_040, explanation.totals.paceDistanceMeters)
         assertEquals(3_300, explanation.totals.paceDurationSec)
-        assertEquals(328, explanation.secPerKm)
+        assertEquals(328, explanation.paceSec)
     }
 
     @Test
@@ -60,9 +61,9 @@ class ExplanationTest {
         assertEquals(108, distance.percent)
 
         val pace = assertIs<Explanation.PaceChange>(statistics.explain(FigureRef.PaceChange))
-        assertEquals(350, pace.before.secPerKm)
-        assertEquals(319, pace.now.secPerKm)
-        assertEquals(-31, pace.secPerKm)
+        assertEquals(350, pace.before.paceSec)
+        assertEquals(319, pace.now.paceSec)
+        assertEquals(-31, pace.paceSec)
         assertEquals(LocalDate(2026, 11, 9)..LocalDate(2026, 12, 2), pace.before.totals.dates)
     }
 
@@ -72,7 +73,7 @@ class ExplanationTest {
         figures.forEach { (monday, totals) ->
             assertEquals(Explanation.Distance(totals), statistics.explain(FigureRef.Distance(monday)))
             assertEquals(Explanation.Duration(totals), statistics.explain(FigureRef.Duration(monday)))
-            assertEquals(totals.paceSecPerKm, (statistics.explain(FigureRef.Pace(monday)) as Explanation.Pace?)?.secPerKm)
+            assertEquals(totals.paceSec, (statistics.explain(FigureRef.Pace(monday)) as Explanation.Pace?)?.paceSec)
         }
     }
 
@@ -87,7 +88,7 @@ class ExplanationTest {
     }
 
     private fun statistics(vararg workouts: Workout) =
-        trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH)
+        trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS)
 
     private fun workout(id: String, date: String, meters: Int, seconds: Int, type: WorkoutType = WorkoutType.EASY) =
         Workout(id, LocalDate.parse(date), type, meters, seconds)

@@ -1,12 +1,15 @@
 package com.runtrack.routes
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.GeoPoint
 import com.runtrack.domain.route.MAX_PLACE_QUERY_LENGTH
 import com.runtrack.domain.route.Place
 import com.runtrack.domain.route.RouteRequest
+import com.runtrack.domain.route.routeDistanceLimits
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
+import com.runtrack.i18n.formatRoundedDistance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +39,17 @@ class RoutesController(
     fun onQueryChange(query: String) = changeForm { it.copy(query = query.take(MAX_PLACE_QUERY_LENGTH), places = emptyList()) }
 
     fun onDistanceChange(distance: String) = changeForm { it.copy(distance = distance.take(MAX_DISTANCE_LENGTH)) }
+
+    /** Переводит введённую длину в новые единицы: «5» км станет «3,1» мили. */
+    fun onUnitChange(unit: DistanceUnit) {
+        _state.update { state ->
+            if (state.unit == unit) return@update state
+            val limits = routeDistanceLimits(unit)
+            // 50 км это 31,07 мили, то есть чуть больше границы в милях. Человек выбрал верную длину, ошибку показывать не за что
+            val meters = state.distanceMeters?.toLong()?.coerceIn(unit.toMeters(limits.first * 1000L), unit.toMeters(limits.last * 1000L))
+            state.copy(unit = unit, distance = meters?.let { language().formatRoundedDistance(it, unit) } ?: state.distance)
+        }
+    }
 
     fun onAvoidHillsChange(avoid: Boolean) = changeForm { it.copy(avoidHills = avoid) }
 

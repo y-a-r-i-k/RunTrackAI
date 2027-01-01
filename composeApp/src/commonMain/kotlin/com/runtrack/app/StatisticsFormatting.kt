@@ -12,8 +12,8 @@ internal fun Strings.formatHours(totalSec: Long): String {
     return if (total < 60) "$total $minutes" else "${total / 60} $hours ${total % 60} $minutes"
 }
 
-/** 330 → «5:30». Без часов: темп всегда читают в минутах на километр. */
-internal fun formatPace(secPerKm: Long): String = "${secPerKm / 60}:${(secPerKm % 60).toString().padStart(2, '0')}"
+/** 330 → «5:30». Без часов: темп всегда читают в минутах. */
+internal fun formatPace(paceSec: Long): String = "${paceSec / 60}:${(paceSec % 60).toString().padStart(2, '0')}"
 
 /** «28.12–03.01» или «Dec 28–Jan 3». */
 internal fun Strings.dates(week: WeekStatistics): String =
@@ -30,9 +30,9 @@ internal fun Strings.describeDistanceTrend(percent: Int?): String = when {
     else -> volumeSame
 }
 
-internal fun Strings.describePaceTrend(secPerKm: Long?): String = when {
-    secPerKm == null -> nothingToCompareYet
-    secPerKm < 0 -> paceFaster(formatPace(secPerKm.absoluteValue))
-    secPerKm > 0 -> paceSlower(formatPace(secPerKm))
+internal fun Strings.describePaceTrend(changeSec: Long?): String = when {
+    changeSec == null -> nothingToCompareYet
+    changeSec < 0 -> paceFaster(formatPace(changeSec.absoluteValue))
+    changeSec > 0 -> paceSlower(formatPace(changeSec))
     else -> paceSame
 }

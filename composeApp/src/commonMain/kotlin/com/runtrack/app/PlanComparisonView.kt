@@ -35,7 +35,7 @@ internal fun PlanComparisonView(workout: Workout) {
 @Composable
 private fun DistanceResult(result: DistanceComparison) {
     val words = strings
-    Text(words.repsDone(result.distanceMeters, result.doneReps, result.plannedReps), fontWeight = FontWeight.Bold)
+    Text(words.repsDone(words.repLength(result.distanceMeters), result.doneReps, result.plannedReps), fontWeight = FontWeight.Bold)
     LinearProgressIndicator(
         // Сделали больше плана: полоса просто полная
         progress = { (result.doneReps.toFloat() / result.plannedReps).coerceAtMost(1f) },

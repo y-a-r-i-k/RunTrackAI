@@ -3,6 +3,7 @@ package com.runtrack.server.auth
 import com.runtrack.auth.Account
 import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
+import com.runtrack.server.community.limitCommunityWriting
 import com.runtrack.server.routes.ROUTES_LIMIT
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
@@ -50,13 +51,14 @@ fun Application.configureAuth(service: AuthService) {
             rateLimiter(limit = 20, refillPeriod = 1.minutes)
             requestKey { call -> call.request.origin.remoteHost }
         }
+        limitCommunityWriting()
     }
 }
 
 /** Кто сделал запрос. Работает только в маршрутах внутри authenticate { }. */
 fun ApplicationCall.userId(): UserId = currentUser().id
 
-private fun ApplicationCall.currentUser(): User =
+internal fun ApplicationCall.currentUser(): User =
     checkNotNull(principal<User>()) { "Маршрут должен быть внутри authenticate { }" }
 
 fun Route.authRoutes(service: AuthService, secureCookie: Boolean) {

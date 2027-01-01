@@ -42,14 +42,15 @@ private val datesHeight = 24.dp
 /** Столбцы: один столбец на неделю. */
 @Composable
 internal fun DistanceChart(weeks: List<WeekStatistics>, selected: Int, onSelect: (Int) -> Unit) {
-    val axis = distanceAxis(weeks.maxOf { it.totals.distanceMeters })
+    val unit = strings.unit
+    val axis = distanceAxis(weeks.maxOf { unit.toThousandths(it.totals.distanceMeters) })
     val barColor = MaterialTheme.colorScheme.primary
 
     WeekChart(weeks, selected, onSelect, axis, tickLabel = { (it / 1000).toString() }, tickFraction = axis::fraction) {
         weeks.forEachIndexed { index, week ->
             if (week.totals.distanceMeters > 0) {
                 val width = minOf(weekWidth * 0.7f, 24.dp.toPx())
-                val top = y(axis.fraction(week.totals.distanceMeters))
+                val top = y(axis.fraction(unit.toThousandths(week.totals.distanceMeters)))
                 val bar = Rect(Offset(centerX(index) - width / 2, top), Size(width, area.bottom - top))
                 val radius = CornerRadius(minOf(4.dp.toPx(), bar.height))
                 // Скругляем только верх: низ столбца стоит на оси
@@ -63,12 +64,12 @@ internal fun DistanceChart(weeks: List<WeekStatistics>, selected: Int, onSelect:
 /** Линия темпа. Быстрый темп это меньшее число, поэтому ось перевёрнута: рост формы выглядит как подъём. */
 @Composable
 internal fun PaceChart(weeks: List<WeekStatistics>, selected: Int, onSelect: (Int) -> Unit) {
-    val axis = paceAxis(weeks.mapNotNull { it.totals.paceSecPerKm })
+    val axis = paceAxis(weeks.mapNotNull { it.totals.paceSec })
     val lineColor = MaterialTheme.colorScheme.primary
 
     WeekChart(weeks, selected, onSelect, axis, tickLabel = ::formatPace, tickFraction = { 1 - axis.fraction(it) }) {
         val points = weeks.mapIndexed { index, week ->
-            week.totals.paceSecPerKm?.let { Offset(centerX(index), y(1 - axis.fraction(it))) }
+            week.totals.paceSec?.let { Offset(centerX(index), y(1 - axis.fraction(it))) }
         }
         // Через неделю без данных линию не ведём: темпа там не было
         points.zipWithNext().forEach { (from, to) ->

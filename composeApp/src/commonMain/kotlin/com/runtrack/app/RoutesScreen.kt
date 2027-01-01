@@ -34,7 +34,7 @@ import com.runtrack.app.i18n.strings
 import com.runtrack.domain.model.GeoPoint
 import com.runtrack.domain.model.Route
 import com.runtrack.domain.route.Place
-import com.runtrack.domain.route.ROUTE_DISTANCE_METERS
+import com.runtrack.domain.route.routeDistanceLimits
 import com.runtrack.routes.RoutesState
 
 /** Что можно сделать в разделе «Маршруты». */
@@ -60,7 +60,10 @@ internal fun RoutesScreen(state: RoutesState, isWide: Boolean, actions: RouteAct
             TopAppBar(
                 title = { Text(strings.routes) },
                 // Пригодится, пока раздел не открылся: связь вернулась или на сервер добавили ключ
-                actions = { if (state.isConfigured != true) RefreshButton(actions.onRefresh, enabled = !state.isBusy) },
+                actions = {
+                    if (state.isConfigured != true) RefreshButton(actions.onRefresh, enabled = !state.isBusy)
+                    SettingsButton()
+                },
             )
         },
     ) { innerPadding ->
@@ -144,16 +147,17 @@ private fun StartField(state: RoutesState, actions: RouteActions) {
 @Composable
 private fun DistanceField(state: RoutesState, onChange: (String) -> Unit) {
     val isValid = state.distanceMeters != null
+    val limits = routeDistanceLimits(state.unit)
     OutlinedTextField(
         value = state.distance,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
         enabled = !state.isBusy,
-        label = { Text(strings.distanceKm) },
+        label = { Text(strings.distanceLabel(state.unit)) },
         singleLine = true,
         isError = !isValid,
         supportingText = if (isValid) null else {
-            { Text(strings.distanceRange(ROUTE_DISTANCE_METERS.first / 1000, ROUTE_DISTANCE_METERS.last / 1000)) }
+            { Text(strings.goalLimits(limits.first, limits.last)) }
         },
     )
 }

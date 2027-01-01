@@ -1,5 +1,6 @@
 package com.runtrack.domain.ai
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.i18n.Language
 
 /** Буквы, которые остаются после [normalizePhrase]. Обычный \b и \w на разных платформах по-разному понимают кириллицу. */
@@ -22,6 +23,7 @@ internal class PhraseGrammar(words: PhraseWords) {
     private val minute = "(?:${words.minute})$END"
     private val second = "(?:${words.second})$END"
     private val kilometer = "(?:${words.kilometer})$END"
+    private val mile = "(?:${words.mile})$END"
     private val meter = "(?:${words.meter})$END"
     private val rest = "$START(?:${words.rest})$END"
     private val inTime = "$START(?:${words.inTime})$END"
@@ -31,12 +33,12 @@ internal class PhraseGrammar(words: PhraseWords) {
 
     // Ещё одно время в перечислении. Число перед «x», «км», «мин» или отдыхом начинает уже что-то другое
     private val nextTime = """(?:\s*$second)?(?:\s*[,;/]\s*|\s+(?:${words.and})\s+|\s+)$TIME(?![\d:])""" +
-        """(?!\s*(?:[xх×*]|$kilometer|$meter|$minute|$hour|(?:$second\s*)?$rest(?!\s*:?\s*\d)))"""
+        """(?!\s*(?:[xх×*]|$kilometer|$mile|$meter|$minute|$hour|(?:$second\s*)?$rest(?!\s*:?\s*\d)))"""
 
     // Собрано по частям, чтобы каждую группу можно было прочитать отдельно
     val intervals = Regex(
         """(?<!\d)(?<reps>[1-9]\d?)\s*[xх×*]\s*""" + // повторы и знак «x» (латиница или кириллица)
-            """(?:(?<km>[1-9]\d?)\s*$kilometer|(?<meters>[1-9]\d{1,4})\s*(?:$meter)?)""" + // длина отрезка
+            """(?:(?<km>[1-9]\d?)\s*$kilometer|(?<miles>[1-9]\d?)\s*$mile|(?<meters>[1-9]\d{1,4})\s*(?:$meter)?)""" + // длина отрезка
             """(?:\s+$inTime\s+|\s*[:@]\s*)""" +
             """(?<time>$TIME)(?:\s*[-–]\s*(?<timeTo>$TIME)|(?<others>(?:$nextTime)+))?""" + // время, диапазон или время каждого повтора
             """(?:\s*(?<minutes>$minute)|\s*$second)?""" +
@@ -46,8 +48,8 @@ internal class PhraseGrammar(words: PhraseWords) {
     )
 
     val pace = Regex(
-        """$START(?:${words.atPace}|${words.pace})[\s:–-]+$CLOCK_TIME(?![\d:])(?:\s*$minute)?(?:\s*(?:/|$START(?:${words.perKm})$END)?\s*$kilometer)?""" +
-            """|(?<![\d:])$CLOCK_TIME\s*(?:$minute)?\s*(?:/|$START(?:${words.perKm})$END)\s*$kilometer""" +
+        """$START(?:${words.atPace}|${words.pace})[\s:–-]+$CLOCK_TIME(?![\d:])(?:\s*$minute)?(?:\s*(?:/|$START(?:${words.perKm})$END)?\s*(?:$kilometer|$mile))?""" +
+            """|(?<![\d:])$CLOCK_TIME\s*(?:$minute)?\s*(?:/|$START(?:${words.perKm})$END)\s*(?:$kilometer|$mile)""" +
             // «5:30 pace», но не «55:00, темп 5:30»: там темп идёт следом
             """|(?<![\d:])$CLOCK_TIME\s+(?:${words.pace})$END(?![\s:–-]*\d)""",
     )
@@ -58,11 +60,13 @@ internal class PhraseGrammar(words: PhraseWords) {
         """(?:(?<!\d)(?<hours>\d{1,2})\s*$hour|$START(?:${words.oneHour})$END)""" +
             """(?:\s*(?<half>(?:${words.andHalf})$END)""" +
             // «1 час 5 минут», «1h 5m» или слитно «1h05»
-            """|\s*(?:$START(?:${words.and})\s+)?(?<minutes>\d{1,2})\s*(?:$minute|$meter)|(?<=\S)(?<minutesAfterHour>\d{2})(?!\d|[.,:]\d|\s*(?:$kilometer|$meter)))?""" +
+            """|\s*(?:$START(?:${words.and})\s+)?(?<minutes>\d{1,2})\s*(?:$minute|$meter)|(?<=\S)(?<minutesAfterHour>\d{2})(?!\d|[.,:]\d|\s*(?:$kilometer|$mile|$meter)))?""" +
             """(?:\s*(?<seconds>\d{1,2})\s*$second)?""",
     )
     val minutes = Regex("""(?<!\d)(?<minutes>\d{1,3})\s*$minute(?:\s*(?:$START(?:${words.and})\s+)?(?<seconds>\d{1,2})\s*$second)?""")
-    val kilometers = Regex("""(?<!\d)(?<!\d[.,])(?<whole>\d{1,3})(?:[.,](?<fraction>\d{1,3}))?\s*$kilometer""")
+    private val decimal = """(?<!\d)(?<!\d[.,])(?<whole>\d{1,3})(?:[.,](?<fraction>\d{1,3}))?"""
+    val kilometers = Regex("""$decimal\s*$kilometer""")
+    val miles = Regex("""$decimal\s*$mile""")
     val meters = Regex("""(?<!\d)(?<!\d[.,])(?<whole>\d{3,6})\s*$meter""")
 
     val dayBeforeYesterday = Regex("$START(?:${words.dayBeforeYesterday})")
@@ -78,7 +82,16 @@ internal class PhraseGrammar(words: PhraseWords) {
 
     val hasRest = Regex(rest)
     private val minuteWord = Regex(minute)
+    private val kilometerWord = Regex(START + kilometer)
+    private val mileWord = Regex(START + mile)
     private val meterWord = Regex(meter)
+
+    /** На что назван темп: «5:30/км», «8:30 на милю». null, если просто «по 5:30». */
+    fun paceUnit(pace: String): DistanceUnit? = when {
+        kilometerWord.containsMatchIn(pace) -> DistanceUnit.KILOMETERS
+        mileWord.containsMatchIn(pace) -> DistanceUnit.MILES
+        else -> null
+    }
 
     fun isMinute(unit: String) = minuteWord.matches(unit)
     fun isMeter(unit: String) = meterWord.matches(unit)

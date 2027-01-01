@@ -1,6 +1,7 @@
 package com.runtrack.routes
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.GeoPoint
 import com.runtrack.domain.model.Route
 import com.runtrack.domain.route.Place
@@ -93,6 +94,33 @@ class RoutesControllerTest {
         assertEquals("парк", state.start?.name)
         assertTrue(state.places.isEmpty())
         assertNull(state.route)
+    }
+
+    @Test
+    fun distanceFollowsChosenUnit() = runTest {
+        controller.choosePoint(home)
+        controller.onUnitChange(DistanceUnit.MILES)
+        assertEquals("3,1", state.distance)
+
+        controller.onDistanceChange("10")
+        controller.build()
+        assertEquals(16_093, gateway.requests.single().distanceMeters)
+
+        listOf("0,9", "32").forEach {
+            controller.onDistanceChange(it)
+            assertNull(state.request, it)
+        }
+    }
+
+    @Test
+    fun validDistanceStaysValidInAnotherUnit() = runTest {
+        controller.choosePoint(home)
+        listOf("1", "50").forEach {
+            controller.onUnitChange(DistanceUnit.KILOMETERS)
+            controller.onDistanceChange(it)
+            controller.onUnitChange(DistanceUnit.MILES)
+            assertNotNull(state.request, "$it км стало ${state.distance} мили")
+        }
     }
 
     private class FakeRouteGateway : RouteGateway {

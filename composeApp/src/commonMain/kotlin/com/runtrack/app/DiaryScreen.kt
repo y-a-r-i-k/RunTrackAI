@@ -40,9 +40,9 @@ import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.diary.WorkoutForm
 import com.runtrack.domain.model.Workout
-import com.runtrack.domain.model.paceSecPerKm
+import com.runtrack.domain.model.paceSec
 import com.runtrack.i18n.formatDate
-import com.runtrack.i18n.formatRoundedKilometers
+import com.runtrack.i18n.formatRoundedDistance
 
 /** Всё, что можно сделать с открытой тренировкой. Собрано вместе, чтобы не передавать пять функций через каждый экран. */
 internal class WorkoutActions(
@@ -93,6 +93,7 @@ internal fun DiaryScreen(
                 actions = {
                     ExportButton(strings.exportDiary, onExport, enabled = !state.isBusy && state.workouts.isNotEmpty())
                     RefreshButton(onRefresh, enabled = !state.isBusy)
+                    SettingsButton()
                 },
             )
         },
@@ -169,7 +170,7 @@ private fun WorkoutRow(workout: Workout, isSelected: Boolean, onClick: () -> Uni
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(strings.formatDistance(workout.distanceMeters), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${formatDuration(workout.paceSecPerKm)} ${strings.minutesPerKilometer}",
+                    "${formatPace(workout.paceSec(strings.unit))} ${strings.paceUnit}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
@@ -209,9 +210,9 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
                 Text(strings.language.formatDate(workout.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric(strings.distanceKm, strings.language.formatRoundedKilometers(workout.distanceMeters.toLong()))
+                Metric(strings.distanceLabel(), strings.language.formatRoundedDistance(workout.distanceMeters.toLong(), strings.unit))
                 Metric(strings.time, formatDuration(workout.durationSec))
-                Metric("${strings.pace}, ${strings.minutesPerKilometer}", formatDuration(workout.paceSecPerKm))
+                Metric(strings.paceLabel(), formatPace(workout.paceSec(strings.unit)))
             }
             workout.segments.forEach { Text(strings.describe(it)) }
             PlanComparisonView(workout)

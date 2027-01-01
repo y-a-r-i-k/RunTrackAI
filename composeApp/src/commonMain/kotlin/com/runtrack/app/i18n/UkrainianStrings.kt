@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,8 +10,9 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object UkrainianStrings : Strings {
+internal class UkrainianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.UKRAINIAN
+    override val community = UkrainianCommunityStrings
 
     override val languageLabel = "Мова"
     override val refresh = "Оновити"
@@ -48,6 +50,11 @@ internal object UkrainianStrings : Strings {
     override val mainColorHint = "Інші кольори підлаштуються під нього."
     override val anyHue = "Будь-який відтінок"
     override val account = "Обліковий запис"
+    override val unitLabel = "Одиниці відстані"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Кілометри"
+        DistanceUnit.MILES -> "Милі"
+    }
 
     override val howWasRun = "Як побігали?"
     override fun phrasePlaceholder(run: String, series: String) = "$run або $series"
@@ -57,10 +64,25 @@ internal object UkrainianStrings : Strings {
     override val inWords = "Опишіть словами"
     override val fromFile = "Або завантажте файл"
     override val gpxHint = "Підійде файл GPX / FIT з бігового годинника або застосунку, до 10 МБ. Перед збереженням усе можна перевірити."
+    override val fromPhone = "Або візьміть з телефону"
+    override fun healthHint(days: Int) = "Пробіжки за останні $days днів із годинників і застосунків, які передають дані в Health Connect. Ви обираєте, які додати."
+    override val showRuns = "Показати пробіжки"
+    override fun noNewRuns(days: Int) = "Нових пробіжок за останні $days днів немає. Перевірте, чи ваш біговий застосунок передає дані в Health Connect."
+    override val similarInDiary = "Схожа вже є в щоденнику"
+    override fun skippedRuns(count: Int) = "Пропущено записів: $count. У них немає дистанції або дані неправдоподібні."
+    override fun addSelected(count: Int) = "Додати в щоденник: $count"
+    override val changeLaterHint = "Усі запишуться як легкі. Тип і самопочуття можна змінити в щоденнику."
+    override val healthNoAccess = "Немає доступу до пробіжок. Дозвольте RunTrack AI читати тренування й дистанцію в Health Connect."
+    override val healthNotInstalled = "Health Connect не встановлено або він застарів. Встановіть його з Google Play."
+    override val healthReadFailed = "Не вдалося прочитати дані Health Connect. Спробуйте ще раз."
+    override val openHealthConnect = "Відкрити Health Connect"
+    override val healthPrivacyTitle = "Навіщо потрібен доступ до Health Connect"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI читає лише тренування та їхню дистанцію за останні $days днів і тільки коли ви натискаєте «Показати пробіжки». На сервер надсилаються лише пробіжки, які ви додали в щоденник: дата, дистанція і час. У Health Connect застосунок нічого не записує. Відкликати доступ можна будь-коли в налаштуваннях Health Connect."
     override val noWorkouts = "Ще немає жодного тренування. Запишіть перше!"
     override val editWorkout = "Змінити тренування"
     override val checkDraft = "Перевірте, чи все правильно"
-    override val distanceKm = "Дистанція, км"
+    override val distance = "Дистанція"
     override val time = "Час"
     override val date = "Дата"
     override val feeling = "Самопочуття"
@@ -74,10 +96,10 @@ internal object UkrainianStrings : Strings {
     override val recordWithoutPlan = "Записати без плану"
 
     override val kilometers = "км"
+    override val miles = "ми"
     override val meters = "м"
     override val minutes = "хв"
     override val hours = "год"
-    override val minutesPerKilometer = "хв/км"
 
     override fun distanceInTime(distance: String, time: String) = "$distance за $time"
     override fun seriesInTime(series: String, time: String) = "$series по $time"
@@ -139,6 +161,20 @@ internal object UkrainianStrings : Strings {
     override val duplicate = "Зробити копію"
     override val copyToMine = "Скопіювати до себе"
 
+    override val weekPlan = "План на тиждень"
+    override val templates = "Шаблони"
+    override val weekdays = listOf("Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя")
+    override val today = "сьогодні"
+    override val thisWeek = "Цей тиждень"
+    override val previousWeek = "Попередній тиждень"
+    override val nextWeek = "Наступний тиждень"
+    override val emptyWeekHint =
+        "На цей тиждень ще нічого не заплановано. Натисніть «+» біля потрібного дня й виберіть тренування."
+    override val chooseWorkout = "Виберіть тренування"
+    override val done = "Виконано"
+    override val moveTo = "Перенести на"
+    override val removeFromPlan = "Прибрати з плану"
+
     override val newTemplate = "Новий шаблон"
     override val editTemplate = "Змінити шаблон"
     override val leaveQuestion = "Вийти без збереження?"
@@ -162,7 +198,7 @@ internal object UkrainianStrings : Strings {
     override fun plan(title: String) = "План: $title"
     override fun beyondPlan(series: String) = "Понад план: $series"
     override fun byPlan(series: String) = "За планом: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters м: виконано $done із $planned"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: виконано $done із $planned"
     override fun averageRep(time: String, pace: String) = "У середньому $time, темп $pace"
     override fun paceHeld(usual: String) = "Темп не впав: усі відрізки близькі до звичайного часу $usual або швидші"
     override fun paceDropped(reps: List<Int>, usual: String) =
@@ -184,8 +220,8 @@ internal object UkrainianStrings : Strings {
     override val week = "Тиждень"
     override val showCalculation = "Показати розрахунок"
     override val tapNumberHint = "Натисніть на підкреслене число, щоб побачити формулу й тренування, з яких воно отримане."
-    override val volumeByWeek = "Обсяг за тижнями, км"
-    override val paceByWeek = "Темп, хв/км (вище означає швидше)"
+    override val volumeByWeek get() = "Обсяг за тижнями, $distanceUnit"
+    override val paceByWeek get() = "Темп, $paceUnit (вище означає швидше)"
     override val noData = "немає даних"
 
     override val nothingToCompareYet = "поки немає з чим порівняти"
@@ -207,8 +243,12 @@ internal object UkrainianStrings : Strings {
     override val collapse = "Згорнути"
     override fun showAll(count: Int) = "Показати всі: $count"
     override val paceUnchanged = "Темп той самий"
-    override fun paceFasterPerKm(difference: String) = "Темп швидший на $difference на кілометр"
-    override fun paceSlowerPerKm(difference: String) = "Темп повільніший на $difference на кілометр"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "на кілометр"
+        DistanceUnit.MILES -> "на милю"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Темп швидший на $difference $perUnit"
+    override fun paceSlowerPerUnit(difference: String) = "Темп повільніший на $difference $perUnit"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -243,7 +283,7 @@ internal object UkrainianStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done із $target"
     override fun goalLeft(distance: String) = "залишилося $distance"
     override val goalReached = "Ціль досягнуто"
-    override fun goalLimits(min: Int, max: Int) = "Від $min до $max км"
+    override fun goalLimits(min: Int, max: Int) = "Від $min до $max $distanceUnit"
     override val personalRecords = "Особисті рекорди"
     override val longestRun = "Найдовша пробіжка"
     override val bestWeek = "Найкращий тиждень"
@@ -266,10 +306,15 @@ internal object UkrainianStrings : Strings {
     override val differenceFormula = "Стало − було"
     override fun roundedInStatistics(value: String) = "У статистиці округлено до $value."
     override fun roundedToMinutes(value: String) = "У статистиці округлено до хвилин: $value."
-    override val paceIsNotAveraged = "Додаємо час і дистанцію, а не темпи: інакше 1 км впливав би на середній так само, як 30 км."
+    override val paceIsNotAveraged get() = "Додаємо час і дистанцію, а не темпи: інакше 1 $distanceUnit впливав би на середній так само, як 30 $distanceUnit."
     override val secondsDropped = "Частки секунди відкидаємо."
+    override val milesRounded =
+        "Милі перераховано з метрів і округлено, тому остання цифра може трохи не збігатися."
     override val percentsRounded = "Відсотки округлюємо до цілих."
-    override val minusMeansFaster = "Мінус означає швидше: на кілометр іде менше часу."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Мінус означає швидше: на кілометр іде менше часу."
+        DistanceUnit.MILES -> "Мінус означає швидше: на милю іде менше часу."
+    }
     override val samePeriodLength = "Обидва періоди однакової тривалості й закінчуються в той самий день тижня."
 
     override val startAddress = "Адреса або місце старту"
@@ -285,7 +330,6 @@ internal object UkrainianStrings : Strings {
     override val routeHint = "Маршрут кільцевий: почнеться й закінчиться в одній точці. Довжина може трохи відрізнятися від заданої. Адреса й точка старту надсилаються сервісу OpenRouteService."
     override val zoomIn = "Наблизити"
     override val zoomOut = "Віддалити"
-    override fun distanceRange(min: Int, max: Int) = "Від $min до $max км"
 
     override val invalidEmail = "Перевірте адресу пошти"
     override fun passwordTooShort(min: Int) = "Пароль має бути не коротшим за $min символів"
@@ -324,6 +368,7 @@ internal object UkrainianStrings : Strings {
     override val templateNotFound = "Шаблон не знайдено"
     override val templateIdMismatch = "id в адресі й у шаблоні не збігаються"
     override fun tooManyTemplates(max: Int) = "Власних шаблонів може бути не більше $max"
+    override fun tooManyPlanned(max: Int) = "На один день можна поставити не більше $max тренувань"
     override val templateTitleNeeded = "Введіть назву шаблону"
 
     override val stepTitleNeeded = "введіть назву"
@@ -355,7 +400,7 @@ internal object UkrainianStrings : Strings {
     override val gpxWrongDate = "У файлі неправильна дата пробіжки"
     override val gpxTooLong = "Запис довший за дві доби"
     override val gpxNoMovement = "У файлі немає руху"
-    override val gpxTooFar = "Дистанція понад 500 км"
+    override fun gpxTooFar(limit: String) = "Дистанція понад $limit"
     override val gpxTooFast = "Надто швидко для бігу. Перевірте, що у файлі пробіжка"
 
     override val typeLabel = "Тип"

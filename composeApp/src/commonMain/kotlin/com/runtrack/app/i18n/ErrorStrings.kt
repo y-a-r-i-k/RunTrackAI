@@ -45,6 +45,7 @@ internal interface ErrorStrings {
     val templateNotFound: String
     val templateIdMismatch: String
     fun tooManyTemplates(max: Int): String
+    fun tooManyPlanned(max: Int): String
     val templateTitleNeeded: String
 
     // Шаг шаблона, перед этим идёт его номер
@@ -79,6 +80,6 @@ internal interface ErrorStrings {
     val gpxWrongDate: String
     val gpxTooLong: String
     val gpxNoMovement: String
-    val gpxTooFar: String
+    fun gpxTooFar(limit: String): String
     val gpxTooFast: String
 }

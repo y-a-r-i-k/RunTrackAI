@@ -1,0 +1,277 @@
+package com.runtrack.community
+
+import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NicknameRules
+import com.runtrack.domain.community.ReportReason
+import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
+import com.runtrack.error.AppError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Логика «Сообщества». Как и остальные контроллеры, не знает ни о Compose, ни о HTTP. */
+class CommunityController(private val gateway: CommunityGateway) {
+
+    private val _state = MutableStateFlow(CommunityState())
+    val state: StateFlow<CommunityState> = _state.asStateFlow()
+
+    /** Перечитывает то, что открыто сейчас. */
+    suspend fun refresh() = whenIdle {
+        gateway.loadProfile().onSuccess { profile -> _state.update { it.copy(profile = profile) } }
+        // Без ника показываем знакомство с разделом, темы для него не нужны
+        if (_state.value.profile?.nickname != null) loadOpenPage()
+    }
+
+    /** Первый ник или смена старого. */
+    suspend fun saveNickname(input: String) = whenIdle {
+        val nickname = input.trim()
+        val problem = NicknameRules.problem(nickname)
+        if (problem != null) {
+            _state.update { it.copy(error = problem) }
+            return@whenIdle
+        }
+        gateway.saveNickname(nickname).onSuccess { profile ->
+            _state.update { it.copy(profile = profile) }
+            // В списке мог остаться мой прежний ник
+            loadTopics()
+        }
+    }
+
+    /** Оставляет в списке темы одного города, null возвращает все. */
+    suspend fun showCity(city: City?) = whenIdle {
+        // Старый список убираем сразу: при ошибке под новым городом остались бы чужие темы
+        _state.update { it.copy(city = city, topics = emptyList(), hasMoreTopics = false) }
+        loadTopics()
+    }
+
+    // Выбор города
+
+    fun openCityPicker() = _state.update { it.copy(cityPicker = CityPicker(), error = null) }
+
+    fun closeCityPicker() = _state.update { it.copy(cityPicker = null, error = null) }
+
+    fun changeCityQuery(query: String) = _state.update { it.copy(cityPicker = it.cityPicker?.copy(query = query), error = null) }
+
+    /** Идёт мимо [whenIdle]: следующая буква не должна ждать ответа на предыдущую. */
+    suspend fun findCities() {
+        val query = _state.value.cityPicker?.query ?: return
+        gateway.findCities(query).onSuccess { cities ->
+            _state.update { state ->
+                // Ответ на прежний запрос мог прийти позже нового, такой пропускаем
+                if (state.cityPicker?.query == query) state.copy(cityPicker = CityPicker(query, cities)) else state
+            }
+        }
+    }
+
+    /** Для чего выбирали город, понятно по открытой странице. */
+    suspend fun chooseCity(city: City?) {
+        closeCityPicker()
+        when (_state.value.page) {
+            CommunityPage.Topics -> showCity(city)
+            is CommunityPage.TopicEditor -> changeTopic { it.copy(city = city) }
+            is CommunityPage.Profile -> whenIdle {
+                gateway.saveHomeCity(city?.id).onSuccess { profile -> _state.update { it.copy(profile = profile) } }
+            }
+            is CommunityPage.Discussion, is CommunityPage.Moderation -> Unit
+        }
+    }
+
+    suspend fun loadMoreTopics() = whenIdle {
+        val last = _state.value.topics.lastOrNull() ?: return@whenIdle
+        gateway.loadTopics(_state.value.city?.id, before = last.id).onSuccess { page ->
+            _state.update { it.copy(topics = it.topics + page.items, hasMoreTopics = page.hasMore) }
+        }
+    }
+
+    suspend fun open(topic: Topic) = openPage(CommunityPage.Discussion(topic))
+
+    suspend fun openProfile() = openPage(CommunityPage.Profile())
+
+    suspend fun openModeration() = openPage(CommunityPage.Moderation())
+
+    /** Из ленты города пишут, скорее всего, в этот же город. */
+    fun startTopic() = _state.update { it.copy(page = CommunityPage.TopicEditor(city = it.city), error = null) }
+
+    fun close() = _state.update { it.copy(page = CommunityPage.Topics, error = null) }
+
+    fun changeTopic(change: (CommunityPage.TopicEditor) -> CommunityPage.TopicEditor) = _state.update { state ->
+        // Пока идёт отправка, форму не меняем: иначе новая правка молча пропала бы
+        if (state.isBusy) state else state.updatePage(change).copy(error = null)
+    }
+
+    fun changeComment(text: String) = _state.update { state ->
+        if (state.isBusy) state else state.updatePage<CommunityPage.Discussion> { it.withDraft(text) }.copy(error = null)
+    }
+
+    suspend fun publishTopic() = whenIdle {
+        val editor = _state.value.page as? CommunityPage.TopicEditor ?: return@whenIdle
+        val topic = editor.toTopic()
+        if (topic == null) {
+            _state.update { it.copy(error = AppError.TopicIncomplete) }
+            return@whenIdle
+        }
+        // При ошибке форма остаётся открытой, и текст не пропадёт
+        gateway.addTopic(topic).onSuccess { created ->
+            _state.update { state ->
+                // Тема о другом городе в открытую ленту не входит
+                val isListed = state.city == null || state.city == created.city
+                state.copy(
+                    topics = if (isListed) listOf(created) + state.topics else state.topics,
+                    page = CommunityPage.Discussion(created),
+                )
+            }
+        }
+    }
+
+    suspend fun sendComment() = whenIdle {
+        val discussion = _state.value.page as? CommunityPage.Discussion ?: return@whenIdle
+        val text = discussion.draft.trim()
+        if (text.isEmpty()) return@whenIdle
+        gateway.addComment(discussion.topic.id, NewComment(text)).onSuccess { created ->
+            _state.update { state ->
+                state.updateDiscussion(discussion.topic.id) { it.copy(comments = it.comments + created, draft = "") }
+                    .changeCommentCount(discussion.topic.id, by = 1)
+            }
+        }
+    }
+
+    suspend fun loadEarlierComments() = whenIdle {
+        val discussion = _state.value.page as? CommunityPage.Discussion ?: return@whenIdle
+        val first = discussion.comments.firstOrNull() ?: return@whenIdle
+        gateway.loadComments(discussion.topic.id, before = first.id).onSuccess { page ->
+            _state.update { state ->
+                state.updateDiscussion(discussion.topic.id) {
+                    it.copy(comments = page.items.reversed() + it.comments, hasEarlier = page.hasMore)
+                }
+            }
+        }
+    }
+
+    /** Удаляет открытую тему вместе с комментариями. */
+    suspend fun deleteTopic() = whenIdle {
+        val topic = (_state.value.page as? CommunityPage.Discussion)?.topic ?: return@whenIdle
+        gateway.deletePost(topic.id).onSuccess {
+            _state.update { state ->
+                state.copy(topics = state.topics.filterNot { it.id == topic.id }, page = CommunityPage.Topics)
+            }
+        }
+    }
+
+    suspend fun deleteComment(id: Long) = whenIdle {
+        val topic = (_state.value.page as? CommunityPage.Discussion)?.topic ?: return@whenIdle
+        gateway.deletePost(id).onSuccess {
+            _state.update { state ->
+                state.updateDiscussion(topic.id) { page -> page.copy(comments = page.comments.filterNot { it.id == id }) }
+                    .changeCommentCount(topic.id, by = -1)
+            }
+        }
+    }
+
+    suspend fun report(postId: Long, reason: ReportReason) = whenIdle {
+        gateway.report(postId, reason).onSuccess { _state.update { it.copy(reportedIds = it.reportedIds + postId) } }
+    }
+
+    /** Скрывает от меня всё, что пишет этот бегун. Ему об этом не сообщаем. */
+    suspend fun block(nickname: String) = whenIdle {
+        gateway.setBlocked(nickname, isBlocked = true).onSuccess {
+            _state.update { state ->
+                val topicAuthor = (state.page as? CommunityPage.Discussion)?.topic?.author
+                // Открытую тему закрываем, только если скрыли её автора, а не одного из комментаторов
+                state.copy(
+                    topics = state.topics.filterNot { it.author == nickname },
+                    page = if (topicAuthor == nickname) CommunityPage.Topics else state.page,
+                )
+            }
+            loadOpenPage()
+        }
+    }
+
+    suspend fun unblock(nickname: String) = whenIdle {
+        gateway.setBlocked(nickname, isBlocked = false).onSuccess {
+            loadOpenPage()
+            loadTopics()
+        }
+    }
+
+    // Модератор
+
+    /** Скрывает запись от всех. В базе она остаётся: решение можно будет проверить. */
+    suspend fun hideReported(postId: Long) = whenIdle {
+        gateway.deletePost(postId).onSuccess {
+            loadOpenPage()
+            loadTopics()
+        }
+    }
+
+    suspend fun dismissReports(postId: Long) = whenIdle {
+        gateway.dismissReports(postId).onSuccess { loadOpenPage() }
+    }
+
+    suspend fun setBanned(nickname: String, isBanned: Boolean) = whenIdle {
+        gateway.setBanned(nickname, isBanned).onSuccess { loadOpenPage() }
+    }
+
+    private suspend fun openPage(page: CommunityPage) = whenIdle {
+        _state.update { it.copy(page = page) }
+        loadOpenPage()
+    }
+
+    private suspend fun loadOpenPage() {
+        when (val page = _state.value.page) {
+            CommunityPage.Topics -> loadTopics()
+            is CommunityPage.Discussion -> gateway.loadComments(page.topic.id, before = null).onSuccess { loaded ->
+                _state.update { state ->
+                    // Черновик не трогаем: его могли начать, пока шёл запрос
+                    state.updateDiscussion(page.topic.id) { it.copy(comments = loaded.items.reversed(), hasEarlier = loaded.hasMore) }
+                }
+            }
+            is CommunityPage.TopicEditor -> Unit
+            is CommunityPage.Profile -> gateway.loadBlocked().onSuccess { blocked ->
+                _state.update { state -> state.updatePage<CommunityPage.Profile> { it.copy(blocked = blocked) } }
+            }
+            is CommunityPage.Moderation -> gateway.loadModeration().onSuccess { board ->
+                _state.update { state -> state.updatePage<CommunityPage.Moderation> { it.copy(board = board) } }
+            }
+        }
+    }
+
+    private suspend fun loadTopics() {
+        gateway.loadTopics(_state.value.city?.id, before = null).onSuccess { page ->
+            _state.update { it.copy(topics = page.items, hasMoreTopics = page.hasMore) }
+        }
+    }
+
+    /** Неудача у всех запросов одна: показать причину и ничего больше не менять. */
+    private suspend fun <T> GatewayResult<T>.onSuccess(action: suspend (T) -> Unit) {
+        when (this) {
+            is GatewayResult.Success -> action(value)
+            is GatewayResult.Failure -> _state.update { it.copy(error = reason) }
+        }
+    }
+
+    /** Одновременно выполняется только один запрос. */
+    private suspend fun whenIdle(action: suspend () -> Unit) {
+        if (_state.value.isBusy) return
+        _state.update { it.copy(isBusy = true, error = null) }
+        try {
+            action()
+        } finally {
+            _state.update { it.copy(isBusy = false) }
+        }
+    }
+}
+
+/** Меняет страницу, если она всё ещё открыта: пока сервер отвечал, бегун мог уйти на другую. */
+private inline fun <reified P : CommunityPage> CommunityState.updatePage(change: (P) -> P): CommunityState =
+    (page as? P)?.let { copy(page = change(it)) } ?: this
+
+private fun CommunityState.updateDiscussion(
+    topicId: Long,
+    change: (CommunityPage.Discussion) -> CommunityPage.Discussion,
+): CommunityState = updatePage<CommunityPage.Discussion> { if (it.topic.id == topicId) change(it) else it }
+
+private fun CommunityState.changeCommentCount(topicId: Long, by: Int): CommunityState =
+    copy(topics = topics.map { if (it.id == topicId) it.copy(commentCount = it.commentCount + by) else it })

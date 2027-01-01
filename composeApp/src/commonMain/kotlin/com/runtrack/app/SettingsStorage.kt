@@ -1,6 +1,7 @@
 package com.runtrack.app
 
 import androidx.compose.runtime.Composable
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.i18n.Language
 
 /** Помнит настройки на устройстве. Работает и до входа в аккаунт, поэтому сервер о них не знает. */
@@ -18,6 +19,7 @@ internal expect fun rememberSettingsStorage(): SettingsStorage
 internal expect fun announceLanguage(language: Language)
 
 private const val LANGUAGE = "language"
+private const val UNIT = "distance_unit"
 private const val THEME = "theme"
 private const val HUE = "hue"
 
@@ -26,6 +28,12 @@ internal fun SettingsStorage.loadLanguage(system: String): Language =
     Language.fromCode(load(LANGUAGE)) ?: Language.fromCode(system) ?: Language.DEFAULT
 
 internal fun SettingsStorage.saveLanguage(language: Language) = save(LANGUAGE, language.code)
+
+/** По языку системы не угадываем: английский выбирают и там, где бегают в километрах. */
+internal fun SettingsStorage.loadUnit(): DistanceUnit =
+    DistanceUnit.entries.find { it.name == load(UNIT) } ?: DistanceUnit.KILOMETERS
+
+internal fun SettingsStorage.saveUnit(unit: DistanceUnit) = save(UNIT, unit.name)
 
 /** Непонятное сохранённое значение заменяем обычным: из-за настройки приложение падать не должно. */
 internal fun SettingsStorage.loadAppearance(): Appearance {

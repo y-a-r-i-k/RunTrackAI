@@ -1,5 +1,6 @@
 package com.runtrack.domain.ai
 
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.i18n.Language
 
 /**
@@ -33,6 +34,7 @@ internal class PhraseWords(
     val minute: String,
     val second: String,
     val kilometer: String,
+    val mile: String,
     val meter: String,
     /** «6 раз по 30», «6 повторов по 30». */
     val reps: String,
@@ -56,11 +58,18 @@ internal class PhraseWords(
 
 /** Примеры, которые видит бегун. Лежат рядом со словарём, и тест проверяет, что парсер их понимает. */
 class PhraseExamples(
-    val run: String,
+    private val run: String,
+    private val runInMiles: String,
     val series: String,
     /** Начало примера без времени: «по» в «6x200 по 1:00». */
     val inTime: String,
-)
+) {
+    /** Пример в тех единицах, которые выбрал бегун. */
+    fun run(unit: DistanceUnit): String = when (unit) {
+        DistanceUnit.KILOMETERS -> run
+        DistanceUnit.MILES -> runInMiles
+    }
+}
 
 val Language.phraseExamples: PhraseExamples get() = phraseWords.examples
 
@@ -84,6 +93,7 @@ internal val Language.phraseWords: PhraseWords
 private const val NONE = "(?!)"
 
 private const val LATIN_KILOMETER = "kilomet[a-z]*|kms?|k"
+private const val LATIN_MILE = "miles?|mi"
 private const val LATIN_METER = "met(?:er|re|ro|ri|r)[a-z]*|m"
 
 private val russian = PhraseWords(
@@ -103,6 +113,7 @@ private val russian = PhraseWords(
     minute = "минуты|минуту|минут|мин",
     second = "секунды|секунду|секунд|сек|с",
     kilometer = "километр[а-я]*|км",
+    mile = "мил[а-я]*|ми",
     meter = "метр[а-я]*|м",
     reps = "раза|раз|повтор[а-я]*|отрезк[а-я]*",
     outOf = "из",
@@ -118,7 +129,7 @@ private val russian = PhraseWords(
     hard = "тяжело",
     normal = "нормально",
     easy = "легко",
-    examples = PhraseExamples("10 км за 55 минут", "6x200 по 29, отдых 2 мин", "по"),
+    examples = PhraseExamples("10 км за 55 минут", "6 миль за 55 минут", "6x200 по 29, отдых 2 мин", "по"),
 )
 
 private val english = PhraseWords(
@@ -138,6 +149,7 @@ private val english = PhraseWords(
     minute = "minutes|minute|mins|min",
     second = "seconds|second|secs|sec|s",
     kilometer = LATIN_KILOMETER,
+    mile = LATIN_MILE,
     meter = LATIN_METER,
     reps = "reps|repeats|times",
     outOf = """out\s+of|of""",
@@ -154,7 +166,7 @@ private val english = PhraseWords(
     normal = "ok|okay|normal|fine",
     // «Easy run» это вид тренировки, а не самочувствие
     easy = """easy(?!\s+(?:run|jog|\d))""",
-    examples = PhraseExamples("10 km in 55 minutes", "6x200 in 29, rest 2 min", "in"),
+    examples = PhraseExamples("10 km in 55 minutes", "6 miles in 55 minutes", "6x200 in 29, rest 2 min", "in"),
 )
 
 private val spanish = PhraseWords(
@@ -174,6 +186,7 @@ private val spanish = PhraseWords(
     minute = "minutos|minuto|min",
     second = "segundos|segundo|segs|seg|s",
     kilometer = LATIN_KILOMETER,
+    mile = "millas?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "veces|repeticiones|series",
     outOf = "de",
@@ -189,7 +202,7 @@ private val spanish = PhraseWords(
     hard = "duro|dificil|pesado",
     normal = "normal|regular",
     easy = "facil|suave",
-    examples = PhraseExamples("10 km en 55 minutos", "6x200 en 29, descanso 2 min", "en"),
+    examples = PhraseExamples("10 km en 55 minutos", "6 millas en 55 minutos", "6x200 en 29, descanso 2 min", "en"),
 )
 
 private val portuguese = PhraseWords(
@@ -209,6 +222,7 @@ private val portuguese = PhraseWords(
     minute = "minutos|minuto|min",
     second = "segundos|segundo|segs|seg|s",
     kilometer = "quilomet[a-z]*|kms?|k",
+    mile = "milhas?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "vezes|repeticoes|tiros",
     outOf = "de",
@@ -225,7 +239,7 @@ private val portuguese = PhraseWords(
     hard = "dificil|pesado|duro",
     normal = "normal",
     easy = "facil|leve",
-    examples = PhraseExamples("10 km em 55 minutos", "6x200 em 29, descanso 2 min", "em"),
+    examples = PhraseExamples("10 km em 55 minutos", "6 milhas em 55 minutos", "6x200 em 29, descanso 2 min", "em"),
 )
 
 private val french = PhraseWords(
@@ -245,6 +259,7 @@ private val french = PhraseWords(
     minute = "minutes|minute|min",
     second = "secondes|seconde|sec|s",
     kilometer = LATIN_KILOMETER,
+    mile = "milles?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "fois|repetitions|series",
     outOf = "sur",
@@ -260,7 +275,7 @@ private val french = PhraseWords(
     hard = "dur|difficile|penible",
     normal = "normal|moyen",
     easy = "facile",
-    examples = PhraseExamples("10 km en 55 minutes", "6x200 en 29, repos 2 min", "en"),
+    examples = PhraseExamples("10 km en 55 minutes", "6 miles en 55 minutes", "6x200 en 29, repos 2 min", "en"),
 )
 
 private val german = PhraseWords(
@@ -280,6 +295,7 @@ private val german = PhraseWords(
     minute = "minuten|minute|min",
     second = "sekunden|sekunde|sek|s",
     kilometer = LATIN_KILOMETER,
+    mile = "meilen?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "mal|wiederholungen",
     outOf = "von",
@@ -296,7 +312,7 @@ private val german = PhraseWords(
     hard = "schwer|hart|anstrengend",
     normal = "normal|okay|ok",
     easy = "leicht|einfach|locker",
-    examples = PhraseExamples("10 km in 55 Minuten", "6x200 in 29, Pause 2 min", "in"),
+    examples = PhraseExamples("10 km in 55 Minuten", "6 Meilen in 55 Minuten", "6x200 in 29, Pause 2 min", "in"),
 )
 
 private val italian = PhraseWords(
@@ -316,6 +332,7 @@ private val italian = PhraseWords(
     minute = "minuti|minuto|min",
     second = "secondi|secondo|sec|s",
     kilometer = "chilomet[a-z]*|kms?|k",
+    mile = "migli[ao]|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "volte|ripetute|ripetizioni",
     outOf = "su|di",
@@ -332,7 +349,7 @@ private val italian = PhraseWords(
     hard = "dura|duro|faticoso|faticosa|difficile|pesante",
     normal = "normale",
     easy = "facile|leggera|leggero",
-    examples = PhraseExamples("10 km in 55 minuti", "6x200 in 29, riposo 2 min", "in"),
+    examples = PhraseExamples("10 km in 55 minuti", "6 miglia in 55 minuti", "6x200 in 29, riposo 2 min", "in"),
 )
 
 private val polish = PhraseWords(
@@ -352,6 +369,7 @@ private val polish = PhraseWords(
     minute = "minuty|minute|minut|min",
     second = "sekundy|sekunde|sekund|sek|s",
     kilometer = LATIN_KILOMETER,
+    mile = "mil[aei]?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "razy|powtorzen|powtorzenia",
     outOf = "z",
@@ -367,7 +385,7 @@ private val polish = PhraseWords(
     hard = "ciezko|trudno",
     normal = "normalnie|ok",
     easy = "latwo|lekko",
-    examples = PhraseExamples("10 km w 55 minut", "6x200 po 29, przerwa 2 min", "po"),
+    examples = PhraseExamples("10 km w 55 minut", "6 mil w 55 minut", "6x200 po 29, przerwa 2 min", "po"),
 )
 
 private val ukrainian = PhraseWords(
@@ -387,6 +405,7 @@ private val ukrainian = PhraseWords(
     minute = "хвилини|хвилину|хвилин|хв",
     second = "секунди|секунду|секунд|сек|с",
     kilometer = "кілометр[а-яіїєґ]*|км",
+    mile = "мил[а-яіїєґ]*|ми",
     meter = "метр[а-яіїєґ]*|м",
     reps = "рази|разів|раз|повтор[а-яіїєґ]*|відрізк[а-яіїєґ]*",
     outOf = "із|з",
@@ -402,7 +421,7 @@ private val ukrainian = PhraseWords(
     hard = "важко|тяжко",
     normal = "нормально",
     easy = "легко",
-    examples = PhraseExamples("10 км за 55 хвилин", "6x200 по 29, відпочинок 2 хв", "по"),
+    examples = PhraseExamples("10 км за 55 хвилин", "6 миль за 55 хвилин", "6x200 по 29, відпочинок 2 хв", "по"),
 )
 
 private val turkish = PhraseWords(
@@ -422,6 +441,7 @@ private val turkish = PhraseWords(
     minute = "dakikada|dakika|dk",
     second = "saniyede|saniye|sn",
     kilometer = "kilometre|kms?|k",
+    mile = "mil|$LATIN_MILE",
     meter = "metre|m",
     reps = "tekrar|kere|kez",
     outOf = NONE,
@@ -438,7 +458,7 @@ private val turkish = PhraseWords(
     hard = """(?:zordu|zor)(?!\s+degil)""",
     normal = """normal(?!\s+degil)""",
     easy = """(?:kolaydi|kolay|rahatti|rahat)(?!\s+degil)""",
-    examples = PhraseExamples("10 km 55 dakikada", "6x200: 29, dinlenme 2 dk", ":"),
+    examples = PhraseExamples("10 km 55 dakikada", "6 mil 55 dakikada", "6x200: 29, dinlenme 2 dk", ":"),
 )
 
 private val dutch = PhraseWords(
@@ -458,6 +478,7 @@ private val dutch = PhraseWords(
     minute = "minuten|minuut|min",
     second = "seconden|seconde|sec|s",
     kilometer = LATIN_KILOMETER,
+    mile = "mijl(?:en)?|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "keer|herhalingen",
     outOf = "van",
@@ -474,7 +495,7 @@ private val dutch = PhraseWords(
     hard = "zwaar|moeilijk",
     normal = "normaal|oke|ok",
     easy = "makkelijk|licht",
-    examples = PhraseExamples("10 km in 55 minuten", "6x200 in 29, rust 2 min", "in"),
+    examples = PhraseExamples("10 km in 55 minuten", "6 mijl in 55 minuten", "6x200 in 29, rust 2 min", "in"),
 )
 
 private val indonesian = PhraseWords(
@@ -494,6 +515,7 @@ private val indonesian = PhraseWords(
     minute = "menit|mnt|min",
     second = "detik|dtk|s",
     kilometer = LATIN_KILOMETER,
+    mile = "mil|$LATIN_MILE",
     meter = LATIN_METER,
     reps = "kali|repetisi",
     outOf = "dari",
@@ -509,5 +531,5 @@ private val indonesian = PhraseWords(
     hard = "berat|sulit",
     normal = "biasa|normal",
     easy = "ringan|mudah",
-    examples = PhraseExamples("10 km dalam 55 menit", "6x200 dalam 29, istirahat 2 menit", "dalam"),
+    examples = PhraseExamples("10 km dalam 55 menit", "6 mil dalam 55 menit", "6x200 dalam 29, istirahat 2 menit", "dalam"),
 )

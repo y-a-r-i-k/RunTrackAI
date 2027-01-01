@@ -17,7 +17,7 @@ internal fun Strings.summary(template: WorkoutTemplate): String = listOfNotNull(
 internal fun Strings.describe(step: TemplateStep): String {
     val amount = when (step.unit) {
         StepUnit.SECONDS -> "${formatDuration(step.amount)} $minutes"
-        StepUnit.METERS -> "${step.amount} $meters"
+        StepUnit.METERS -> repLength(step.amount)
         StepUnit.TIMES -> times(step.amount)
     }
     val series = if (step.reps > 1) "${step.reps} × " else ""

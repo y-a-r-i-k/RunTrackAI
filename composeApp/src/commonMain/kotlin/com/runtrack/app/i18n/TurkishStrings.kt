@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,8 +10,9 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object TurkishStrings : Strings {
+internal class TurkishStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.TURKISH
+    override val community = TurkishCommunityStrings
 
     override val languageLabel = "Dil"
     override val refresh = "Yenile"
@@ -48,6 +50,11 @@ internal object TurkishStrings : Strings {
     override val mainColorHint = "Diğer renkler ona uyum sağlar."
     override val anyHue = "Herhangi bir ton"
     override val account = "Hesap"
+    override val unitLabel = "Mesafe birimi"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Kilometre"
+        DistanceUnit.MILES -> "Mil"
+    }
 
     override val howWasRun = "Koşu nasıldı?"
     override fun phrasePlaceholder(run: String, series: String) = "$run veya $series"
@@ -57,10 +64,25 @@ internal object TurkishStrings : Strings {
     override val inWords = "Kendi sözlerinle anlat"
     override val fromFile = "Ya da dosya yükle"
     override val gpxHint = "Koşu saatinden veya uygulamadan alınmış, en fazla 10 MB GPX / FIT dosyası. Kaydetmeden önce her şeyi kontrol edebilirsin."
+    override val fromPhone = "Ya da telefondan al"
+    override fun healthHint(days: Int) = "Health Connect ile veri paylaşan saat ve uygulamalardan son $days günün koşuları. Hangilerinin ekleneceğini sen seçersin."
+    override val showRuns = "Koşuları göster"
+    override fun noNewRuns(days: Int) = "Son $days günde yeni koşu yok. Koşu uygulamanın Health Connect ile veri paylaştığını kontrol et."
+    override val similarInDiary = "Benzeri zaten günlükte var"
+    override fun skippedRuns(count: Int) = "Atlanan kayıt: $count. Mesafe yok ya da veriler inandırıcı değil."
+    override fun addSelected(count: Int) = "Günlüğe ekle: $count"
+    override val changeLaterHint = "Hepsi hafif koşu olarak kaydedilir. Türü ve hissi günlükte değiştirebilirsin."
+    override val healthNoAccess = "Koşularına erişim yok. Health Connect’te RunTrack AI’ın egzersiz ve mesafeyi okumasına izin ver."
+    override val healthNotInstalled = "Health Connect yüklü değil ya da eski. Google Play’den yükle."
+    override val healthReadFailed = "Health Connect verileri okunamadı. Tekrar dene."
+    override val openHealthConnect = "Health Connect’i aç"
+    override val healthPrivacyTitle = "Health Connect erişimi neden gerekli"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI yalnızca son $days günün antrenmanlarını ve mesafelerini, yalnızca “Koşuları göster”e dokunduğunda okur. Sunucuya yalnızca günlüğe eklediğin koşular gönderilir: tarih, mesafe ve süre. Uygulama Health Connect’e hiçbir şey yazmaz. Erişimi istediğin zaman Health Connect ayarlarından kaldırabilirsin."
     override val noWorkouts = "Henüz antrenman yok. İlkini kaydedin!"
     override val editWorkout = "Antrenmanı düzenle"
     override val checkDraft = "Her şeyin doğru olduğunu kontrol edin"
-    override val distanceKm = "Mesafe, km"
+    override val distance = "Mesafe"
     override val time = "Süre"
     override val date = "Tarih"
     override val feeling = "Nasıl hissettiniz"
@@ -74,10 +96,10 @@ internal object TurkishStrings : Strings {
     override val recordWithoutPlan = "Plansız kaydet"
 
     override val kilometers = "km"
+    override val miles = "mil"
     override val meters = "m"
     override val minutes = "dk"
     override val hours = "sa"
-    override val minutesPerKilometer = "dk/km"
 
     override fun distanceInTime(distance: String, time: String) = "$distance, süre $time"
     override fun seriesInTime(series: String, time: String) = "$series, süre $time"
@@ -139,6 +161,20 @@ internal object TurkishStrings : Strings {
     override val duplicate = "Çoğalt"
     override val copyToMine = "Benimkilere kopyala"
 
+    override val weekPlan = "Haftalık plan"
+    override val templates = "Şablonlar"
+    override val weekdays = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+    override val today = "bugün"
+    override val thisWeek = "Bu hafta"
+    override val previousWeek = "Önceki hafta"
+    override val nextWeek = "Sonraki hafta"
+    override val emptyWeekHint =
+        "Bu hafta için henüz bir şey planlanmadı. Bir günün yanındaki “+” simgesine dokunup antrenman seçin."
+    override val chooseWorkout = "Antrenman seçin"
+    override val done = "Tamamlandı"
+    override val moveTo = "Şu güne taşı"
+    override val removeFromPlan = "Plandan çıkar"
+
     override val newTemplate = "Yeni şablon"
     override val editTemplate = "Şablonu düzenle"
     override val leaveQuestion = "Kaydetmeden çıkılsın mı?"
@@ -162,7 +198,7 @@ internal object TurkishStrings : Strings {
     override fun plan(title: String) = "Plan: $title"
     override fun beyondPlan(series: String) = "Plan dışı: $series"
     override fun byPlan(series: String) = "Planlanan: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $planned tekrardan $done yapıldı"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: $planned tekrardan $done yapıldı"
     override fun averageRep(time: String, pace: String) = "Ortalama $time, tempo $pace"
     override fun paceHeld(usual: String) = "Tempo düşmedi: tüm tekrarlar olağan süreniz $usual değerine yakın veya daha hızlı"
     override fun paceDropped(reps: List<Int>, usual: String) = "Tempo düştü: tekrar ${reps.joinToString()}. Olağan süre $usual"
@@ -183,8 +219,8 @@ internal object TurkishStrings : Strings {
     override val week = "Hafta"
     override val showCalculation = "Hesabı göster"
     override val tapNumberHint = "Formülü ve sayının hangi antrenmanlardan geldiğini görmek için altı çizili sayıya dokunun."
-    override val volumeByWeek = "Haftalık hacim, km"
-    override val paceByWeek = "Tempo, dk/km (yukarısı daha hızlı)"
+    override val volumeByWeek get() = "Haftalık hacim, $distanceUnit"
+    override val paceByWeek get() = "Tempo, $paceUnit (yukarısı daha hızlı)"
     override val noData = "veri yok"
 
     override val nothingToCompareYet = "henüz karşılaştıracak bir şey yok"
@@ -206,8 +242,12 @@ internal object TurkishStrings : Strings {
     override val collapse = "Daralt"
     override fun showAll(count: Int) = "Tümünü göster: $count"
     override val paceUnchanged = "Tempo aynı"
-    override fun paceFasterPerKm(difference: String) = "Tempo kilometrede $difference daha hızlı"
-    override fun paceSlowerPerKm(difference: String) = "Tempo kilometrede $difference daha yavaş"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "kilometrede"
+        DistanceUnit.MILES -> "milde"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Tempo $perUnit $difference daha hızlı"
+    override fun paceSlowerPerUnit(difference: String) = "Tempo $perUnit $difference daha yavaş"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -242,7 +282,7 @@ internal object TurkishStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done / $target"
     override fun goalLeft(distance: String) = "kalan: $distance"
     override val goalReached = "Hedefe ulaşıldı"
-    override fun goalLimits(min: Int, max: Int) = "$min ile $max km arası"
+    override fun goalLimits(min: Int, max: Int) = "$min ile $max $distanceUnit arası"
     override val personalRecords = "Kişisel rekorlar"
     override val longestRun = "En uzun koşu"
     override val bestWeek = "En iyi hafta"
@@ -265,11 +305,16 @@ internal object TurkishStrings : Strings {
     override val differenceFormula = "Şimdi − önce"
     override fun roundedInStatistics(value: String) = "İstatistikte yuvarlanmış değer: $value."
     override fun roundedToMinutes(value: String) = "İstatistikte dakikaya yuvarlanmış değer: $value."
-    override val paceIsNotAveraged =
-        "Tempoları değil, süre ve mesafeyi topluyoruz: aksi halde 1 km ortalamayı 30 km kadar etkilerdi."
+    override val paceIsNotAveraged get() =
+        "Tempoları değil, süre ve mesafeyi topluyoruz: aksi halde 1 $distanceUnit ortalamayı 30 $distanceUnit kadar etkilerdi."
     override val secondsDropped = "Saniyenin kesirleri atılır."
+    override val milesRounded =
+        "Mil değerleri metreden çevrilip yuvarlanır, bu yüzden son basamak biraz farklı olabilir."
     override val percentsRounded = "Yüzdeler tam sayıya yuvarlanır."
-    override val minusMeansFaster = "Eksi işareti daha hızlı demektir: bir kilometre daha az sürer."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Eksi işareti daha hızlı demektir: bir kilometre daha az sürer."
+        DistanceUnit.MILES -> "Eksi işareti daha hızlı demektir: bir mil daha az sürer."
+    }
     override val samePeriodLength = "İki dönem aynı uzunluktadır ve haftanın aynı gününde biter."
 
     override val startAddress = "Başlangıç adresi veya yeri"
@@ -285,7 +330,6 @@ internal object TurkishStrings : Strings {
     override val routeHint = "Rota bir döngüdür: aynı noktada başlar ve biter. Uzunluk biraz farklı olabilir. Adres ve başlangıç noktası OpenRouteService hizmetine gönderilir."
     override val zoomIn = "Yakınlaştır"
     override val zoomOut = "Uzaklaştır"
-    override fun distanceRange(min: Int, max: Int) = "$min ile $max km arası"
 
     override val invalidEmail = "E-posta adresini kontrol edin"
     override fun passwordTooShort(min: Int) = "Şifre en az $min karakter olmalı"
@@ -325,6 +369,7 @@ internal object TurkishStrings : Strings {
     override val templateNotFound = "Şablon bulunamadı"
     override val templateIdMismatch = "Adresteki id şablondakiyle uyuşmuyor"
     override fun tooManyTemplates(max: Int) = "En fazla $max kendi şablonunuz olabilir"
+    override fun tooManyPlanned(max: Int) = "Bir güne en fazla $max antrenman planlayabilirsiniz"
     override val templateTitleNeeded = "Şablon başlığını girin"
 
     override val stepTitleNeeded = "başlık girin"
@@ -356,7 +401,7 @@ internal object TurkishStrings : Strings {
     override val gpxWrongDate = "Dosyadaki koşu tarihi yanlış"
     override val gpxTooLong = "Kayıt iki günden uzun"
     override val gpxNoMovement = "Dosyada hareket yok"
-    override val gpxTooFar = "Mesafe 500 km’den fazla"
+    override fun gpxTooFar(limit: String) = "Mesafe $limit’den fazla"
     override val gpxTooFast = "Koşu için fazla hızlı. Dosyada bir koşu olduğunu kontrol edin"
 
     override val typeLabel = "Tür"

@@ -38,6 +38,28 @@ class FakeWorkoutParserTest {
     }
 
     @Test
+    fun parsesMiles() = runTest {
+        mapOf(
+            "6 miles in 51:00" to (9_656 to 3_060),
+            "6.2 mi in 51 minutes" to (9_978 to 3_060),
+            // Темп без единиц относится к тому, в чём названа дистанция
+            "6 miles at 8:30" to (9_656 to 3_060),
+            "10 km at 5:30" to (10_000 to 3_300),
+            "6 miles, 8:30/mi" to (9_656 to 3_060),
+            "10 km, 8:30 per mile" to (10_000 to 3_169),
+            "6 миль по 8:30 на милю" to (9_656 to 3_060),
+            "6 миль по 5:30 на км" to (9_656 to 3_186),
+            // «Мин» начинается как «ми», но это минуты
+            "10 км за 55 мин" to (10_000 to 3_300),
+        ).forEach { (phrase, expected) ->
+            val workout = assertIs<ParseResult.Success>(parser.parse(phrase, Language.ENGLISH), phrase).workout
+            assertEquals(expected, workout.distanceMeters to workout.durationSec, phrase)
+        }
+        val series = assertIs<ParseResult.Success>(parser.parse("3x1 mile in 7:00, rest 2 min", Language.ENGLISH)).workout
+        assertEquals(listOf(Segment(3, 1_609, 420, 420, 120)), series.segments)
+    }
+
+    @Test
     fun returnsFailureForUnknownText() = runTest {
         assertIs<ParseResult.Failure>(parser.parse("просто побегал в парке", Language.RUSSIAN))
         assertIs<ParseResult.Failure>(parser.parse("0x200 по 29", Language.RUSSIAN))

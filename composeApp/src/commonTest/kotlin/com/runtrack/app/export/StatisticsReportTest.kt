@@ -2,6 +2,7 @@ package com.runtrack.app.export
 
 import com.runtrack.app.i18n.RussianStrings
 import com.runtrack.app.i18n.stringsFor
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -24,7 +25,7 @@ class StatisticsReportTest {
     private val old = Workout("3", LocalDate(2026, 6, 1), WorkoutType.LONG, distanceMeters = 21_000, durationSec = 7_200)
 
     private fun report(language: Language = Language.RUSSIAN, vararg workouts: Workout): String =
-        stringsFor(language).statisticsReport(trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH))
+        stringsFor(language, DistanceUnit.KILOMETERS).statisticsReport(trainingStatistics(workouts.toList(), today, StatisticsPeriod.MONTH, DistanceUnit.KILOMETERS))
 
     @Test
     fun `в отчёте те же итоги, что на экране, и только тренировки периода`() {
@@ -38,9 +39,21 @@ class StatisticsReportTest {
     }
 
     @Test
+    fun `в милях километров в отчёте не остаётся`() {
+        for (language in Language.entries) {
+            val statistics = trainingStatistics(listOf(easy, intervals), today, StatisticsPeriod.MONTH, DistanceUnit.MILES)
+            val words = stringsFor(language, DistanceUnit.MILES)
+            val html = words.statisticsReport(statistics)
+
+            assertFalse(Regex("""\b${words.kilometers}\b""") in html, language.name)
+            assertTrue("<strong>8:51</strong>" in html, language.name)
+        }
+    }
+
+    @Test
     fun `интервалы, не вошедшие в темп, названы`() {
-        assertTrue("${RussianStrings.notInPace}: 1." in report(workouts = arrayOf(easy, intervals)))
-        assertFalse(RussianStrings.notInPace in report(workouts = arrayOf(easy)))
+        assertTrue("${RussianStrings(DistanceUnit.KILOMETERS).notInPace}: 1." in report(workouts = arrayOf(easy, intervals)))
+        assertFalse(RussianStrings(DistanceUnit.KILOMETERS).notInPace in report(workouts = arrayOf(easy)))
     }
 
     @Test

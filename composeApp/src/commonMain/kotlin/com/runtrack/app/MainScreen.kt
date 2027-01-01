@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +42,7 @@ internal enum class Section(val icon: ImageVector) {
     STATISTICS(AppIcons.Statistics),
     TEMPLATES(AppIcons.Workouts),
     ROUTES(AppIcons.Routes),
+    COMMUNITY(AppIcons.Community),
     SETTINGS(AppIcons.Settings),
 }
 
@@ -49,6 +51,7 @@ private fun Strings.sectionTitle(section: Section): String = when (section) {
     Section.STATISTICS -> statistics
     Section.TEMPLATES -> workouts
     Section.ROUTES -> routes
+    Section.COMMUNITY -> community.title
     Section.SETTINGS -> settings
 }
 
@@ -81,7 +84,9 @@ internal fun MainScreen(
             } else {
                 Column {
                     // Отступ под системную панель Android берут на себя вкладки, поэтому экрану он уже не нужен
-                    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) { content(false) }
+                    Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                        CompositionLocalProvider(LocalOpenSettings provides { onSelect(Section.SETTINGS) }) { content(false) }
+                    }
                     BottomTabs(selected, onSelect)
                 }
             }
@@ -117,18 +122,27 @@ private fun SideMenu(selected: Section?, onSelect: (Section) -> Unit, onRecord: 
 
 @Composable
 private fun BottomTabs(selected: Section?, onSelect: (Section) -> Unit) {
-    // Вкладок пять, и обычным шрифтом «Статистика» на узком телефоне уже не помещается
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
-    // Самые длинные слова, например «Налаштування», уменьшаются ещё немного
-    val labelSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 10.sp, stepSize = 0.5.sp)
+    // «Настройки» на телефоне открывает кнопка в верхнем углу
     NavigationBar {
-        Section.entries.forEach { section ->
+        Section.entries.filter { it != Section.SETTINGS }.forEach { section ->
             NavigationBarItem(
                 selected = section == selected,
                 onClick = { onSelect(section) },
                 icon = { Icon(section.icon, contentDescription = null) },
-                label = { Text(strings.sectionTitle(section), maxLines = 1, softWrap = false, style = labelStyle, autoSize = labelSize) },
+                label = { TabLabel(strings.sectionTitle(section)) },
             )
         }
     }
+}
+
+/** На узком телефоне пять подписей не помещаются, поэтому длинную чуть уменьшаем, а не обрезаем. */
+@Composable
+private fun TabLabel(title: String) {
+    Text(
+        title,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+        letterSpacing = 0.sp,
+        maxLines = 1,
+        softWrap = false,
+    )
 }

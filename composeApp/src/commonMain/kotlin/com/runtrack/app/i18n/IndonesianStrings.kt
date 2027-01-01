@@ -1,6 +1,7 @@
 package com.runtrack.app.i18n
 
 import com.runtrack.domain.goal.GoalPeriod
+import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.statistics.Change
 import com.runtrack.domain.statistics.StatisticsPeriod
@@ -9,8 +10,9 @@ import com.runtrack.domain.template.TemplateCategory
 import com.runtrack.domain.template.TemplateLevel
 import com.runtrack.i18n.Language
 
-internal object IndonesianStrings : Strings {
+internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.INDONESIAN
+    override val community = IndonesianCommunityStrings
 
     override val languageLabel = "Bahasa"
     override val refresh = "Muat ulang"
@@ -48,6 +50,11 @@ internal object IndonesianStrings : Strings {
     override val mainColorHint = "Warna lain akan menyesuaikan."
     override val anyHue = "Rona apa pun"
     override val account = "Akun"
+    override val unitLabel = "Satuan jarak"
+    override fun unitTitle(unit: DistanceUnit) = when (unit) {
+        DistanceUnit.KILOMETERS -> "Kilometer"
+        DistanceUnit.MILES -> "Mil"
+    }
 
     override val howWasRun = "Bagaimana larinya?"
     override fun phrasePlaceholder(run: String, series: String) = "$run atau $series"
@@ -57,10 +64,25 @@ internal object IndonesianStrings : Strings {
     override val inWords = "Ceritakan dengan kata-kata"
     override val fromFile = "Atau unggah file"
     override val gpxHint = "File GPX / FIT dari jam tangan atau aplikasi lari, maksimal 10 MB. Semuanya bisa diperiksa sebelum disimpan."
+    override val fromPhone = "Atau ambil dari ponsel"
+    override fun healthHint(days: Int) = "Lari $days hari terakhir dari jam tangan dan aplikasi yang membagikan data ke Health Connect. Kamu memilih mana yang ditambahkan."
+    override val showRuns = "Tampilkan lari"
+    override fun noNewRuns(days: Int) = "Tidak ada lari baru dalam $days hari terakhir. Pastikan aplikasi larimu membagikan data ke Health Connect."
+    override val similarInDiary = "Yang serupa sudah ada di catatan"
+    override fun skippedRuns(count: Int) = "Catatan dilewati: $count. Tidak ada jarak atau datanya tidak masuk akal."
+    override fun addSelected(count: Int) = "Tambahkan ke catatan: $count"
+    override val changeLaterHint = "Semua disimpan sebagai lari ringan. Jenis dan perasaan bisa diubah di catatan."
+    override val healthNoAccess = "Tidak ada akses ke data lari. Izinkan RunTrack AI membaca olahraga dan jarak di Health Connect."
+    override val healthNotInstalled = "Health Connect belum terpasang atau versinya lama. Pasang dari Google Play."
+    override val healthReadFailed = "Data Health Connect tidak bisa dibaca. Coba lagi."
+    override val openHealthConnect = "Buka Health Connect"
+    override val healthPrivacyTitle = "Mengapa akses Health Connect diperlukan"
+    override fun healthPrivacy(days: Int) =
+        "RunTrack AI hanya membaca latihan dan jaraknya dari $days hari terakhir, dan hanya saat kamu mengetuk “Tampilkan lari”. Hanya lari yang kamu tambahkan ke catatan yang dikirim ke server: tanggal, jarak, dan waktu. Aplikasi tidak menulis apa pun ke Health Connect. Akses bisa dicabut kapan saja di pengaturan Health Connect."
     override val noWorkouts = "Belum ada latihan. Catat yang pertama!"
     override val editWorkout = "Ubah latihan"
     override val checkDraft = "Periksa apakah semuanya benar"
-    override val distanceKm = "Jarak, km"
+    override val distance = "Jarak"
     override val time = "Waktu"
     override val date = "Tanggal"
     override val feeling = "Perasaan"
@@ -74,10 +96,10 @@ internal object IndonesianStrings : Strings {
     override val recordWithoutPlan = "Catat tanpa rencana"
 
     override val kilometers = "km"
+    override val miles = "mi"
     override val meters = "m"
     override val minutes = "mnt"
     override val hours = "jam"
-    override val minutesPerKilometer = "mnt/km"
 
     override fun distanceInTime(distance: String, time: String) = "$distance dalam $time"
     override fun seriesInTime(series: String, time: String) = "$series dalam $time"
@@ -139,6 +161,20 @@ internal object IndonesianStrings : Strings {
     override val duplicate = "Duplikat"
     override val copyToMine = "Salin ke milik saya"
 
+    override val weekPlan = "Rencana mingguan"
+    override val templates = "Templat"
+    override val weekdays = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+    override val today = "hari ini"
+    override val thisWeek = "Minggu ini"
+    override val previousWeek = "Minggu sebelumnya"
+    override val nextWeek = "Minggu berikutnya"
+    override val emptyWeekHint =
+        "Belum ada rencana untuk minggu ini. Ketuk “+” di samping hari yang diinginkan, lalu pilih latihan."
+    override val chooseWorkout = "Pilih latihan"
+    override val done = "Selesai"
+    override val moveTo = "Pindahkan ke"
+    override val removeFromPlan = "Hapus dari rencana"
+
     override val newTemplate = "Templat baru"
     override val editTemplate = "Ubah templat"
     override val leaveQuestion = "Keluar tanpa menyimpan?"
@@ -162,7 +198,7 @@ internal object IndonesianStrings : Strings {
     override fun plan(title: String) = "Rencana: $title"
     override fun beyondPlan(series: String) = "Di luar rencana: $series"
     override fun byPlan(series: String) = "Direncanakan: $series"
-    override fun repsDone(meters: Int, done: Int, planned: Int) = "$meters m: $done dari $planned selesai"
+    override fun repsDone(length: String, done: Int, planned: Int) = "$length: $done dari $planned selesai"
     override fun averageRep(time: String, pace: String) = "Rata-rata $time, pace $pace"
     override fun paceHeld(usual: String) =
         "Pace tidak menurun: semua pengulangan dekat dengan waktu biasa $usual atau lebih cepat"
@@ -186,8 +222,8 @@ internal object IndonesianStrings : Strings {
     override val week = "Minggu"
     override val showCalculation = "Tampilkan perhitungan"
     override val tapNumberHint = "Ketuk angka bergaris bawah untuk melihat rumus dan latihan yang membentuknya."
-    override val volumeByWeek = "Volume mingguan, km"
-    override val paceByWeek = "Pace, mnt/km (lebih tinggi lebih cepat)"
+    override val volumeByWeek get() = "Volume mingguan, $distanceUnit"
+    override val paceByWeek get() = "Pace, $paceUnit (lebih tinggi lebih cepat)"
     override val noData = "tidak ada data"
 
     override val nothingToCompareYet = "belum ada pembanding"
@@ -209,8 +245,12 @@ internal object IndonesianStrings : Strings {
     override val collapse = "Ciutkan"
     override fun showAll(count: Int) = "Tampilkan semua: $count"
     override val paceUnchanged = "Pace sama"
-    override fun paceFasterPerKm(difference: String) = "Pace $difference per kilometer lebih cepat"
-    override fun paceSlowerPerKm(difference: String) = "Pace $difference per kilometer lebih lambat"
+    private val perUnit = when (unit) {
+        DistanceUnit.KILOMETERS -> "per kilometer"
+        DistanceUnit.MILES -> "per mil"
+    }
+    override fun paceFasterPerUnit(difference: String) = "Pace $difference $perUnit lebih cepat"
+    override fun paceSlowerPerUnit(difference: String) = "Pace $difference $perUnit lebih lambat"
 
     override fun verdict(speed: Change, feeling: Change?) = when (feeling) {
         Change.BETTER -> when (speed) {
@@ -245,7 +285,7 @@ internal object IndonesianStrings : Strings {
     override fun doneOf(done: String, target: String) = "$done dari $target"
     override fun goalLeft(distance: String) = "sisa $distance"
     override val goalReached = "Target tercapai"
-    override fun goalLimits(min: Int, max: Int) = "Dari $min sampai $max km"
+    override fun goalLimits(min: Int, max: Int) = "Dari $min sampai $max $distanceUnit"
     override val personalRecords = "Rekor pribadi"
     override val longestRun = "Lari terjauh"
     override val bestWeek = "Minggu terbaik"
@@ -269,11 +309,16 @@ internal object IndonesianStrings : Strings {
     override val differenceFormula = "Sekarang − sebelumnya"
     override fun roundedInStatistics(value: String) = "Di statistik dibulatkan menjadi $value."
     override fun roundedToMinutes(value: String) = "Di statistik dibulatkan ke menit: $value."
-    override val paceIsNotAveraged =
-        "Kami menjumlahkan waktu dan jarak, bukan pace: jika tidak, 1 km akan memengaruhi rata-rata sama besar dengan 30 km."
+    override val paceIsNotAveraged get() =
+        "Kami menjumlahkan waktu dan jarak, bukan pace: jika tidak, 1 $distanceUnit akan memengaruhi rata-rata sama besar dengan 30 $distanceUnit."
     override val secondsDropped = "Pecahan detik diabaikan."
+    override val milesRounded =
+        "Mil dihitung dari meter dan dibulatkan, jadi angka terakhir bisa sedikit berbeda."
     override val percentsRounded = "Persentase dibulatkan ke bilangan bulat."
-    override val minusMeansFaster = "Tanda minus berarti lebih cepat: satu kilometer butuh waktu lebih sedikit."
+    override val minusMeansFaster = when (unit) {
+        DistanceUnit.KILOMETERS -> "Tanda minus berarti lebih cepat: satu kilometer butuh waktu lebih sedikit."
+        DistanceUnit.MILES -> "Tanda minus berarti lebih cepat: satu mil butuh waktu lebih sedikit."
+    }
     override val samePeriodLength = "Kedua periode sama panjang dan berakhir pada hari yang sama dalam minggu."
 
     override val startAddress = "Alamat atau tempat mulai"
@@ -289,7 +334,6 @@ internal object IndonesianStrings : Strings {
     override val routeHint = "Rute berbentuk putaran: mulai dan selesai di titik yang sama. Jaraknya bisa sedikit berbeda. Alamat dan titik mulai dikirim ke OpenRouteService."
     override val zoomIn = "Perbesar"
     override val zoomOut = "Perkecil"
-    override fun distanceRange(min: Int, max: Int) = "Dari $min sampai $max km"
 
     override val invalidEmail = "Periksa alamat email"
     override fun passwordTooShort(min: Int) = "Kata sandi minimal $min karakter"
@@ -329,6 +373,7 @@ internal object IndonesianStrings : Strings {
     override val templateNotFound = "Templat tidak ditemukan"
     override val templateIdMismatch = "Id pada alamat tidak cocok dengan templat"
     override fun tooManyTemplates(max: Int) = "Anda bisa memiliki paling banyak $max templat sendiri"
+    override fun tooManyPlanned(max: Int) = "Anda bisa merencanakan paling banyak $max latihan per hari"
     override val templateTitleNeeded = "Isi judul templat"
 
     override val stepTitleNeeded = "isi judul"
@@ -360,7 +405,7 @@ internal object IndonesianStrings : Strings {
     override val gpxWrongDate = "Tanggal lari dalam berkas salah"
     override val gpxTooLong = "Rekaman lebih dari dua hari"
     override val gpxNoMovement = "Tidak ada pergerakan dalam berkas"
-    override val gpxTooFar = "Jarak lebih dari 500 km"
+    override fun gpxTooFar(limit: String) = "Jarak lebih dari $limit"
     override val gpxTooFast = "Terlalu cepat untuk lari. Pastikan berkas berisi lari"
 
     override val typeLabel = "Jenis"
