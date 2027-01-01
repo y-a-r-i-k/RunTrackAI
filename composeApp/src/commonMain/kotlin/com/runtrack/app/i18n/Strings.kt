@@ -219,4 +219,15 @@ internal interface Strings : ErrorStrings {
     val percentsRounded: String
     val minusMeansFaster: String
     val samePeriodLength: String
+
+    // Экспорт
+    val typeLabel: String
+    val segmentsLabel: String
+    val planLabel: String
+    val exportDiary: String
+    val downloadReport: String
+    val reportTitle: String
+    val reportPrintHint: String
+    val fileNotSaved: String
+    val tryAgain: String
 }

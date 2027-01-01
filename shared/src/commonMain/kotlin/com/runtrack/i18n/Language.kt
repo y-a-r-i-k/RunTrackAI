@@ -14,7 +14,7 @@ enum class Language(
     val code: String,
     /** Название на самом языке: его узнает и тот, кто не понимает текущий интерфейс. */
     val nativeName: String,
-    internal val decimalSeparator: Char = ',',
+    val decimalSeparator: Char = ',',
     internal val dateStyle: DateStyle = DateStyle.DOTS,
 ) {
     // Для английского дата в порядке год-месяц-день: 03/04/2026 в США и в Британии это разные дни

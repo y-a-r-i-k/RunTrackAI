@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.export.ExportButton
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.diary.WorkoutForm
@@ -66,6 +67,7 @@ internal fun DiaryScreen(
     onClose: () -> Unit,
     onRecord: () -> Unit,
     onRefresh: () -> Unit,
+    onExport: () -> Unit,
     actions: WorkoutActions,
 ) {
     // Создаём здесь, а не в списке: после возврата из тренировки прокрутка останется на месте
@@ -88,7 +90,10 @@ internal fun DiaryScreen(
         topBar = {
             TopAppBar(
                 title = { Text(strings.diary) },
-                actions = { RefreshButton(onRefresh, enabled = !state.isBusy) },
+                actions = {
+                    ExportButton(strings.exportDiary, onExport, enabled = !state.isBusy && state.workouts.isNotEmpty())
+                    RefreshButton(onRefresh, enabled = !state.isBusy)
+                },
             )
         },
         floatingActionButton = {
