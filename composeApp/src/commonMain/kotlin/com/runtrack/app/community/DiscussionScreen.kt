@@ -73,6 +73,7 @@ internal fun DiscussionScreen(
                     }
                     // В заголовке экрана длинное название обрезается, поэтому здесь повторяем его целиком
                     Text(page.topic.title, style = MaterialTheme.typography.headlineSmall)
+                    CityLine(page.topic.city)
                     Text(page.topic.text)
                 }
             }

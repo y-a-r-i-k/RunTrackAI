@@ -13,6 +13,9 @@ internal object ProfilesTable : Table("community_profiles") {
     // Значение по умолчанию ставит база. Иначе смена ника записала бы сюда false и сняла запрет модератора
     val isBanned = bool("is_banned").databaseGenerated()
 
+    // По той же причине: пустое значение база ставит сама, и смена ника не сотрёт город
+    val cityId = integer("city_id").nullable().databaseGenerated()
+
     override val primaryKey = PrimaryKey(userId)
 }
 
@@ -24,6 +27,7 @@ internal object PostsTable : Table("community_posts") {
     val text = varchar("text", NewTopic.MAX_TEXT_LENGTH)
     val createdAt = timestampWithTimeZone("created_at")
     val isHidden = bool("is_hidden").databaseGenerated()
+    val cityId = integer("city_id").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

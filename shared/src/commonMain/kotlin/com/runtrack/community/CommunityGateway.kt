@@ -9,6 +9,7 @@ import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 
 /** Порт к серверу для раздела «Сообщество». */
 interface CommunityGateway {
@@ -17,8 +18,17 @@ interface CommunityGateway {
     /** Первый ник заодно означает согласие с правилами. */
     suspend fun saveNickname(nickname: String): GatewayResult<CommunityProfile>
 
-    /** Сначала новые темы. [before] это id последней показанной, null для первой страницы. */
-    suspend fun loadTopics(before: Long?): GatewayResult<Page<Topic>>
+    /** null убирает свой город. */
+    suspend fun saveHomeCity(cityId: Int?): GatewayResult<CommunityProfile>
+
+    /** Города по началу названия. Для пустой строки те, где больше всего тем. */
+    suspend fun findCities(query: String): GatewayResult<List<City>>
+
+    /**
+     * Сначала новые темы. [cityId] равен null, если нужны темы всех городов.
+     * [before] это id последней показанной, null для первой страницы.
+     */
+    suspend fun loadTopics(cityId: Int?, before: Long?): GatewayResult<Page<Topic>>
 
     /** Последние комментарии перед [before], тоже от новых к старым. */
     suspend fun loadComments(topicId: Long, before: Long?): GatewayResult<Page<Comment>>

@@ -8,7 +8,9 @@ import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.ReportedPost
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.server.auth.UserId
+import com.runtrack.server.place.CityCatalog
 import java.time.ZoneOffset
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
@@ -22,6 +24,7 @@ import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notInSubQuery
@@ -37,7 +40,10 @@ import org.jetbrains.exposed.v1.jdbc.upsert
 /** Код PostgreSQL «такое значение уже есть». */
 private const val UNIQUE_VIOLATION = "23505"
 
-class PostgresCommunityRepository(private val database: AppDatabase) : CommunityRepository {
+class PostgresCommunityRepository(
+    private val database: AppDatabase,
+    private val cities: CityCatalog = CityCatalog.bundled,
+) : CommunityRepository {
 
     private val postsWithAuthors = PostsTable innerJoin ProfilesTable
 
@@ -45,7 +51,7 @@ class PostgresCommunityRepository(private val database: AppDatabase) : Community
         ProfilesTable.selectAll()
             .where { ProfilesTable.userId eq user.value }
             .singleOrNull()
-            ?.let { Runner(it[ProfilesTable.nickname], it[ProfilesTable.isBanned]) }
+            ?.let { Runner(it[ProfilesTable.nickname], it[ProfilesTable.isBanned], findCity(it[ProfilesTable.cityId])) }
     }
 
     override suspend fun saveNickname(user: UserId, nickname: String): Boolean =
@@ -64,9 +70,25 @@ class PostgresCommunityRepository(private val database: AppDatabase) : Community
             false
         }
 
-    override suspend fun findTopics(viewer: UserId, before: Long?, limit: Int): Page<Topic> = database.query {
+    override suspend fun saveHomeCity(user: UserId, cityId: Int?): Boolean = database.query {
+        ProfilesTable.update({ ProfilesTable.userId eq user.value }) { it[ProfilesTable.cityId] = cityId } > 0
+    }
+
+    override suspend fun findActiveCities(viewer: UserId, limit: Int): List<City> = database.query {
+        val topicCount = PostsTable.id.count()
+        PostsTable.select(PostsTable.cityId, topicCount)
+            .where { PostsTable.cityId.isNotNull() and visibleTo(viewer) }
+            .groupBy(PostsTable.cityId)
+            // При равенстве порядок задаёт id, иначе города менялись бы местами при каждом запросе
+            .orderBy(topicCount to SortOrder.DESC, PostsTable.cityId to SortOrder.ASC)
+            .limit(limit)
+            .mapNotNull { findCity(it[PostsTable.cityId]) }
+    }
+
+    override suspend fun findTopics(viewer: UserId, cityId: Int?, before: Long?, limit: Int): Page<Topic> = database.query {
         val visible = visibleTo(viewer)
-        val page = findPage(PostsTable.topicId.isNull() and visible, before, limit)
+        val topics = PostsTable.topicId.isNull() and visible
+        val page = findPage(if (cityId == null) topics else topics and (PostsTable.cityId eq cityId), before, limit)
         val commentCount = PostsTable.id.count()
         val counts = PostsTable.select(PostsTable.topicId, commentCount)
             .where { (PostsTable.topicId inList page.items.map { it[PostsTable.id] }) and visible }
@@ -83,7 +105,7 @@ class PostgresCommunityRepository(private val database: AppDatabase) : Community
         }
 
     override suspend fun addTopic(author: UserId, topic: NewTopic): Topic = database.query {
-        val id = insertPost(author, topicId = null, title = topic.title, text = topic.text)
+        val id = insertPost(author, topicId = null, title = topic.title, text = topic.text, cityId = topic.cityId)
         findPost(id).toTopic(commentCount = 0)
     }
 
@@ -204,13 +226,22 @@ class PostgresCommunityRepository(private val database: AppDatabase) : Community
         .where { (PostsTable.id eq id) and PostsTable.topicId.isNull() and (PostsTable.isHidden eq false) }
         .empty()
 
-    private fun insertPost(author: UserId, topicId: Long?, title: String?, text: String): Long = PostsTable.insert {
+    private fun insertPost(
+        author: UserId,
+        topicId: Long?,
+        title: String?,
+        text: String,
+        cityId: Int? = null,
+    ): Long = PostsTable.insert {
         it[PostsTable.topicId] = topicId
         it[authorId] = author.value
         it[PostsTable.title] = title
         it[PostsTable.text] = text
+        it[PostsTable.cityId] = cityId
         it[createdAt] = nowInMillis().toJavaInstant().atOffset(ZoneOffset.UTC)
     }[PostsTable.id]
+
+    private fun findCity(id: Int?): City? = id?.let(cities::find)
 
     private fun findPost(id: Long): ResultRow = postsWithAuthors.selectAll().where { PostsTable.id eq id }.single()
 
@@ -226,6 +257,7 @@ class PostgresCommunityRepository(private val database: AppDatabase) : Community
         author = this[ProfilesTable.nickname],
         createdAt = createdAt(),
         commentCount = commentCount,
+        city = findCity(this[PostsTable.cityId]),
     )
 
     private fun ResultRow.toComment() =

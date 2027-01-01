@@ -1,5 +1,6 @@
 package com.runtrack.domain.community
 
+import com.runtrack.domain.place.City
 import com.runtrack.domain.template.isCleanText
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
@@ -16,6 +17,8 @@ data class CommunityProfile(
     val isModerator: Boolean = false,
     /** Модератор запретил писать. Читать по-прежнему можно. */
     val isBanned: Boolean = false,
+    /** Свой город. Его знает только сам бегун: вместе с ником он помог бы узнать человека. */
+    val city: City? = null,
 )
 
 @Serializable
@@ -27,6 +30,8 @@ data class Topic(
     val author: String,
     val createdAt: Instant,
     val commentCount: Int = 0,
+    /** null, если тема не о каком-то одном городе. */
+    val city: City? = null,
 )
 
 @Serializable
@@ -38,7 +43,7 @@ data class Page<T>(val items: List<T>, val hasMore: Boolean)
 
 /** Тело запроса на новую тему. Границы проверяет сама модель, как в WorkoutTemplate. */
 @Serializable
-data class NewTopic(val title: String, val text: String) {
+data class NewTopic(val title: String, val text: String, val cityId: Int? = null) {
     init {
         require(title.isNotBlank() && title.length <= MAX_TITLE_LENGTH) { "Заголовок: от 1 до $MAX_TITLE_LENGTH символов" }
         require(text.isNotBlank() && text.length <= MAX_TEXT_LENGTH) { "Текст: от 1 до $MAX_TEXT_LENGTH символов" }
@@ -65,6 +70,10 @@ data class NewComment(val text: String) {
 
 @Serializable
 data class NewNickname(val nickname: String)
+
+/** null убирает свой город. */
+@Serializable
+data class NewHomeCity(val cityId: Int?)
 
 enum class ReportReason { SPAM, INSULT, DANGER, OTHER }
 

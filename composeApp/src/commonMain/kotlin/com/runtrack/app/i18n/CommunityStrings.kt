@@ -29,6 +29,17 @@ internal interface CommunityStrings {
     val deleteCommentQuestion: String
     val cannotBeRestored: String
 
+    // Города
+    val city: String
+    val allCities: String
+    val otherCity: String
+    val noCity: String
+    val findCity: String
+    val cityHint: String
+    val yourCity: String
+    val yourCityHint: String
+    val noTopicsInCity: String
+
     // Жалобы и блокировка
     val actions: String
     val report: String
@@ -66,4 +77,5 @@ internal interface CommunityStrings {
     val runnerNotFound: String
     val moderatorOnly: String
     val topicIncomplete: String
+    val cityNotFound: String
 }

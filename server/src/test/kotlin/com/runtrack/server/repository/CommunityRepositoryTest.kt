@@ -57,7 +57,7 @@ class PostgresCommunityRepositoryTest : PostgresTest() {
         execute("DELETE FROM users")
 
         assertNull(storage.community.findRunner(anna))
-        assertEquals(Page(emptyList(), hasMore = false), storage.community.findTopics(anna, before = null, limit = 10))
+        assertEquals(Page(emptyList(), hasMore = false), storage.community.findTopics(anna, cityId = null, before = null, limit = 10))
     }
 }
 
@@ -65,6 +65,7 @@ class PostgresCommunityRepositoryTest : PostgresTest() {
 private suspend fun checkCommunityRepository(community: CommunityRepository, anna: UserId, boris: UserId, vera: UserId) {
     checkNicknames(community, anna, boris, vera)
     checkPosts(community, anna, boris)
+    checkCities(community, anna, boris)
     checkBlocks(community, anna, boris)
     checkModeration(community, anna, boris, vera)
 }
@@ -92,13 +93,13 @@ private suspend fun checkPosts(community: CommunityRepository, anna: UserId, bor
     assertEquals("Anna", first.author)
 
     // Страницы: сначала новые, без пропусков и повторов
-    assertEquals(Page(listOf(third, second), hasMore = true), community.findTopics(anna, before = null, limit = 2))
-    assertEquals(Page(listOf(first), hasMore = false), community.findTopics(anna, before = second.id, limit = 2))
+    assertEquals(Page(listOf(third, second), hasMore = true), community.findTopics(anna, cityId = null, before = null, limit = 2))
+    assertEquals(Page(listOf(first), hasMore = false), community.findTopics(anna, cityId = null, before = second.id, limit = 2))
 
     val comments = List(3) { assertNotNull(community.addComment(boris, first.id, NewComment("Комментарий $it"))) }
     assertEquals(Page(listOf(comments[2], comments[1]), hasMore = true), community.findComments(anna, first.id, before = null, limit = 2))
     assertEquals(Page(listOf(comments[0]), hasMore = false), community.findComments(anna, first.id, before = comments[1].id, limit = 2))
-    assertEquals(listOf(0, 0, 3), community.findTopics(anna, before = null, limit = 10).items.map { it.commentCount })
+    assertEquals(listOf(0, 0, 3), community.findTopics(anna, cityId = null, before = null, limit = 10).items.map { it.commentCount })
 
     // Комментарий это не тема: внутри него обсуждения не бывает
     assertNull(community.addComment(anna, comments[0].id, NewComment("Ответ")))
@@ -117,10 +118,41 @@ private suspend fun checkPosts(community: CommunityRepository, anna: UserId, bor
 
     // После смены ника автор подписан новым
     community.saveNickname(boris, "Boris2")
-    assertEquals(listOf("Anna", "Boris2"), community.findTopics(anna, before = null, limit = 10).items.map { it.author })
+    assertEquals(listOf("Anna", "Boris2"), community.findTopics(anna, cityId = null, before = null, limit = 10).items.map { it.author })
     community.saveNickname(boris, "Boris")
     assertTrue(community.deleteOwn(boris, second.id))
     assertTrue(community.deleteOwn(anna, third.id))
+}
+
+private suspend fun checkCities(community: CommunityRepository, anna: UserId, boris: UserId) {
+    val kazan = 551487
+    val moscow = 524901
+    assertFalse(community.saveHomeCity(UserId(Uuid.random()), kazan), "без ника своего города нет")
+    assertTrue(community.saveHomeCity(anna, kazan))
+    community.saveNickname(anna, "Anna2")
+    community.saveNickname(anna, "Anna")
+    assertEquals(kazan, community.findRunner(anna)?.city?.id, "смена ника город не стирает")
+    assertTrue(community.saveHomeCity(anna, null))
+    assertEquals(Runner("Anna", isBanned = false), community.findRunner(anna))
+
+    val aboutEverything = community.addTopic(anna, NewTopic("Обо всём", "Текст"))
+    val first = community.addTopic(boris, NewTopic("Казань", "Текст", kazan))
+    val second = community.addTopic(anna, NewTopic("Казань снова", "Текст", kazan))
+    val third = community.addTopic(anna, NewTopic("Москва", "Текст", moscow))
+    assertEquals(null, aboutEverything.city)
+    assertEquals(kazan, first.city?.id)
+
+    assertEquals(4, community.findTopics(anna, cityId = null, before = null, limit = 10).items.size)
+    assertEquals(Page(listOf(second), hasMore = true), community.findTopics(anna, kazan, before = null, limit = 1))
+    assertEquals(Page(listOf(first), hasMore = false), community.findTopics(anna, kazan, before = second.id, limit = 1))
+    assertEquals(listOf(kazan, moscow), community.findActiveCities(anna, limit = 10).map { it.id })
+    assertEquals(listOf(kazan), community.findActiveCities(anna, limit = 1).map { it.id })
+
+    community.block(boris, "Anna")
+    assertEquals(listOf(kazan), community.findActiveCities(boris, limit = 10).map { it.id }, "темы скрытых не считаем")
+    community.unblock(boris, "Anna")
+    listOf(aboutEverything, second, third).forEach { assertTrue(community.deleteOwn(anna, it.id)) }
+    assertTrue(community.deleteOwn(boris, first.id))
 }
 
 private suspend fun checkBlocks(community: CommunityRepository, anna: UserId, boris: UserId) {
@@ -134,15 +166,15 @@ private suspend fun checkBlocks(community: CommunityRepository, anna: UserId, bo
     assertEquals(listOf("Boris"), community.findBlocked(anna))
 
     // Анна не видит ни темы, ни комментарии Бориса, и в счётчик они не входят
-    assertEquals(listOf(annaTopic), community.findTopics(anna, before = null, limit = 10).items)
+    assertEquals(listOf(annaTopic), community.findTopics(anna, cityId = null, before = null, limit = 10).items)
     assertEquals(Page(emptyList(), hasMore = false), community.findComments(anna, annaTopic.id, before = null, limit = 10))
     // Для Бориса ничего не изменилось
-    assertEquals(listOf(borisTopic, annaTopic.copy(commentCount = 1)), community.findTopics(boris, before = null, limit = 10).items)
+    assertEquals(listOf(borisTopic, annaTopic.copy(commentCount = 1)), community.findTopics(boris, cityId = null, before = null, limit = 10).items)
 
     community.unblock(anna, "BORIS")
     community.unblock(anna, "Nobody")
     assertEquals(emptyList(), community.findBlocked(anna))
-    assertEquals(2, community.findTopics(anna, before = null, limit = 10).items.size)
+    assertEquals(2, community.findTopics(anna, cityId = null, before = null, limit = 10).items.size)
     assertTrue(community.deleteOwn(anna, annaTopic.id))
     assertTrue(community.deleteOwn(boris, borisTopic.id))
 }
@@ -170,7 +202,7 @@ private suspend fun checkModeration(community: CommunityRepository, anna: UserId
     assertTrue(community.hide(topic.id))
     assertFalse(community.hide(topic.id), "уже скрыта")
     assertEquals(emptyList(), community.findReported(limit = 10))
-    assertEquals(emptyList(), community.findTopics(boris, before = null, limit = 10).items)
+    assertEquals(emptyList(), community.findTopics(boris, cityId = null, before = null, limit = 10).items)
     assertNull(community.findComments(boris, topic.id, before = null, limit = 10))
     assertNull(community.addComment(boris, topic.id, NewComment("Ещё")))
     assertFalse(community.deleteOwn(boris, topic.id), "скрытое модератором автор не стирает")

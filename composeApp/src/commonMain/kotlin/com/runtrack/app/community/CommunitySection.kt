@@ -2,6 +2,7 @@ package com.runtrack.app.community
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +50,7 @@ import com.runtrack.community.CommunityPage
 import com.runtrack.community.CommunityState
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import com.runtrack.i18n.formatDate
 import kotlin.time.Instant
@@ -71,6 +74,7 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
         Welcome(state, onRefresh = { scope.launch { controller.refresh() } }) { scope.launch { controller.saveNickname(it) } }
         return
     }
+    state.cityPicker?.let { CityPickerDialog(it, state, controller, scope) }
     when (val page = state.page) {
         CommunityPage.Topics -> TopicList(state, isWide, listState, controller, scope)
         is CommunityPage.Discussion -> DiscussionScreen(page, state, controller, scope)
@@ -161,10 +165,15 @@ private fun TopicList(
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item {
+                CityFilter(state, onOther = controller::openCityPicker) { scope.launch { controller.showCity(it) } }
+            }
             if (!state.canWrite) item { ErrorText(AppError.WritingBanned) }
             state.error?.let { item { ErrorText(it) } }
             // При ошибке список может быть пустым просто потому, что не загрузился
-            if (state.topics.isEmpty() && !state.isBusy && state.error == null) item { Text(words.noTopics) }
+            if (state.topics.isEmpty() && !state.isBusy && state.error == null) item {
+                Text(if (state.city == null) words.noTopics else words.noTopicsInCity)
+            }
             items(state.topics, key = { it.id }) { topic ->
                 TopicCard(topic, enabled = !state.isBusy) { scope.launch { controller.open(topic) } }
             }
@@ -177,12 +186,30 @@ private fun TopicList(
     }
 }
 
+/** Все города, свой и тот, который сейчас выбран. Остальные через поиск. */
+@Composable
+private fun CityFilter(state: CommunityState, onOther: () -> Unit, onChoose: (City?) -> Unit) {
+    val words = strings.community
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @Composable
+        fun Chip(title: String, isSelected: Boolean, onClick: () -> Unit) =
+            FilterChip(isSelected, onClick = { if (!state.isBusy) onClick() }, label = { Text(title) })
+
+        Chip(words.allCities, isSelected = state.city == null) { onChoose(null) }
+        listOfNotNull(state.profile?.city, state.city).distinct().forEach { city ->
+            Chip(city.titleIn(strings.language), isSelected = city == state.city) { onChoose(city) }
+        }
+        Chip(words.otherCity, isSelected = false, onOther)
+    }
+}
+
 @Composable
 private fun TopicCard(topic: Topic, enabled: Boolean, onClick: () -> Unit) {
     // Во время запроса нажатие не сработает, но серым список не делаем: он мигал бы при каждом обновлении
     Card(onClick = { if (enabled) onClick() }, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AuthorLine(topic.author, topic.createdAt)
+            CityLine(topic.city)
             Text(topic.title, style = MaterialTheme.typography.titleMedium)
             Text(topic.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(
@@ -233,7 +260,9 @@ private fun TopicEditorScreen(
                 label = { Text(words.topicText) },
                 minLines = 6,
             )
-            ErrorText(state.error)
+            CityButton(page.city, enabled = !state.isBusy, controller::openCityPicker)
+            // Пока открыт поиск города, ошибку показывает он
+            if (state.cityPicker == null) ErrorText(state.error)
             Button(onClick = { scope.launch { controller.publishTopic() } }, enabled = !state.isBusy) { Text(words.publish) }
         }
     }

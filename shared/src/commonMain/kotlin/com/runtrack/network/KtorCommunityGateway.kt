@@ -6,12 +6,14 @@ import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
 import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
+import com.runtrack.domain.community.NewHomeCity
 import com.runtrack.domain.community.NewNickname
 import com.runtrack.domain.community.NewReport
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -35,8 +37,18 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     override suspend fun saveNickname(nickname: String): GatewayResult<CommunityProfile> =
         send { client.putJson("$url/profile", NewNickname(nickname)) }
 
-    override suspend fun loadTopics(before: Long?): GatewayResult<Page<Topic>> =
-        send { client.get("$url/topics") { parameter("before", before) } }
+    override suspend fun saveHomeCity(cityId: Int?): GatewayResult<CommunityProfile> =
+        send { client.putJson("$url/profile/city", NewHomeCity(cityId)) }
+
+    override suspend fun findCities(query: String): GatewayResult<List<City>> =
+        send { client.get("$url/cities") { parameter("query", query) } }
+
+    override suspend fun loadTopics(cityId: Int?, before: Long?): GatewayResult<Page<Topic>> = send {
+        client.get("$url/topics") {
+            parameter("city", cityId)
+            parameter("before", before)
+        }
+    }
 
     override suspend fun loadComments(topicId: Long, before: Long?): GatewayResult<Page<Comment>> =
         send { client.get("$url/topics/$topicId/comments") { parameter("before", before) } }

@@ -7,6 +7,7 @@ import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.ReportedPost
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.server.auth.UserId
 
 /**
@@ -20,8 +21,14 @@ interface CommunityRepository {
     /** false, если такой ник уже у другого. */
     suspend fun saveNickname(user: UserId, nickname: String): Boolean
 
-    /** Темы старше [before], сначала новые. */
-    suspend fun findTopics(viewer: UserId, before: Long?, limit: Int): Page<Topic>
+    /** Свой город, null убирает его. false, если ника ещё нет. */
+    suspend fun saveHomeCity(user: UserId, cityId: Int?): Boolean
+
+    /** Города, в которых больше всего видимых тем. */
+    suspend fun findActiveCities(viewer: UserId, limit: Int): List<City>
+
+    /** Темы старше [before], сначала новые. Если [cityId] равен null, то из всех городов и без города. */
+    suspend fun findTopics(viewer: UserId, cityId: Int?, before: Long?, limit: Int): Page<Topic>
 
     /** Комментарии старше [before], сначала новые. null, если такой темы нет или она скрыта. */
     suspend fun findComments(viewer: UserId, topicId: Long, before: Long?, limit: Int): Page<Comment>?
@@ -54,4 +61,4 @@ interface CommunityRepository {
     suspend fun findBanned(): List<String>
 }
 
-data class Runner(val nickname: String, val isBanned: Boolean)
+data class Runner(val nickname: String, val isBanned: Boolean, val city: City? = null)

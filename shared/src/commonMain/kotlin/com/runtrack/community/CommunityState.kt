@@ -6,6 +6,7 @@ import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NewTopic
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import com.runtrack.templates.cleanLine
 import com.runtrack.templates.cleanText
@@ -14,9 +15,13 @@ import com.runtrack.templates.cleanText
 data class CommunityState(
     /** null, пока сервер не ответил. */
     val profile: CommunityProfile? = null,
+    /** Чьи темы в списке. null, если всех городов. */
+    val city: City? = null,
     val topics: List<Topic> = emptyList(),
     val hasMoreTopics: Boolean = false,
     val page: CommunityPage = CommunityPage.Topics,
+    /** Поиск города поверх страницы. null, если он закрыт. */
+    val cityPicker: CityPicker? = null,
     /** На что уже пожаловались: повторная жалоба ничего не добавит, поэтому кнопку отключаем. */
     val reportedIds: Set<Long> = emptySet(),
     val error: AppError? = null,
@@ -26,6 +31,9 @@ data class CommunityState(
 
     fun isMine(author: String): Boolean = author == profile?.nickname
 }
+
+/** [cities] это найденное, а пока [query] пустой, города, где больше всего тем. */
+data class CityPicker(val query: String = "", val cities: List<City> = emptyList())
 
 /** Что открыто. Sealed-тип, а не набор флагов: две страницы сразу открыться не могут. */
 sealed interface CommunityPage {
@@ -41,14 +49,15 @@ sealed interface CommunityPage {
         fun withDraft(text: String) = copy(draft = text.cleanText(NewComment.MAX_TEXT_LENGTH))
     }
 
-    data class TopicEditor(val title: String = "", val text: String = "") : CommunityPage {
+    data class TopicEditor(val title: String = "", val text: String = "", val city: City? = null) : CommunityPage {
         val hasChanges: Boolean get() = title.isNotBlank() || text.isNotBlank()
 
         fun withTitle(value: String) = copy(title = value.cleanLine(NewTopic.MAX_TITLE_LENGTH))
         fun withText(value: String) = copy(text = value.cleanText(NewTopic.MAX_TEXT_LENGTH))
 
         /** null, если что-то не заполнено. */
-        fun toTopic(): NewTopic? = if (title.isBlank() || text.isBlank()) null else NewTopic(title.trim(), text.trim())
+        fun toTopic(): NewTopic? =
+            if (title.isBlank() || text.isBlank()) null else NewTopic(title.trim(), text.trim(), city?.id)
     }
 
     /** Мой ник и те, кого я скрыл. */

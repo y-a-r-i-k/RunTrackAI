@@ -67,6 +67,10 @@ sealed interface AppError {
     @Serializable @SerialName("topic_incomplete")
     data object TopicIncomplete : AppError
 
+    /** Такого города нет в списке сервера. */
+    @Serializable @SerialName("city_not_found")
+    data object CityNotFound : AppError
+
     // Связь с сервером
 
     @Serializable @SerialName("no_connection")

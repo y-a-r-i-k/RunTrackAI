@@ -5,6 +5,7 @@ import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,9 +40,48 @@ class CommunityController(private val gateway: CommunityGateway) {
         }
     }
 
+    /** Оставляет в списке темы одного города, null возвращает все. */
+    suspend fun showCity(city: City?) = whenIdle {
+        // Старый список убираем сразу: при ошибке под новым городом остались бы чужие темы
+        _state.update { it.copy(city = city, topics = emptyList(), hasMoreTopics = false) }
+        loadTopics()
+    }
+
+    // Выбор города
+
+    fun openCityPicker() = _state.update { it.copy(cityPicker = CityPicker(), error = null) }
+
+    fun closeCityPicker() = _state.update { it.copy(cityPicker = null, error = null) }
+
+    fun changeCityQuery(query: String) = _state.update { it.copy(cityPicker = it.cityPicker?.copy(query = query), error = null) }
+
+    /** Идёт мимо [whenIdle]: следующая буква не должна ждать ответа на предыдущую. */
+    suspend fun findCities() {
+        val query = _state.value.cityPicker?.query ?: return
+        gateway.findCities(query).onSuccess { cities ->
+            _state.update { state ->
+                // Ответ на прежний запрос мог прийти позже нового, такой пропускаем
+                if (state.cityPicker?.query == query) state.copy(cityPicker = CityPicker(query, cities)) else state
+            }
+        }
+    }
+
+    /** Для чего выбирали город, понятно по открытой странице. */
+    suspend fun chooseCity(city: City?) {
+        closeCityPicker()
+        when (_state.value.page) {
+            CommunityPage.Topics -> showCity(city)
+            is CommunityPage.TopicEditor -> changeTopic { it.copy(city = city) }
+            is CommunityPage.Profile -> whenIdle {
+                gateway.saveHomeCity(city?.id).onSuccess { profile -> _state.update { it.copy(profile = profile) } }
+            }
+            is CommunityPage.Discussion, is CommunityPage.Moderation -> Unit
+        }
+    }
+
     suspend fun loadMoreTopics() = whenIdle {
         val last = _state.value.topics.lastOrNull() ?: return@whenIdle
-        gateway.loadTopics(before = last.id).onSuccess { page ->
+        gateway.loadTopics(_state.value.city?.id, before = last.id).onSuccess { page ->
             _state.update { it.copy(topics = it.topics + page.items, hasMoreTopics = page.hasMore) }
         }
     }
@@ -52,7 +92,8 @@ class CommunityController(private val gateway: CommunityGateway) {
 
     suspend fun openModeration() = openPage(CommunityPage.Moderation())
 
-    fun startTopic() = _state.update { it.copy(page = CommunityPage.TopicEditor(), error = null) }
+    /** Из ленты города пишут, скорее всего, в этот же город. */
+    fun startTopic() = _state.update { it.copy(page = CommunityPage.TopicEditor(city = it.city), error = null) }
 
     fun close() = _state.update { it.copy(page = CommunityPage.Topics, error = null) }
 
@@ -74,7 +115,14 @@ class CommunityController(private val gateway: CommunityGateway) {
         }
         // При ошибке форма остаётся открытой, и текст не пропадёт
         gateway.addTopic(topic).onSuccess { created ->
-            _state.update { it.copy(topics = listOf(created) + it.topics, page = CommunityPage.Discussion(created)) }
+            _state.update { state ->
+                // Тема о другом городе в открытую ленту не входит
+                val isListed = state.city == null || state.city == created.city
+                state.copy(
+                    topics = if (isListed) listOf(created) + state.topics else state.topics,
+                    page = CommunityPage.Discussion(created),
+                )
+            }
         }
     }
 
@@ -191,7 +239,7 @@ class CommunityController(private val gateway: CommunityGateway) {
     }
 
     private suspend fun loadTopics() {
-        gateway.loadTopics(before = null).onSuccess { page ->
+        gateway.loadTopics(_state.value.city?.id, before = null).onSuccess { page ->
             _state.update { it.copy(topics = page.items, hasMoreTopics = page.hasMore) }
         }
     }
