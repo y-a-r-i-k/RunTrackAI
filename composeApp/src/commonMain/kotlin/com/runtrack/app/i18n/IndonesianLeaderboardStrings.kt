@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object IndonesianLeaderboardStrings : LeaderboardStrings {
     override val title = "Peringkat"
@@ -8,6 +8,7 @@ internal object IndonesianLeaderboardStrings : LeaderboardStrings {
     override val streak = "Minggu beruntun"
     override fun weeksInRow(count: Int) = "$count mgg"
     override val allCities = "Semua kota"
+    override val allDistricts = "Semua distrik"
     override val inCity = "Di dalam kota"
     override val outside = "Di luar kota"
     override val everyone = "Semua"
@@ -23,18 +24,13 @@ internal object IndonesianLeaderboardStrings : LeaderboardStrings {
             "adalah bagian terbaik dalam satu lari. Satu minggu dihitung jika ada minimal 2 lari."
     override val participate = "Ikut peringkat"
     override val participateHint =
-        "Orang lain akan melihat nama panggilan, kota lari, jarak, waktu, dan tanggal rekor Anda. Di kota kecil, Anda " +
+        "Orang lain akan melihat nama panggilan, kota dan distrik lari, jarak, waktu, dan tanggal rekor Anda. Di kota kecil, Anda " +
             "bisa dikenali dari situ. Jika dimatikan, Anda langsung hilang dari tabel."
     override val nicknameNeeded = "Untuk ikut, Anda perlu nama panggilan. Pilih di Komunitas."
     override val chooseNickname = "Pilih nama panggilan"
     override val youAreExcluded = "Moderator mengeluarkan Anda dari peringkat"
-    override val gender = "Jenis kelamin"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Tidak diisi"
-        Gender.MALE -> "Pria"
-        Gender.FEMALE -> "Wanita"
-    }
-    override val genderHint = "Tidak wajib. Jika diisi, Anda juga muncul di “Pria” atau “Wanita”."
+    override val genderHint =
+        "Jenis kelamin di profil juga berlaku di peringkat: jika ikut serta, Anda juga muncul di “Pria” atau “Wanita”."
     override fun reportQuestion(nickname: String) = "Laporkan $nickname?"
     override val reportHint = "Jika hasilnya tampak seperti kesalahan atau perjalanan mobil, moderator akan memeriksanya."
     override val reports = "Hasil yang dilaporkan"

@@ -2,13 +2,13 @@ package com.runtrack.leaderboard
 
 import com.runtrack.community.CityPicker
 import com.runtrack.diary.GatewayResult
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardModeration
 import com.runtrack.domain.leaderboard.LeaderboardProfile
 import com.runtrack.domain.leaderboard.NewParticipation
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import com.runtrack.error.AppError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +22,8 @@ data class LeaderboardState(
     val filter: LeaderboardFilter = LeaderboardFilter(),
     /** null, пока таблица для этого фильтра не загрузилась. */
     val board: Leaderboard? = null,
+    /** Из чего выбирать район. Отдельно от [board], чтобы кнопка не пропадала, пока грузится новая таблица. */
+    val districts: List<District> = emptyList(),
     /** null у всех, кроме модератора. */
     val moderation: LeaderboardModeration? = null,
     /** Поиск города поверх таблицы. null, если он закрыт. */
@@ -50,8 +52,8 @@ class LeaderboardController(private val gateway: LeaderboardGateway, private val
         loadBoard()
     }
 
-    suspend fun setParticipation(isParticipant: Boolean, gender: Gender?) = whenIdle {
-        gateway.saveParticipation(NewParticipation(isParticipant, gender)).onSuccess { profile ->
+    suspend fun setParticipation(isParticipant: Boolean) = whenIdle {
+        gateway.saveParticipation(NewParticipation(isParticipant)).onSuccess { profile ->
             _state.update { it.copy(profile = profile) }
             loadBoard()
         }
@@ -79,8 +81,9 @@ class LeaderboardController(private val gateway: LeaderboardGateway, private val
     /** null показывает все города. */
     suspend fun chooseCity(city: City?) {
         closeCityPicker()
-        // Окрестности бывают только у города, поэтому этот выбор начинаем заново
-        changeFilter { it.copy(city = city, isOutside = false) }
+        // Районы и окрестности у каждого города свои, поэтому этот выбор начинаем заново
+        _state.update { it.copy(districts = emptyList()) }
+        changeFilter { it.copy(city = city, district = null, isOutside = false) }
     }
 
     suspend fun report(nickname: String) = whenIdle {
@@ -104,7 +107,9 @@ class LeaderboardController(private val gateway: LeaderboardGateway, private val
     }
 
     private suspend fun loadBoard() {
-        gateway.load(_state.value.filter, today()).onSuccess { board -> _state.update { it.copy(board = board) } }
+        gateway.load(_state.value.filter, today()).onSuccess { board ->
+            _state.update { it.copy(board = board, districts = board.districts) }
+        }
     }
 
     private suspend fun loadModeration() {

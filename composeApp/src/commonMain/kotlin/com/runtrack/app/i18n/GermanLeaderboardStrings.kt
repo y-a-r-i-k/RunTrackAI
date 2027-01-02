@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object GermanLeaderboardStrings : LeaderboardStrings {
     override val title = "Ranglisten"
@@ -8,6 +8,7 @@ internal object GermanLeaderboardStrings : LeaderboardStrings {
     override val streak = "Wochen in Folge"
     override fun weeksInRow(count: Int) = "$count Wo."
     override val allCities = "Alle Städte"
+    override val allDistricts = "Alle Bezirke"
     override val inCity = "In der Stadt"
     override val outside = "Außerhalb"
     override val everyone = "Alle"
@@ -23,18 +24,13 @@ internal object GermanLeaderboardStrings : LeaderboardStrings {
             "km sind der beste Abschnitt innerhalb eines Laufs. Eine Woche zählt ab 2 Läufen."
     override val participate = "An Ranglisten teilnehmen"
     override val participateHint =
-        "Andere sehen deinen Nickname, die Stadt deiner Läufe, Distanz, Zeiten und das Datum deiner Rekorde. In einer " +
+        "Andere sehen deinen Nickname, Stadt und Bezirk deiner Läufe, Distanz, Zeiten und das Datum deiner Rekorde. In einer " +
             "kleinen Stadt könnte man dich daran erkennen. Beim Ausschalten verschwindest du sofort aus den Tabellen."
     override val nicknameNeeded = "Zum Mitmachen brauchst du einen Nickname. Du wählst ihn in der Community."
     override val chooseNickname = "Nickname wählen"
     override val youAreExcluded = "Ein Moderator hat dich aus den Ranglisten entfernt"
-    override val gender = "Geschlecht"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Keine Angabe"
-        Gender.MALE -> "Männlich"
-        Gender.FEMALE -> "Weiblich"
-    }
-    override val genderHint = "Freiwillig. Mit Angabe erscheinst du auch unter „Männer“ oder „Frauen“."
+    override val genderHint =
+        "Das Geschlecht aus deinem Profil zählt auch in den Ranglisten: Wenn du teilnimmst, erscheinst du auch unter „Männer“ oder „Frauen“."
     override fun reportQuestion(nickname: String) = "$nickname melden?"
     override val reportHint = "Wenn das Ergebnis nach einem Fehler oder einer Autofahrt aussieht, prüft es ein Moderator."
     override val reports = "Gemeldete Ergebnisse"

@@ -1,7 +1,6 @@
 package com.runtrack.server.leaderboard
 
 import com.runtrack.domain.gpx.GpxImportResult
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardModeration
 import com.runtrack.domain.leaderboard.LeaderboardProfile
@@ -9,6 +8,7 @@ import com.runtrack.domain.leaderboard.LeaderboardRow
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.postJson
 import com.runtrack.server.putJson
@@ -56,8 +56,8 @@ class LeaderboardRoutesTest {
         anna.saveRun()
         assertEquals(Leaderboard(emptyList()), anna.board("WEEK_DISTANCE"))
 
-        anna.participate(gender = "FEMALE")
-        assertEquals(LeaderboardProfile("Анна", isParticipant = true, gender = Gender.FEMALE), anna.read("/profile"))
+        anna.participate()
+        assertEquals(LeaderboardProfile("Анна", isParticipant = true), anna.read("/profile"))
         assertEquals(listOf("Анна"), anna.board("WEEK_DISTANCE").top.map { it.nickname })
     }
 
@@ -89,6 +89,21 @@ class LeaderboardRoutesTest {
     }
 
     @Test
+    fun boardsByDistrict() = serverTest {
+        // Середина на 55,723: это Якиманка. У Бориса 55,773, Тверской район
+        val anna = runner("Анна").apply { saveRun() }
+        runner("Boris").saveRun(latitude = 55.80)
+
+        val moscow = anna.board("BEST_5K", "&city=$MOSCOW")
+        assertEquals(2, moscow.top.size)
+        assertEquals(setOf("Якиманка", "Тверской район"), moscow.districts.map { it.nameIn(Language.RUSSIAN) }.toSet())
+
+        val yakimanka = moscow.districts.first { it.nameIn(Language.RUSSIAN) == "Якиманка" }
+        assertEquals(listOf("Анна"), anna.board("BEST_5K", "&city=$MOSCOW&district=${yakimanka.id}").top.map { it.nickname })
+        assertEquals(emptyList(), anna.board("BEST_5K").districts, "без города районы не нужны")
+    }
+
+    @Test
     fun moderatorRemovesAndReturnsRunner() = serverTest(moderators = setOf("boss@example.com")) {
         val anna = runner("Анна").apply { saveRun() }
         val boris = runner("Boris")
@@ -116,7 +131,8 @@ class LeaderboardRoutesTest {
         val anna = signedInBrowser()
         listOf(
             "", "?metric=STREAK", "?metric=SPEED&today=2026-12-20", "?metric=STREAK&today=вчера", "?metric=STREAK&today=9999-01-01",
-            "?metric=STREAK&today=2026-12-20&city=Moscow", "?metric=STREAK&today=2026-12-20&gender=' OR 1=1 --",
+            "?metric=STREAK&today=2026-12-20&city=Moscow",
+            "?metric=STREAK&today=2026-12-20&city=$MOSCOW&district=Arbat", "?metric=STREAK&today=2026-12-20&gender=' OR 1=1 --",
         ).forEach { query ->
             val address = query.replace(" ", "%20").replace("'", "%27")
             assertEquals(HttpStatusCode.BadRequest, anna.get("/leaderboard$address").status, query)
@@ -127,11 +143,11 @@ class LeaderboardRoutesTest {
     private suspend fun ApplicationTestBuilder.runner(nickname: String, gender: String? = null): HttpClient =
         signedInBrowser("user${nickname.hashCode()}@example.com").also {
             it.putJson("/community/profile", """{"nickname":"$nickname"}""")
-            assertEquals(HttpStatusCode.OK, it.participate(gender).status)
+            assertEquals(HttpStatusCode.OK, it.participate().status)
+            if (gender != null) it.putJson("/profile", """{"gender":"$gender"}""")
         }
 
-    private suspend fun HttpClient.participate(gender: String? = null) =
-        putJson("/leaderboard/profile", """{"isParticipant":true,"gender":${gender?.let { "\"$it\"" }}}""")
+    private suspend fun HttpClient.participate() = putJson("/leaderboard/profile", """{"isParticipant":true}""")
 
     /** Весь путь бегуна: файл, проверка итогов, сохранение. Приложение может прислать и другие числа. */
     private suspend fun HttpClient.saveRun(

@@ -29,6 +29,9 @@ internal interface Strings : ErrorStrings {
     /** ИИ-анализ тренировки и недели. */
     val analysis: AnalysisStrings
 
+    /** Личный кабинет, шаги и калории. */
+    val profile: ProfileStrings
+
     // Общие кнопки
     val languageLabel: String
     val refresh: String

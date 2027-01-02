@@ -1,6 +1,8 @@
 package com.runtrack.domain.leaderboard
 
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
+import com.runtrack.domain.profile.Gender
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -30,14 +32,13 @@ enum class LeaderboardMetric {
     }
 }
 
-@Serializable
-enum class Gender { MALE, FEMALE }
-
 /** Чьи результаты показать. */
 data class LeaderboardFilter(
     val metric: LeaderboardMetric = LeaderboardMetric.WEEK_DISTANCE,
     /** null, если нужны все места сразу. */
     val city: City? = null,
+    /** null, если нужен город целиком. */
+    val district: District? = null,
     /** Пробежки не в самом городе, а рядом: лес, поле, трасса. У них своя таблица. */
     val isOutside: Boolean = false,
     /** null, если мужчины и женщины вместе. */
@@ -61,7 +62,12 @@ data class LeaderboardRow(
 
 /** [mine] приходит и тогда, когда до [top] бегуну далеко. */
 @Serializable
-data class Leaderboard(val top: List<LeaderboardRow>, val mine: LeaderboardRow? = null)
+data class Leaderboard(
+    val top: List<LeaderboardRow>,
+    val mine: LeaderboardRow? = null,
+    /** Районы выбранного города, где есть результаты. Пусто, если город небольшой или результатов ещё нет. */
+    val districts: List<District> = emptyList(),
+)
 
 /** Моё участие. */
 @Serializable
@@ -69,8 +75,6 @@ data class LeaderboardProfile(
     /** Выбирают в «Сообществе». Без него участвовать нельзя: другим нечего показать. */
     val nickname: String? = null,
     val isParticipant: Boolean = false,
-    /** Указывать не обязательно. Без него бегун есть только в общей таблице. */
-    val gender: Gender? = null,
     /** Модератор убрал из рейтингов. */
     val isExcluded: Boolean = false,
     val isModerator: Boolean = false,
@@ -79,7 +83,7 @@ data class LeaderboardProfile(
 )
 
 @Serializable
-data class NewParticipation(val isParticipant: Boolean, val gender: Gender? = null)
+data class NewParticipation(val isParticipant: Boolean)
 
 @Serializable
 data class ReportedRunner(val nickname: String, val reportCount: Int)

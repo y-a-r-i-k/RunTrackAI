@@ -1,7 +1,7 @@
 package com.runtrack.server.leaderboard
 
 import com.runtrack.domain.community.NicknameRules
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 import com.runtrack.domain.leaderboard.LeaderboardMetric
 import com.runtrack.domain.leaderboard.LeaderboardModeration
 import com.runtrack.domain.leaderboard.LeaderboardProfile
@@ -50,7 +50,8 @@ fun Route.leaderboardRoutes(
                 dates = if (metric == LeaderboardMetric.WEEK_DISTANCE) weekOf(today) else null,
             )
             val myNickname = community.findRunner(call.userId())?.nickname
-            call.respond(leaderboard(metric, repository.findRuns(query), today, myNickname))
+            val board = leaderboard(metric, repository.findRuns(query), today, myNickname)
+            call.respond(board.copy(districts = query.place?.let { repository.findActiveDistricts(it.cityId) }.orEmpty()))
         }
 
         get("/cities") {
@@ -63,8 +64,7 @@ fun Route.leaderboardRoutes(
             get { call.respond(call.profile(repository, community, moderators)) }
 
             put {
-                val participation = call.receive<NewParticipation>()
-                if (repository.saveMember(call.userId(), participation.isParticipant, participation.gender)) {
+                if (repository.saveMember(call.userId(), call.receive<NewParticipation>().isParticipant)) {
                     call.respond(call.profile(repository, community, moderators))
                 } else {
                     call.respond(HttpStatusCode.Forbidden, ErrorResponse(AppError.NicknameNeeded))
@@ -109,7 +109,6 @@ private suspend fun ApplicationCall.profile(
     return LeaderboardProfile(
         nickname = runner?.nickname,
         isParticipant = member?.isParticipant ?: false,
-        gender = member?.gender,
         isExcluded = member?.isExcluded ?: false,
         isModerator = isModerator(moderators),
         city = runner?.city,
@@ -127,6 +126,7 @@ private fun ApplicationCall.place(): RunPlace? {
     return RunPlace(
         cityId = cityId.toIntOrNull() ?: throw BadRequestException("Неверный city"),
         isOutside = request.queryParameters["outside"] == "true",
+        districtId = request.queryParameters["district"]?.let { it.toIntOrNull() ?: throw BadRequestException("Неверный district") },
     )
 }
 

@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 /** Слова вкладки «Рейтинги». Отдельно от [Strings], чтобы файлы языков не разрастались. */
 internal interface LeaderboardStrings {
@@ -13,6 +13,7 @@ internal interface LeaderboardStrings {
     /** «5 нед.» в строке рейтинга по регулярности. */
     fun weeksInRow(count: Int): String
     val allCities: String
+    val allDistricts: String
     val inCity: String
     val outside: String
     val everyone: String
@@ -29,10 +30,8 @@ internal interface LeaderboardStrings {
     val nicknameNeeded: String
     val chooseNickname: String
     val youAreExcluded: String
-    val gender: String
 
-    /** null, если бегун его не указал. */
-    fun genderTitle(gender: Gender?): String
+    /** Нужна и в личном кабинете, где пол указывают, и рядом с участием. */
     val genderHint: String
 
     // Жалобы

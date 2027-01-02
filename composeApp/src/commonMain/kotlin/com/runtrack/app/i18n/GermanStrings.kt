@@ -15,6 +15,7 @@ internal class GermanStrings(override val unit: DistanceUnit) : Strings {
     override val community = GermanCommunityStrings
     override val leaderboard = GermanLeaderboardStrings
     override val analysis = GermanAnalysisStrings
+    override val profile = GermanProfileStrings
 
     override val languageLabel = "Sprache"
     override val refresh = "Aktualisieren"

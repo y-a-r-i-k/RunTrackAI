@@ -1,6 +1,7 @@
 package com.runtrack.server.repository
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.BodyProfile
+import com.runtrack.domain.profile.Gender
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
@@ -61,6 +62,10 @@ class PostgresLeaderboardRepositoryTest : PostgresTest() {
 }
 
 private val kazan = RunPlace(cityId = 551487, isOutside = false)
+
+/** Вахитовский и Советский районы Казани. */
+private val center = kazan.copy(districtId = 2133462)
+private val soviet = kazan.copy(districtId = 2133467)
 private val today = LocalDate(2026, 12, 20)
 
 private fun run(id: String, place: RunPlace? = kazan, date: LocalDate = today) = RankedRun(
@@ -78,7 +83,8 @@ private fun workout(id: String) = Workout(id, today, WorkoutType.EASY, distanceM
 
 private suspend fun Storage.participant(user: UserId, nickname: String, gender: Gender? = null): UserId {
     assertTrue(community.saveNickname(user, nickname))
-    assertTrue(leaderboard.saveMember(user, isParticipant = true, gender))
+    assertTrue(leaderboard.saveMember(user, isParticipant = true))
+    bodies.save(user, BodyProfile(gender))
     return user
 }
 
@@ -95,10 +101,10 @@ private suspend fun checkLeaderboardRepository(storage: Storage, anna: UserId, b
 private suspend fun checkMembership(storage: Storage, anna: UserId, boris: UserId) {
     val board = storage.leaderboard
     assertNull(board.findMember(anna))
-    assertFalse(board.saveMember(anna, isParticipant = true, gender = null), "сначала нужен ник")
+    assertFalse(board.saveMember(anna, isParticipant = true), "сначала нужен ник")
 
     storage.participant(anna, "Анна", Gender.FEMALE)
-    assertEquals(LeaderboardMember(isParticipant = true, Gender.FEMALE), board.findMember(anna))
+    assertEquals(LeaderboardMember(isParticipant = true), board.findMember(anna))
     storage.participant(boris, "Boris")
 }
 
@@ -126,12 +132,25 @@ private suspend fun checkRuns(storage: Storage, anna: UserId, boris: UserId) {
     assertEquals(emptySet(), board.findRuns(RunQuery(gender = Gender.MALE)).keys, "пол Бориса неизвестен")
     assertEquals(listOf(kazan.cityId), board.findActiveCities(limit = 5).map { it.id })
 
+    assertEquals(emptyList(), board.findActiveDistricts(kazan.cityId), "у этих пробежек района нет")
+
+    board.saveRun(anna, run("center", center))
+    board.saveRun(boris, run("soviet", soviet))
+    storage.workouts.save(anna, workout("center"))
+    storage.workouts.save(boris, workout("soviet"))
+    assertEquals(listOf(run("center", center)), board.findRuns(RunQuery(center))["Анна"])
+    assertEquals(setOf("Анна"), board.findRuns(RunQuery(center)).keys)
+    assertEquals(setOf("city", "center"), board.runIds("Анна", RunQuery(kazan)), "город включает свои районы")
+    assertEquals(setOf(center.districtId, soviet.districtId), board.findActiveDistricts(kazan.cityId).map { it.id }.toSet())
+    assertEquals(emptyList(), board.findActiveDistricts(cityId = 524901))
+    storage.workouts.delete(anna, "center")
+
     storage.workouts.delete(anna, "city")
     assertEquals(setOf("forest", "nowhere"), board.runIds("Анна"))
 
-    board.saveMember(anna, isParticipant = false, Gender.FEMALE)
+    board.saveMember(anna, isParticipant = false)
     assertEquals(setOf("Boris"), board.findRuns(RunQuery()).keys)
-    board.saveMember(anna, isParticipant = true, Gender.FEMALE)
+    board.saveMember(anna, isParticipant = true)
 }
 
 private suspend fun checkModeration(storage: Storage, anna: UserId, boris: UserId) {
@@ -151,8 +170,8 @@ private suspend fun checkModeration(storage: Storage, anna: UserId, boris: UserI
     assertEquals(setOf("Boris"), board.findRuns(RunQuery()).keys)
 
     // Выйти и войти снова, чтобы вернуться в таблицу, нельзя
-    board.saveMember(anna, isParticipant = false, gender = null)
-    board.saveMember(anna, isParticipant = true, gender = null)
+    board.saveMember(anna, isParticipant = false)
+    board.saveMember(anna, isParticipant = true)
     assertEquals(true, board.findMember(anna)?.isExcluded)
 
     assertTrue(board.setExcluded("Анна", isExcluded = false))

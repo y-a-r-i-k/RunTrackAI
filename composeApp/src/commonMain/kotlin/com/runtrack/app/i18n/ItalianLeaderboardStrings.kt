@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object ItalianLeaderboardStrings : LeaderboardStrings {
     override val title = "Classifiche"
@@ -8,6 +8,7 @@ internal object ItalianLeaderboardStrings : LeaderboardStrings {
     override val streak = "Settimane di fila"
     override fun weeksInRow(count: Int) = "$count sett."
     override val allCities = "Tutte le città"
+    override val allDistricts = "Tutti i quartieri"
     override val inCity = "In città"
     override val outside = "Fuori città"
     override val everyone = "Tutti"
@@ -23,18 +24,13 @@ internal object ItalianLeaderboardStrings : LeaderboardStrings {
             "una corsa. Una settimana conta se ha almeno 2 corse."
     override val participate = "Partecipa alle classifiche"
     override val participateHint =
-        "Gli altri vedranno il tuo nickname, la città delle corse, la distanza, i tempi e le date dei record. In una " +
+        "Gli altri vedranno il tuo nickname, la città e il quartiere delle corse, la distanza, i tempi e le date dei record. In una " +
             "città piccola potrebbero riconoscerti. Se lo disattivi, sparisci subito dalle tabelle."
     override val nicknameNeeded = "Per partecipare serve un nickname. Si sceglie nella Community."
     override val chooseNickname = "Scegli un nickname"
     override val youAreExcluded = "Un moderatore ti ha tolto dalle classifiche"
-    override val gender = "Sesso"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Non indicato"
-        Gender.MALE -> "Uomo"
-        Gender.FEMALE -> "Donna"
-    }
-    override val genderHint = "Facoltativo. Se lo indichi, compari anche in «Uomini» o «Donne»."
+    override val genderHint =
+        "Il sesso del tuo profilo vale anche nelle classifiche: se partecipi, compari anche in «Uomini» o «Donne»."
     override fun reportQuestion(nickname: String) = "Segnalare $nickname?"
     override val reportHint = "Se il risultato sembra un errore o un viaggio in auto, un moderatore lo controllerà."
     override val reports = "Risultati segnalati"

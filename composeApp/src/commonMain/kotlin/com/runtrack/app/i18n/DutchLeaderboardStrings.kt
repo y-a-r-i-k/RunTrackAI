@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object DutchLeaderboardStrings : LeaderboardStrings {
     override val title = "Ranglijsten"
@@ -8,6 +8,7 @@ internal object DutchLeaderboardStrings : LeaderboardStrings {
     override val streak = "Weken op rij"
     override fun weeksInRow(count: Int) = "$count wk"
     override val allCities = "Alle steden"
+    override val allDistricts = "Alle wijken"
     override val inCity = "In de stad"
     override val outside = "Buiten de stad"
     override val everyone = "Iedereen"
@@ -23,18 +24,13 @@ internal object DutchLeaderboardStrings : LeaderboardStrings {
             "het beste stuk binnen een loop. Een week telt bij minstens 2 lopen."
     override val participate = "Meedoen aan ranglijsten"
     override val participateHint =
-        "Anderen zien je bijnaam, de stad van je lopen, afstand, tijden en de datums van je records. In een kleine " +
+        "Anderen zien je bijnaam, de stad en wijk van je lopen, afstand, tijden en de datums van je records. In een kleine " +
             "stad kunnen ze je daaraan herkennen. Zet je dit uit, dan verdwijn je meteen uit de tabellen."
     override val nicknameNeeded = "Om mee te doen heb je een bijnaam nodig. Die kies je in Community."
     override val chooseNickname = "Bijnaam kiezen"
     override val youAreExcluded = "Een moderator heeft je uit de ranglijsten gehaald"
-    override val gender = "Geslacht"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Niet ingevuld"
-        Gender.MALE -> "Man"
-        Gender.FEMALE -> "Vrouw"
-    }
-    override val genderHint = "Niet verplicht. Vul je het in, dan sta je ook bij ‘Mannen’ of ‘Vrouwen’."
+    override val genderHint =
+        "Het geslacht uit je profiel telt ook in de ranglijsten: doe je mee, dan sta je ook bij ‘Mannen’ of ‘Vrouwen’."
     override fun reportQuestion(nickname: String) = "$nickname melden?"
     override val reportHint = "Lijkt het resultaat op een fout of een autorit, dan controleert een moderator het."
     override val reports = "Gemelde resultaten"

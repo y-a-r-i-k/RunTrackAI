@@ -1,12 +1,14 @@
 package com.runtrack.server.repository
 
 import com.runtrack.domain.community.NicknameRules
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import com.runtrack.server.auth.UserId
 import com.runtrack.server.leaderboard.RankedRun
 import com.runtrack.server.place.CityCatalog
+import com.runtrack.server.place.DistrictCatalog
+import com.runtrack.server.place.RunPlace
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.sync.Mutex
@@ -16,7 +18,9 @@ import kotlinx.coroutines.sync.withLock
 class InMemoryLeaderboardRepository(
     private val workouts: WorkoutRepository,
     private val community: CommunityRepository,
+    private val bodies: BodyRepository,
     private val cities: CityCatalog = CityCatalog.bundled,
+    private val districts: DistrictCatalog = DistrictCatalog.bundled,
 ) : LeaderboardRepository {
     private val mutex = Mutex()
     private val runs = mutableListOf<OwnedRun>()
@@ -32,9 +36,9 @@ class InMemoryLeaderboardRepository(
 
     override suspend fun findRuns(query: RunQuery): Map<String, List<RankedRun>> = mutex.withLock {
         visibleRuns()
-            .filterKeys { query.gender == null || members[it]?.gender == query.gender }
+            .filterKeys { query.gender == null || bodies.find(it).gender == query.gender }
             .mapValues { (_, runs) ->
-                runs.filter { (query.place == null || it.place == query.place) && (query.dates == null || it.date in query.dates) }
+                runs.filter { (query.place == null || it.place.matches(query.place)) && (query.dates == null || it.date in query.dates) }
             }
             .filterValues { it.isNotEmpty() }
             .mapKeys { (user, _) -> nicknameOf(user) }
@@ -51,11 +55,18 @@ class InMemoryLeaderboardRepository(
             .mapNotNull { cities.find(it.key) }
     }
 
+    override suspend fun findActiveDistricts(cityId: Int): List<District> = mutex.withLock {
+        visibleRuns().values.flatten()
+            .mapNotNull { run -> run.place?.takeIf { it.cityId == cityId }?.districtId }
+            .distinct()
+            .mapNotNull(districts::find)
+    }
+
     override suspend fun findMember(user: UserId): LeaderboardMember? = mutex.withLock { members[user] }
 
-    override suspend fun saveMember(user: UserId, isParticipant: Boolean, gender: Gender?): Boolean = mutex.withLock {
+    override suspend fun saveMember(user: UserId, isParticipant: Boolean): Boolean = mutex.withLock {
         if (community.findRunner(user) == null) return@withLock false
-        members[user] = LeaderboardMember(isParticipant, gender, isExcluded = members[user]?.isExcluded ?: false)
+        members[user] = LeaderboardMember(isParticipant, isExcluded = members[user]?.isExcluded ?: false)
         true
     }
 
@@ -99,6 +110,10 @@ class InMemoryLeaderboardRepository(
         members.keys.firstOrNull { NicknameRules.key(nicknameOf(it)) == NicknameRules.key(nickname) }
 
     private suspend fun nicknameOf(user: UserId): String = checkNotNull(community.findRunner(user)).nickname
+
+    private fun RunPlace?.matches(wanted: RunPlace): Boolean =
+        this != null && cityId == wanted.cityId && isOutside == wanted.isOutside &&
+            (wanted.districtId == null || districtId == wanted.districtId)
 
     private class OwnedRun(val owner: UserId, val run: RankedRun, val createdAt: Instant)
 }
