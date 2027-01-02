@@ -1,6 +1,7 @@
 package com.runtrack.domain.leaderboard
 
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -38,6 +39,8 @@ data class LeaderboardFilter(
     val metric: LeaderboardMetric = LeaderboardMetric.WEEK_DISTANCE,
     /** null, если нужны все места сразу. */
     val city: City? = null,
+    /** null, если нужен город целиком. */
+    val district: District? = null,
     /** Пробежки не в самом городе, а рядом: лес, поле, трасса. У них своя таблица. */
     val isOutside: Boolean = false,
     /** null, если мужчины и женщины вместе. */
@@ -61,7 +64,12 @@ data class LeaderboardRow(
 
 /** [mine] приходит и тогда, когда до [top] бегуну далеко. */
 @Serializable
-data class Leaderboard(val top: List<LeaderboardRow>, val mine: LeaderboardRow? = null)
+data class Leaderboard(
+    val top: List<LeaderboardRow>,
+    val mine: LeaderboardRow? = null,
+    /** Районы выбранного города, где есть результаты. Пусто, если город небольшой или результатов ещё нет. */
+    val districts: List<District> = emptyList(),
+)
 
 /** Моё участие. */
 @Serializable

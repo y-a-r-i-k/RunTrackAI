@@ -39,6 +39,7 @@ class KtorLeaderboardGateway(baseUrl: String, httpClient: HttpClient) : Leaderbo
             parameter("today", today)
             parameter("city", filter.city?.id)
             parameter("outside", filter.city?.let { filter.isOutside })
+            parameter("district", filter.district?.id)
             parameter("gender", filter.gender?.name)
         }
     }

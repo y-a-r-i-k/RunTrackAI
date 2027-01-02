@@ -1,6 +1,7 @@
 package com.runtrack.server.place
 
 import com.runtrack.domain.model.GeoPoint
+import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -25,6 +26,25 @@ class CatalogPlaceFinderTest {
     fun districtBelongsToItsCity() {
         assertEquals("Moscow" to false, placeOf(55.664, 37.561))
         assertEquals("New York City" to false, placeOf(40.783, -73.966))
+    }
+
+    private fun districtOf(latitude: Double, longitude: Double): String? =
+        finder.find(GeoPoint(latitude, longitude))?.districtId?.let(DistrictCatalog.bundled::find)?.nameIn(Language.RUSSIAN)
+
+    @Test
+    fun bigCitiesHaveDistricts() {
+        assertEquals("Якиманка", districtOf(55.731, 37.603), "Парк Горького")
+        assertEquals("Сокольники", districtOf(55.800, 37.675), "парк Сокольники")
+        assertEquals("Петроградский район", districtOf(59.971, 30.243), "Крестовский остров")
+        assertEquals("Манхэттен", districtOf(40.782, -73.966), "Центральный парк")
+        assertNull(districtOf(56.63, 47.89), "Йошкар-Ола меньше миллиона")
+    }
+
+    /** Круг Москвы шире самой Москвы, но с настоящими границами соседний лес в неё не попадает. */
+    @Test
+    fun realBordersReplaceCircle() {
+        assertEquals("Moscow" to true, placeOf(55.815, 37.265), "за МКАД, в круге, но не в Москве")
+        assertEquals("Moscow" to false, placeOf(55.984, 37.190), "Зеленоград за кругом, но это Москва")
     }
 
     @Test

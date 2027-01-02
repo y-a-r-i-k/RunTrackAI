@@ -9,6 +9,7 @@ import com.runtrack.domain.leaderboard.LeaderboardRow
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
+import com.runtrack.i18n.Language
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.postJson
 import com.runtrack.server.putJson
@@ -89,6 +90,21 @@ class LeaderboardRoutesTest {
     }
 
     @Test
+    fun boardsByDistrict() = serverTest {
+        // Середина на 55,723: это Якиманка. У Бориса 55,773, Тверской район
+        val anna = runner("Анна").apply { saveRun() }
+        runner("Boris").saveRun(latitude = 55.80)
+
+        val moscow = anna.board("BEST_5K", "&city=$MOSCOW")
+        assertEquals(2, moscow.top.size)
+        assertEquals(setOf("Якиманка", "Тверской район"), moscow.districts.map { it.nameIn(Language.RUSSIAN) }.toSet())
+
+        val yakimanka = moscow.districts.first { it.nameIn(Language.RUSSIAN) == "Якиманка" }
+        assertEquals(listOf("Анна"), anna.board("BEST_5K", "&city=$MOSCOW&district=${yakimanka.id}").top.map { it.nickname })
+        assertEquals(emptyList(), anna.board("BEST_5K").districts, "без города районы не нужны")
+    }
+
+    @Test
     fun moderatorRemovesAndReturnsRunner() = serverTest(moderators = setOf("boss@example.com")) {
         val anna = runner("Анна").apply { saveRun() }
         val boris = runner("Boris")
@@ -116,7 +132,8 @@ class LeaderboardRoutesTest {
         val anna = signedInBrowser()
         listOf(
             "", "?metric=STREAK", "?metric=SPEED&today=2026-12-20", "?metric=STREAK&today=вчера", "?metric=STREAK&today=9999-01-01",
-            "?metric=STREAK&today=2026-12-20&city=Moscow", "?metric=STREAK&today=2026-12-20&gender=' OR 1=1 --",
+            "?metric=STREAK&today=2026-12-20&city=Moscow",
+            "?metric=STREAK&today=2026-12-20&city=$MOSCOW&district=Arbat", "?metric=STREAK&today=2026-12-20&gender=' OR 1=1 --",
         ).forEach { query ->
             val address = query.replace(" ", "%20").replace("'", "%27")
             assertEquals(HttpStatusCode.BadRequest, anna.get("/leaderboard$address").status, query)

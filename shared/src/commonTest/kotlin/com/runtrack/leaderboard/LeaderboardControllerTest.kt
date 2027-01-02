@@ -11,6 +11,7 @@ import com.runtrack.domain.leaderboard.LeaderboardRow
 import com.runtrack.domain.leaderboard.NewParticipation
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import com.runtrack.error.AppError
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +44,22 @@ class LeaderboardControllerTest {
 
         controller.chooseCity(null)
         assertEquals(LeaderboardFilter(LeaderboardMetric.BEST_5K), gateway.requested.last())
+    }
+
+    @Test
+    fun districtsBelongToChosenCity() = runTest {
+        gateway.board = gateway.board.copy(districts = listOf(center))
+        controller.chooseCity(kazan)
+        controller.changeFilter { it.copy(district = center) }
+        assertEquals(center, gateway.requested.last().district)
+
+        gateway.failure = AppError.NoConnection
+        controller.changeFilter { it.copy(metric = LeaderboardMetric.STREAK) }
+        assertEquals(listOf(center), state.districts, "кнопка не пропадает, пока таблицы нет")
+
+        controller.chooseCity(null)
+        assertNull(state.filter.district)
+        assertEquals(emptyList(), state.districts)
     }
 
     @Test
@@ -102,10 +119,11 @@ class LeaderboardControllerTest {
 
 private val today = LocalDate(2026, 12, 23)
 private val kazan = City(551487, "RU", "Kazan")
+private val center = District(1, "Center")
 
 private class FakeLeaderboardGateway : LeaderboardGateway {
     var profile = LeaderboardProfile("Anna")
-    val board = Leaderboard(listOf(LeaderboardRow(1, "Boris", 12_000)))
+    var board = Leaderboard(listOf(LeaderboardRow(1, "Boris", 12_000)))
     var moderation = LeaderboardModeration(listOf(ReportedRunner("Boris", 2)), emptyList())
     var failure: AppError? = null
     var beforeCitiesAnswer: () -> Unit = {}

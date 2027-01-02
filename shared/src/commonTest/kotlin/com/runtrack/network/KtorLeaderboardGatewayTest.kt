@@ -4,6 +4,7 @@ import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardMetric
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -30,12 +31,12 @@ class KtorLeaderboardGatewayTest {
     fun putsFilterIntoAddress() = runTest {
         val today = LocalDate(2026, 12, 23)
         gateway.load(LeaderboardFilter(), today)
-        gateway.load(LeaderboardFilter(LeaderboardMetric.BEST_5K, City(551487, "RU", "Kazan"), isOutside = true, Gender.FEMALE), today)
+        gateway.load(LeaderboardFilter(LeaderboardMetric.BEST_5K, City(551487, "RU", "Kazan"), District(7, "Center"), isOutside = true, Gender.FEMALE), today)
 
         assertEquals(
             listOf(
                 "GET /leaderboard?metric=WEEK_DISTANCE&today=2026-12-23",
-                "GET /leaderboard?metric=BEST_5K&today=2026-12-23&city=551487&outside=true&gender=FEMALE",
+                "GET /leaderboard?metric=BEST_5K&today=2026-12-23&city=551487&outside=true&district=7&gender=FEMALE",
             ),
             sent,
         )
