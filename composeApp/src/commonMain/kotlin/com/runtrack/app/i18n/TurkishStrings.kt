@@ -15,6 +15,7 @@ internal class TurkishStrings(override val unit: DistanceUnit) : Strings {
     override val community = TurkishCommunityStrings
     override val leaderboard = TurkishLeaderboardStrings
     override val analysis = TurkishAnalysisStrings
+    override val profile = TurkishProfileStrings
 
     override val languageLabel = "Dil"
     override val refresh = "Yenile"

@@ -1,7 +1,6 @@
 package com.runtrack.leaderboard
 
 import com.runtrack.diary.GatewayResult
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardMetric
@@ -59,10 +58,9 @@ class LeaderboardControllerTest {
     @Test
     fun joiningReloadsBoard() = runTest {
         controller.refresh()
-        controller.setParticipation(isParticipant = true, Gender.FEMALE)
+        controller.setParticipation(isParticipant = true)
 
         assertEquals(true, state.profile?.isParticipant)
-        assertEquals(Gender.FEMALE, state.profile?.gender)
         assertEquals(2, gateway.requested.size)
     }
 
@@ -116,7 +114,7 @@ private class FakeLeaderboardGateway : LeaderboardGateway {
     override suspend fun loadProfile() = answer(profile)
 
     override suspend fun saveParticipation(participation: NewParticipation): GatewayResult<LeaderboardProfile> {
-        profile = profile.copy(isParticipant = participation.isParticipant, gender = participation.gender)
+        profile = profile.copy(isParticipant = participation.isParticipant)
         return answer(profile)
     }
 

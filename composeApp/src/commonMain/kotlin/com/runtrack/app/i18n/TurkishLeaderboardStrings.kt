@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object TurkishLeaderboardStrings : LeaderboardStrings {
     override val title = "Sıralamalar"
@@ -28,13 +28,8 @@ internal object TurkishLeaderboardStrings : LeaderboardStrings {
     override val nicknameNeeded = "Katılmak için takma ad gerekir. Topluluk bölümünde seçilir."
     override val chooseNickname = "Takma ad seç"
     override val youAreExcluded = "Moderatör seni sıralamalardan çıkardı"
-    override val gender = "Cinsiyet"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Belirtilmedi"
-        Gender.MALE -> "Erkek"
-        Gender.FEMALE -> "Kadın"
-    }
-    override val genderHint = "Zorunlu değil. Belirtirsen “Erkekler” veya “Kadınlar” tablosunda da görünürsün."
+    override val genderHint =
+        "Profilindeki cinsiyet sıralamalarda da geçerlidir: katılıyorsan “Erkekler” veya “Kadınlar” tablosunda da görünürsün."
     override fun reportQuestion(nickname: String) = "$nickname şikayet edilsin mi?"
     override val reportHint = "Sonuç hataya veya araba yolculuğuna benziyorsa moderatör kontrol eder."
     override val reports = "Şikayet edilen sonuçlar"

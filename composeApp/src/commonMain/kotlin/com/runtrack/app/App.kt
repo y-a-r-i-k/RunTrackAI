@@ -41,11 +41,13 @@ import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorGoalGateway
 import com.runtrack.network.KtorLeaderboardGateway
+import com.runtrack.network.KtorProfileGateway
 import com.runtrack.network.KtorRouteGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWeekPlanGateway
 import com.runtrack.network.KtorWorkoutGateway
 import com.runtrack.network.onUnauthorized
+import com.runtrack.profile.ProfileController
 import com.runtrack.routes.RoutesController
 import com.runtrack.templates.TemplatesController
 import com.runtrack.week.WeekPlanController
@@ -87,8 +89,8 @@ fun App(serverUrl: String) {
 
     CompositionLocalProvider(LocalStrings provides remember(language, unit) { stringsFor(language, unit) }) {
         RunTrackTheme(appearance) {
-            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut, onClose ->
-                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut, onClose)
+            AppContent(state, auth, httpClient, serverUrl, language, changeLanguage) { account, onSignOut, profile, onClose ->
+                SettingsScreen(account, appearance, changeAppearance, changeUnit, changeLanguage, onSignOut, profile, onClose)
             }
         }
     }
@@ -102,7 +104,7 @@ private fun AppContent(
     serverUrl: String,
     language: Language,
     onLanguageChange: (Language) -> Unit,
-    settings: @Composable (Account, onSignOut: () -> Unit, onClose: (() -> Unit)?) -> Unit,
+    settings: @Composable (Account, onSignOut: () -> Unit, profile: @Composable () -> Unit, onClose: (() -> Unit)?) -> Unit,
 ) {
     // Запросы живут не дольше экрана: закрыли экран, и они отменились
     val scope = rememberCoroutineScope()
@@ -119,8 +121,8 @@ private fun AppContent(
         is AuthState.SignedIn -> {
             // Если вход истечёт, любой запрос отсюда вернёт пользователя на экран входа
             val client = remember(auth) { httpClient.onUnauthorized(auth::onSessionExpired) }
-            SignedInContent(serverUrl, client, language, current.account) { onClose ->
-                settings(current.account, { scope.launch { auth.signOut() } }, onClose)
+            SignedInContent(serverUrl, client, language, current.account) { profile, onClose ->
+                settings(current.account, { scope.launch { auth.signOut() } }, profile, onClose)
             }
             current.signOutError?.let { SignOutErrorDialog(it, onDismiss = auth::dismissSignOutError) }
         }
@@ -137,7 +139,7 @@ private fun SignedInContent(
     client: HttpClient,
     language: Language,
     account: Account,
-    settings: @Composable (onClose: (() -> Unit)?) -> Unit,
+    settings: @Composable (profile: @Composable () -> Unit, onClose: (() -> Unit)?) -> Unit,
 ) {
     // Контроллеры создаются один раз, а язык и единицы должны видеть всегда свежие
     val currentLanguage by rememberUpdatedState(language)
@@ -150,6 +152,8 @@ private fun SignedInContent(
     val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
     val goalsState by goals.state.collectAsState()
     val leaderboard = remember(client) { LeaderboardController(KtorLeaderboardGateway(serverUrl, client), today = ::today) }
+    val profile = remember(client) { ProfileController(KtorProfileGateway(serverUrl, client), language = { currentLanguage }) }
+    val profileState by profile.state.collectAsState()
     val analysis = remember(client) { AnalysisController(KtorAnalysisGateway(serverUrl, client)) }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
@@ -162,9 +166,14 @@ private fun SignedInContent(
     // Экран записи открывается поверх любого раздела, а «Назад» возвращает туда, откуда его открыли
     var isRecording by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val openSettings = {
+        sectionBeforeSettings = section
+        section = Section.SETTINGS
+    }
 
     LaunchedEffect(controller) { controller.refresh() }
     LaunchedEffect(goals) { goals.refresh() }
+    LaunchedEffect(profile) { profile.load() }
     LaunchedEffect(analysis) { analysis.check() }
     LaunchedEffect(weekPlan) { weekPlan.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
@@ -204,8 +213,7 @@ private fun SignedInContent(
         onSelect = {
             // Повторное нажатие на «Дневник» возвращает к списку
             if (it == section && !isRecording) openedWorkoutId = null
-            if (it == Section.SETTINGS && section != Section.SETTINGS) sectionBeforeSettings = section
-            section = it
+            if (it == Section.SETTINGS && section != Section.SETTINGS) openSettings() else section = it
             isRecording = false
         },
         onRecord = { isRecording = true },
@@ -251,7 +259,9 @@ private fun SignedInContent(
                     onDraftChange = controller::onDraftChange,
                     onSave = saveWorkout,
                     onDiscard = controller::discardDraft,
+                    onFillProfile = openSettings,
                 ),
+                profile = profileState.profile,
                 analysis = { workout ->
                     AnalysisCard(analysis, AnalysisSubject.OneWorkout(workout.id), state.workouts, strings.analysis.explainWorkout, scope)
                 },
@@ -266,6 +276,7 @@ private fun SignedInContent(
                 view = statisticsView,
                 onViewChange = { statisticsView = it },
                 goals = goalsState,
+                profile = profileState.profile,
                 goalActions = GoalActions(
                     onSave = { goal, onDone -> scope.launch { if (goals.save(goal)) onDone() } },
                     onRemove = { period, onDone -> scope.launch { if (goals.delete(period)) onDone() } },
@@ -300,7 +311,7 @@ private fun SignedInContent(
             )
             Section.ROUTES -> RoutesSection(routes, isWide)
             Section.COMMUNITY -> CommunitySection(community, isWide)
-            Section.SETTINGS -> settings(if (isWide) null else ({ section = sectionBeforeSettings }))
+            Section.SETTINGS -> settings({ ProfileCard(profile) }, if (isWide) null else ({ section = sectionBeforeSettings }))
         }
     }
 }

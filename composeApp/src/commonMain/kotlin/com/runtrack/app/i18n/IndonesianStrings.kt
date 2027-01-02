@@ -15,6 +15,7 @@ internal class IndonesianStrings(override val unit: DistanceUnit) : Strings {
     override val community = IndonesianCommunityStrings
     override val leaderboard = IndonesianLeaderboardStrings
     override val analysis = IndonesianAnalysisStrings
+    override val profile = IndonesianProfileStrings
 
     override val languageLabel = "Bahasa"
     override val refresh = "Muat ulang"

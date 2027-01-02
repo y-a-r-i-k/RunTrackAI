@@ -1,7 +1,6 @@
 package com.runtrack.server.repository
 
 import com.runtrack.domain.community.NicknameRules
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
 import com.runtrack.server.auth.UserId
@@ -21,6 +20,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.less
@@ -56,7 +56,6 @@ private object ImportedRunsTable : Table("imported_runs") {
 private object RunnersTable : Table("leaderboard_members") {
     val userId = uuid("user_id") references ProfilesTable.userId
     val isParticipant = bool("is_participant")
-    val gender = varchar("gender", 10).nullable()
 
     // Значение по умолчанию ставит база. Иначе повторное включение участия сняло бы решение модератора
     val isExcluded = bool("is_excluded").databaseGenerated()
@@ -113,7 +112,11 @@ class PostgresLeaderboardRepository(
         query.place?.let { place ->
             runs.andWhere { (ImportedRunsTable.cityId eq place.cityId) and (ImportedRunsTable.isOutside eq place.isOutside) }
         }
-        query.gender?.let { gender -> runs.andWhere { RunnersTable.gender eq gender.name } }
+        query.gender?.let { gender ->
+            runs.andWhere {
+                RunnersTable.userId inSubQuery BodiesTable.select(BodiesTable.userId).where { BodiesTable.gender eq gender.name }
+            }
+        }
         query.dates?.let { dates ->
             runs.andWhere { (ImportedRunsTable.date greaterEq dates.start) and (ImportedRunsTable.date lessEq dates.endInclusive) }
         }
@@ -132,17 +135,16 @@ class PostgresLeaderboardRepository(
 
     override suspend fun findMember(user: UserId): LeaderboardMember? = database.query {
         RunnersTable.selectAll().where { RunnersTable.userId eq user.value }.singleOrNull()?.let {
-            LeaderboardMember(it[RunnersTable.isParticipant], it[RunnersTable.gender]?.let(Gender::valueOf), it[RunnersTable.isExcluded])
+            LeaderboardMember(it[RunnersTable.isParticipant], it[RunnersTable.isExcluded])
         }
     }
 
-    override suspend fun saveMember(user: UserId, isParticipant: Boolean, gender: Gender?): Boolean = database.query {
+    override suspend fun saveMember(user: UserId, isParticipant: Boolean): Boolean = database.query {
         val hasNickname = ProfilesTable.select(ProfilesTable.userId).where { ProfilesTable.userId eq user.value }.any()
         if (hasNickname) {
             RunnersTable.upsert {
                 it[userId] = user.value
                 it[RunnersTable.isParticipant] = isParticipant
-                it[RunnersTable.gender] = gender?.name
             }
         }
         hasNickname

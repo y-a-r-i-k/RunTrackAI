@@ -1,6 +1,6 @@
 package com.runtrack.network
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardMetric
 import com.runtrack.domain.place.City

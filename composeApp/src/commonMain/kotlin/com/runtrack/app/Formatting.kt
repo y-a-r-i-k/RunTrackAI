@@ -32,6 +32,13 @@ internal fun Strings.repLength(meters: Int): String {
     return if (isWholeMiles) "${language.formatExactDistance(meters.toLong(), unit)} $distanceUnit" else "$meters ${this.meters}"
 }
 
+/** 9437 → «≈ 9 440». Шаги и калории это оценка, и единицы в ней обещали бы точность, которой нет. */
+internal fun formatEstimate(value: Long): String {
+    val rounded = ((value + 5) / 10 * 10).toString()
+    // Неразрывный пробел: число не должно разорваться на две строки
+    return "≈\u00A0" + rounded.reversed().chunked(3).joinToString("\u00A0").reversed()
+}
+
 /** 330 → «5:30», 5280 → «1:28:00». */
 internal fun formatDuration(totalSec: Int): String = formatDuration(totalSec.toLong())
 

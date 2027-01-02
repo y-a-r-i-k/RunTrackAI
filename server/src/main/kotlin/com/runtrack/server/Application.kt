@@ -18,6 +18,7 @@ import com.runtrack.server.leaderboard.RunRecorder
 import com.runtrack.server.leaderboard.leaderboardRoutes
 import com.runtrack.server.place.CatalogPlaceFinder
 import com.runtrack.server.place.PlaceFinder
+import com.runtrack.server.profile.profileRoutes
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
 import com.runtrack.server.routes.createRoutePlanner
@@ -105,6 +106,7 @@ fun Application.module(
             plannerRoutes(planner)
             analysisRoutes(analyst, storage.workouts)
             goalRoutes(storage.goals)
+            profileRoutes(storage.bodies)
             weekPlanRoutes(storage.weekPlans)
         }
     }

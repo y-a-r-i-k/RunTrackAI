@@ -43,6 +43,9 @@ import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.DiaryState
 import com.runtrack.domain.model.Workout
+import com.runtrack.domain.profile.BodyProfile
+import com.runtrack.domain.profile.kilocalories
+import com.runtrack.domain.profile.steps
 import com.runtrack.domain.statistics.FigureRef
 import com.runtrack.domain.statistics.StatisticsPeriod
 import com.runtrack.domain.statistics.TrainingStatistics
@@ -84,6 +87,8 @@ internal fun StatisticsScreen(
     onViewChange: (StatisticsView) -> Unit,
     goals: GoalsState,
     goalActions: GoalActions,
+    /** null, пока не загрузился. */
+    profile: BodyProfile?,
     /** Рейтинги приходят с сервера и загружаются отдельно от дневника, поэтому вкладка рисует себя сама. */
     leaderboard: LazyListScope.() -> Unit,
     /** ИИ-анализ одной из недель, в которые бегали. */
@@ -172,7 +177,7 @@ internal fun StatisticsScreen(
                     item { analysis(statistics.weeks.filter { it.totals.workoutCount > 0 }) }
                     item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
                 } else {
-                    item { Summary(statistics, isWide, onExplain = { openedFigure = it }) }
+                    item { Summary(statistics, profile, isWide, onExplain = { openedFigure = it }) }
                     item { Charts(statistics.weeks, isWide, selectedWeek, { selectedWeek = it }, onExplain = { openedFigure = it }) }
                 }
                 item { Text(strings.tapNumberHint, style = MaterialTheme.typography.bodySmall) }
@@ -197,15 +202,16 @@ private fun PeriodFilter(selected: StatisticsPeriod, onChange: (StatisticsPeriod
 private class Figure(
     val label: String,
     val value: String,
-    val ref: FigureRef,
+    /** null у оценки: точного расчёта за ней нет. */
+    val ref: FigureRef?,
     val trend: String? = null,
     /** null, когда сравнивать не с чем: тогда и объяснять нечего. */
     val trendRef: FigureRef? = null,
 )
 
-/** Четыре главных числа: в ряд на широком экране, два на два на узком. */
+/** Главные числа периода. Шаги и калории есть, только если в личном кабинете указано, из чего их считать. */
 @Composable
-private fun Summary(statistics: TrainingStatistics, isWide: Boolean, onExplain: (FigureRef) -> Unit) {
+private fun Summary(statistics: TrainingStatistics, profile: BodyProfile?, isWide: Boolean, onExplain: (FigureRef) -> Unit) {
     val totals = statistics.totals
     val trend = statistics.trend
     val figures = listOfNotNull(
@@ -228,9 +234,13 @@ private fun Summary(statistics: TrainingStatistics, isWide: Boolean, onExplain: 
         Figure(strings.time, strings.formatHours(totals.durationSec), FigureRef.Duration()),
         // Расчёт общий со временем: там перечислены все тренировки периода
         Figure(strings.workouts, totals.workoutCount.toString(), FigureRef.Duration()),
+        profile?.let { body -> totals.workouts.sumOrNull { it.steps(body) } }?.let { Figure(strings.profile.steps, formatEstimate(it), ref = null) },
+        profile?.let { body -> totals.workouts.sumOrNull { it.kilocalories(body) } }?.let {
+            Figure("${strings.profile.calories}, ${strings.profile.kilocalories}", formatEstimate(it), ref = null)
+        },
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        figures.chunked(if (isWide) 4 else 2).forEach { row ->
+        figures.chunked(if (!isWide) 2 else if (figures.size > 4) 3 else 4).forEach { row ->
             // IntrinsicSize.Min и fillMaxHeight вместе дают карточкам в ряду одинаковую высоту
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { FigureCard(it, Modifier.weight(1f).fillMaxHeight(), onExplain) }
@@ -239,12 +249,17 @@ private fun Summary(statistics: TrainingStatistics, isWide: Boolean, onExplain: 
     }
 }
 
+/** null, если числа нет хотя бы у одной тренировки. Long: сумма многих может не поместиться в Int. */
+private fun List<Workout>.sumOrNull(value: (Workout) -> Int?): Long? = fold(0L as Long?) { sum, workout ->
+    value(workout)?.let { sum?.plus(it) }
+}
+
 @Composable
 private fun FigureCard(figure: Figure, modifier: Modifier, onExplain: (FigureRef) -> Unit) {
     Card(modifier) {
         Column(Modifier.padding(16.dp)) {
             Text(figure.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ExplainableText(figure.value, style = MaterialTheme.typography.headlineSmall) { onExplain(figure.ref) }
+            ExplainableText(figure.value, style = MaterialTheme.typography.headlineSmall, onClick = figure.ref?.let { { onExplain(it) } })
             figure.trend?.let { trend ->
                 ExplainableText(trend, style = MaterialTheme.typography.bodyMedium, onClick = figure.trendRef?.let { { onExplain(it) } })
             }

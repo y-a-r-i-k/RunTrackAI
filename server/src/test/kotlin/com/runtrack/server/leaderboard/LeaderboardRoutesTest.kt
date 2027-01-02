@@ -1,7 +1,6 @@
 package com.runtrack.server.leaderboard
 
 import com.runtrack.domain.gpx.GpxImportResult
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardModeration
 import com.runtrack.domain.leaderboard.LeaderboardProfile
@@ -56,8 +55,8 @@ class LeaderboardRoutesTest {
         anna.saveRun()
         assertEquals(Leaderboard(emptyList()), anna.board("WEEK_DISTANCE"))
 
-        anna.participate(gender = "FEMALE")
-        assertEquals(LeaderboardProfile("Анна", isParticipant = true, gender = Gender.FEMALE), anna.read("/profile"))
+        anna.participate()
+        assertEquals(LeaderboardProfile("Анна", isParticipant = true), anna.read("/profile"))
         assertEquals(listOf("Анна"), anna.board("WEEK_DISTANCE").top.map { it.nickname })
     }
 
@@ -127,11 +126,11 @@ class LeaderboardRoutesTest {
     private suspend fun ApplicationTestBuilder.runner(nickname: String, gender: String? = null): HttpClient =
         signedInBrowser("user${nickname.hashCode()}@example.com").also {
             it.putJson("/community/profile", """{"nickname":"$nickname"}""")
-            assertEquals(HttpStatusCode.OK, it.participate(gender).status)
+            assertEquals(HttpStatusCode.OK, it.participate().status)
+            if (gender != null) it.putJson("/profile", """{"gender":"$gender"}""")
         }
 
-    private suspend fun HttpClient.participate(gender: String? = null) =
-        putJson("/leaderboard/profile", """{"isParticipant":true,"gender":${gender?.let { "\"$it\"" }}}""")
+    private suspend fun HttpClient.participate() = putJson("/leaderboard/profile", """{"isParticipant":true}""")
 
     /** Весь путь бегуна: файл, проверка итогов, сохранение. Приложение может прислать и другие числа. */
     private suspend fun HttpClient.saveRun(
