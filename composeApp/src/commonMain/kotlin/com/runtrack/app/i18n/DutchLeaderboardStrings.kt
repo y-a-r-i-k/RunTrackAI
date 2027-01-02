@@ -8,6 +8,7 @@ internal object DutchLeaderboardStrings : LeaderboardStrings {
     override val streak = "Weken op rij"
     override fun weeksInRow(count: Int) = "$count wk"
     override val allCities = "Alle steden"
+    override val allDistricts = "Alle wijken"
     override val inCity = "In de stad"
     override val outside = "Buiten de stad"
     override val everyone = "Iedereen"
@@ -23,7 +24,7 @@ internal object DutchLeaderboardStrings : LeaderboardStrings {
             "het beste stuk binnen een loop. Een week telt bij minstens 2 lopen."
     override val participate = "Meedoen aan ranglijsten"
     override val participateHint =
-        "Anderen zien je bijnaam, de stad van je lopen, afstand, tijden en de datums van je records. In een kleine " +
+        "Anderen zien je bijnaam, de stad en wijk van je lopen, afstand, tijden en de datums van je records. In een kleine " +
             "stad kunnen ze je daaraan herkennen. Zet je dit uit, dan verdwijn je meteen uit de tabellen."
     override val nicknameNeeded = "Om mee te doen heb je een bijnaam nodig. Die kies je in Community."
     override val chooseNickname = "Bijnaam kiezen"

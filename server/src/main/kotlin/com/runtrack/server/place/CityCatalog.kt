@@ -72,7 +72,7 @@ private fun readCities(lines: Sequence<String>): List<CityRow> {
 }
 
 /** «ru=Казань;de=Kasan». */
-private fun readNames(text: String): Map<Language, String> =
+internal fun readNames(text: String): Map<Language, String> =
     text.split(';').filter { it.isNotEmpty() }.associate { pair ->
         val (code, name) = pair.split('=')
         checkNotNull(Language.fromCode(code)) { "Неизвестный язык $code" } to name

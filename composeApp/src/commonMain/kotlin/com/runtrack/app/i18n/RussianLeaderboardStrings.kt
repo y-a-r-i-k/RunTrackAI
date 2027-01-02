@@ -8,6 +8,7 @@ internal object RussianLeaderboardStrings : LeaderboardStrings {
     override val streak = "Недели подряд"
     override fun weeksInRow(count: Int) = "$count нед."
     override val allCities = "Все города"
+    override val allDistricts = "Все районы"
     override val inCity = "В городе"
     override val outside = "За городом"
     override val everyone = "Все"
@@ -23,7 +24,7 @@ internal object RussianLeaderboardStrings : LeaderboardStrings {
             "пробежки. Неделя засчитывается, если в ней хотя бы 2 пробежки."
     override val participate = "Участвовать в рейтингах"
     override val participateHint =
-        "Другие увидят ваш ник, город пробежек, дистанцию, время и даты рекордов. В небольшом городе по ним вас могут " +
+        "Другие увидят ваш ник, город и район пробежек, дистанцию, время и даты рекордов. В небольшом городе по ним вас могут " +
             "узнать. Если выключить, вы сразу исчезнете из таблиц."
     override val nicknameNeeded = "Чтобы участвовать, нужен ник. Его выбирают в «Сообществе»."
     override val chooseNickname = "Выбрать ник"

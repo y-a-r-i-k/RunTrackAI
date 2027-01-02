@@ -4,9 +4,11 @@ import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import com.runtrack.server.auth.UserId
 import com.runtrack.server.leaderboard.RankedRun
 import com.runtrack.server.place.CityCatalog
+import com.runtrack.server.place.DistrictCatalog
 import com.runtrack.server.place.RunPlace
 import java.time.ZoneOffset
 import kotlin.time.Clock
@@ -46,6 +48,7 @@ private object ImportedRunsTable : Table("imported_runs") {
     val distanceMeters = integer("distance_meters")
     val cityId = integer("city_id").nullable()
     val isOutside = bool("is_outside")
+    val districtId = integer("district_id").nullable()
     val best5kSec = integer("best_5k_sec").nullable()
     val best10kSec = integer("best_10k_sec").nullable()
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
@@ -74,6 +77,7 @@ private object RunnerReportsTable : Table("leaderboard_reports") {
 class PostgresLeaderboardRepository(
     private val database: AppDatabase,
     private val cities: CityCatalog = CityCatalog.bundled,
+    private val districts: DistrictCatalog = DistrictCatalog.bundled,
 ) : LeaderboardRepository {
 
     private val membersWithNicknames = RunnersTable.innerJoin(ProfilesTable, { userId }, { userId })
@@ -101,6 +105,7 @@ class PostgresLeaderboardRepository(
                 it[distanceMeters] = run.distanceMeters
                 it[cityId] = run.place?.cityId
                 it[isOutside] = run.place?.isOutside ?: false
+                it[districtId] = run.place?.districtId
                 it[best5kSec] = run.best5kSec
                 it[best10kSec] = run.best10kSec
             }
@@ -112,6 +117,7 @@ class PostgresLeaderboardRepository(
             .select(ImportedRunsTable.columns + ProfilesTable.nickname)
         query.place?.let { place ->
             runs.andWhere { (ImportedRunsTable.cityId eq place.cityId) and (ImportedRunsTable.isOutside eq place.isOutside) }
+            place.districtId?.let { district -> runs.andWhere { ImportedRunsTable.districtId eq district } }
         }
         query.gender?.let { gender -> runs.andWhere { RunnersTable.gender eq gender.name } }
         query.dates?.let { dates ->
@@ -128,6 +134,13 @@ class PostgresLeaderboardRepository(
             .orderBy(runCount to SortOrder.DESC, ImportedRunsTable.cityId to SortOrder.ASC)
             .limit(limit)
             .mapNotNull { row -> row[ImportedRunsTable.cityId]?.let(cities::find) }
+    }
+
+    override suspend fun findActiveDistricts(cityId: Int): List<District> = database.query {
+        visibleRuns.select(ImportedRunsTable.districtId)
+            .where { ImportedRunsTable.cityId eq cityId }
+            .withDistinct()
+            .mapNotNull { row -> row[ImportedRunsTable.districtId]?.let(districts::find) }
     }
 
     override suspend fun findMember(user: UserId): LeaderboardMember? = database.query {
@@ -200,7 +213,7 @@ class PostgresLeaderboardRepository(
         endedAt = this[ImportedRunsTable.endedAt].toInstant().toKotlinInstant(),
         date = this[ImportedRunsTable.date],
         distanceMeters = this[ImportedRunsTable.distanceMeters],
-        place = this[ImportedRunsTable.cityId]?.let { RunPlace(it, this[ImportedRunsTable.isOutside]) },
+        place = this[ImportedRunsTable.cityId]?.let { RunPlace(it, this[ImportedRunsTable.isOutside], this[ImportedRunsTable.districtId]) },
         best5kSec = this[ImportedRunsTable.best5kSec],
         best10kSec = this[ImportedRunsTable.best10kSec],
     )

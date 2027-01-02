@@ -7,11 +7,15 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** Где прошла пробежка. [isOutside]: не в самом городе, а рядом с ним, например в лесу. */
-data class RunPlace(val cityId: Int, val isOutside: Boolean)
+data class RunPlace(
+    val cityId: Int,
+    val isOutside: Boolean,
+    /** null, если границ районов этого города у нас нет. */
+    val districtId: Int? = null,
+)
 
 /**
- * Порт: по точке называет место. Сейчас ответ даёт наш список городов, а когда понадобятся районы,
- * появится вторая реализация с настоящими границами. Остальной код при этом не изменится.
+ * Порт: по точке называет место. Откуда берутся города и границы, остальной код не знает.
  */
 fun interface PlaceFinder {
     /** null, если поблизости нет ни одного города. */
@@ -35,10 +39,14 @@ private const val METERS_PER_DEGREE = 111_000.0
 private const val MAX_OUTSIDE_METERS = 100_000.0
 
 /**
- * Границ городов в списке нет, есть центр и число жителей. Поэтому считаем город кругом: чем больше жителей,
- * тем шире круг. У границы возможна ошибка, зато координаты пробежки никуда не отправляются.
+ * У самых больших городов есть настоящие границы районов. Для остальных известны только центр и число жителей,
+ * поэтому считаем город кругом: чем больше жителей, тем шире круг. У границы такого города возможна ошибка,
+ * зато координаты пробежки никуда не отправляются.
  */
-class CatalogPlaceFinder(cities: CityCatalog = CityCatalog.bundled) : PlaceFinder {
+class CatalogPlaceFinder(
+    cities: CityCatalog = CityCatalog.bundled,
+    private val districts: DistrictCatalog = DistrictCatalog.bundled,
+) : PlaceFinder {
 
     private class Circle(val cityId: Int, val center: GeoPoint, val radius: Double)
 
@@ -64,11 +72,14 @@ class CatalogPlaceFinder(cities: CityCatalog = CityCatalog.bundled) : PlaceFinde
             distanceBetween(position, circle.center) <= depth
     }
 
-    override fun find(point: GeoPoint): RunPlace? {
+    override fun find(point: GeoPoint): RunPlace? = districts.find(point) ?: findByCircle(point)
+
+    private fun findByCircle(point: GeoPoint): RunPlace? {
         // 30 тысяч расстояний считаются за миллисекунды, поэтому искать хитрее незачем
         val distances = circles.map { it to distanceBetween(it.center, point) }
         // Химки внутри круга Москвы, но к центру Химок точка ближе в долях радиуса. Значит, это Химки
-        distances.filter { (circle, distance) -> distance <= circle.radius }
+        // Городу с настоящими границами круг не нужен: раз точка не попала в его районы, она не в городе
+        distances.filter { (circle, distance) -> distance <= circle.radius && circle.cityId !in districts.cityIds }
             .minByOrNull { (circle, distance) -> distance / circle.radius }
             ?.let { (circle, _) -> return RunPlace(circle.cityId, isOutside = false) }
         // Вне городов место называем по ближайшему краю: лес у посёлка это его окрестности, а не мегаполиса

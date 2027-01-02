@@ -8,6 +8,7 @@ internal object PolishLeaderboardStrings : LeaderboardStrings {
     override val streak = "Tygodnie z rzędu"
     override fun weeksInRow(count: Int) = "$count tyg."
     override val allCities = "Wszystkie miasta"
+    override val allDistricts = "Wszystkie dzielnice"
     override val inCity = "W mieście"
     override val outside = "Poza miastem"
     override val everyone = "Wszyscy"
@@ -23,7 +24,7 @@ internal object PolishLeaderboardStrings : LeaderboardStrings {
             "biegu. Tydzień się liczy, jeśli są w nim co najmniej 2 biegi."
     override val participate = "Udział w rankingach"
     override val participateHint =
-        "Inni zobaczą twój nick, miasto biegów, dystans, czasy i daty rekordów. W małym mieście ktoś może cię po tym " +
+        "Inni zobaczą twój nick, miasto i dzielnicę biegów, dystans, czasy i daty rekordów. W małym mieście ktoś może cię po tym " +
             "rozpoznać. Po wyłączeniu od razu znikniesz z tabel."
     override val nicknameNeeded = "Aby wziąć udział, potrzebujesz nicku. Wybiera się go w Społeczności."
     override val chooseNickname = "Wybierz nick"
