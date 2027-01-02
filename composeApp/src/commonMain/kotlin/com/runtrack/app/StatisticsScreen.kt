@@ -86,6 +86,8 @@ internal fun StatisticsScreen(
     goalActions: GoalActions,
     /** Рейтинги приходят с сервера и загружаются отдельно от дневника, поэтому вкладка рисует себя сама. */
     leaderboard: LazyListScope.() -> Unit,
+    /** ИИ-анализ одной из недель, в которые бегали. */
+    analysis: @Composable (List<WeekStatistics>) -> Unit,
     onOpenWorkout: (Workout) -> Unit,
     onRefresh: () -> Unit,
     onExport: () -> Unit,
@@ -167,6 +169,7 @@ internal fun StatisticsScreen(
                 if (!state.isBusy && state.error == null) item { Text(strings.noWorkoutsInPeriod) }
             } else {
                 if (view == StatisticsView.WEEKS) {
+                    item { analysis(statistics.weeks.filter { it.totals.workoutCount > 0 }) }
                     item { WeekTable(statistics.weeks, onExplain = { openedFigure = it }) }
                 } else {
                     item { Summary(statistics, isWide, onExplain = { openedFigure = it }) }

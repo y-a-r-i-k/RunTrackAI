@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLocale
+import com.runtrack.analysis.AnalysisController
+import com.runtrack.analysis.AnalysisSubject
 import com.runtrack.app.community.CommunitySection
 import com.runtrack.app.export.rememberExport
 import com.runtrack.app.i18n.LocalStrings
@@ -34,6 +36,7 @@ import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
 import com.runtrack.integration.SourceImportController
 import com.runtrack.leaderboard.LeaderboardController
+import com.runtrack.network.KtorAnalysisGateway
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorGoalGateway
@@ -147,6 +150,7 @@ private fun SignedInContent(
     val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
     val goalsState by goals.state.collectAsState()
     val leaderboard = remember(client) { LeaderboardController(KtorLeaderboardGateway(serverUrl, client), today = ::today) }
+    val analysis = remember(client) { AnalysisController(KtorAnalysisGateway(serverUrl, client)) }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     val weekPlan = remember(client) { WeekPlanController(KtorWeekPlanGateway(serverUrl, client), today = ::today) }
@@ -161,6 +165,7 @@ private fun SignedInContent(
 
     LaunchedEffect(controller) { controller.refresh() }
     LaunchedEffect(goals) { goals.refresh() }
+    LaunchedEffect(analysis) { analysis.check() }
     LaunchedEffect(weekPlan) { weekPlan.refresh() }
     // Готовые шаблоны переводит сервер, поэтому при смене языка запрашиваем их заново
     LaunchedEffect(templates, language) { templates.onLanguageChange() }
@@ -247,6 +252,9 @@ private fun SignedInContent(
                     onSave = saveWorkout,
                     onDiscard = controller::discardDraft,
                 ),
+                analysis = { workout ->
+                    AnalysisCard(analysis, AnalysisSubject.OneWorkout(workout.id), state.workouts, strings.analysis.explainWorkout, scope)
+                },
             )
             // Отдельный запрос не нужен: статистика считается из тех же тренировок, что и в дневнике
             Section.STATISTICS -> StatisticsScreen(
@@ -268,6 +276,7 @@ private fun SignedInContent(
                     isOpen = statisticsView == StatisticsView.LEADERBOARD,
                     onChooseNickname = { section = Section.COMMUNITY },
                 ),
+                analysis = { weeks -> WeekAnalysisCard(analysis, weeks, state.workouts, scope) },
                 onOpenWorkout = {
                     openedWorkoutId = it.id
                     section = Section.DIARY

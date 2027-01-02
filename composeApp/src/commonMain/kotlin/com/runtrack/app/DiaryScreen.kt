@@ -69,6 +69,8 @@ internal fun DiaryScreen(
     onRefresh: () -> Unit,
     onExport: () -> Unit,
     actions: WorkoutActions,
+    /** ИИ-анализ под открытой тренировкой. */
+    analysis: @Composable (Workout) -> Unit,
 ) {
     // Создаём здесь, а не в списке: после возврата из тренировки прокрутка останется на месте
     val listState = rememberLazyListState()
@@ -81,7 +83,7 @@ internal fun DiaryScreen(
             // Без заголовка: тип и дата крупно написаны в самой карточке
             topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(onClose) }) },
         ) { innerPadding ->
-            WorkoutDetails(opened, state, actions, Modifier.padding(innerPadding), showError = true)
+            WorkoutDetails(opened, state, actions, analysis, Modifier.padding(innerPadding), showError = true)
         }
         return
     }
@@ -113,7 +115,7 @@ internal fun DiaryScreen(
             val shown = opened ?: state.workouts.firstOrNull()
             Row(Modifier.padding(innerPadding)) {
                 WorkoutList(state, listState, selectedId = shown?.id, onOpen, Modifier.width(340.dp))
-                if (shown != null) WorkoutDetails(shown, state, actions, Modifier.weight(1f), showError = false)
+                if (shown != null) WorkoutDetails(shown, state, actions, analysis, Modifier.weight(1f), showError = false)
             }
         } else {
             WorkoutList(state, listState, selectedId = null, onOpen, Modifier.padding(innerPadding))
@@ -180,7 +182,14 @@ private fun WorkoutRow(workout: Workout, isSelected: Boolean, onClick: () -> Uni
 }
 
 @Composable
-private fun WorkoutDetails(workout: Workout, state: DiaryState, actions: WorkoutActions, modifier: Modifier, showError: Boolean) {
+private fun WorkoutDetails(
+    workout: Workout,
+    state: DiaryState,
+    actions: WorkoutActions,
+    analysis: @Composable (Workout) -> Unit,
+    modifier: Modifier,
+    showError: Boolean,
+) {
     val form = state.draft?.takeIf { it.isSaved && it.source.id == workout.id }
 
     // У другой тренировки своя прокрутка и своё окно удаления
@@ -194,6 +203,7 @@ private fun WorkoutDetails(workout: Workout, state: DiaryState, actions: Workout
                 DraftCard(form, state.isBusy, actions.onDraftChange, actions.onSave, actions.onDiscard)
             } else {
                 WorkoutCard(workout, state.isBusy, onEdit = { actions.onEdit(workout) }, onDelete = { actions.onDelete(workout) })
+                analysis(workout)
             }
         }
     }

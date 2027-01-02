@@ -14,6 +14,7 @@ internal class PortugueseStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.PORTUGUESE
     override val community = PortugueseCommunityStrings
     override val leaderboard = PortugueseLeaderboardStrings
+    override val analysis = PortugueseAnalysisStrings
 
     override val languageLabel = "Idioma"
     override val refresh = "Atualizar"

@@ -14,6 +14,7 @@ internal class RussianStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.RUSSIAN
     override val community = RussianCommunityStrings
     override val leaderboard = RussianLeaderboardStrings
+    override val analysis = RussianAnalysisStrings
 
     override val languageLabel = "Язык"
     override val refresh = "Обновить"
