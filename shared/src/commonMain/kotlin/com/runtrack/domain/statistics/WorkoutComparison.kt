@@ -29,14 +29,7 @@ data class WorkoutComparison(
 
     /** Всегда по темпу на километр: вывод не должен меняться от того, в чём показаны числа. */
     val speed: Change
-        get() {
-            val difference = paceDifferenceSec(DistanceUnit.KILOMETERS)
-            return when {
-                abs(difference) * 100 <= before.runningPaceSec(DistanceUnit.KILOMETERS) * PACE_TOLERANCE_PERCENT -> Change.SAME
-                difference < 0 -> Change.BETTER
-                else -> Change.WORSE
-            }
-        }
+        get() = paceChange(before.runningPaceSec(DistanceUnit.KILOMETERS), now.runningPaceSec(DistanceUnit.KILOMETERS))
 
     /** null, если самочувствие не указано хотя бы в одной из двух тренировок: угадывать его нельзя. */
     val feeling: Change?
@@ -49,6 +42,13 @@ data class WorkoutComparison(
                 else -> Change.SAME
             }
         }
+}
+
+/** Быстрее или медленнее. Меньше секунд на километр значит быстрее. */
+internal fun paceChange(beforeSec: Long, nowSec: Long): Change = when {
+    abs(nowSec - beforeSec) * 100 <= beforeSec * PACE_TOLERANCE_PERCENT -> Change.SAME
+    nowSec < beforeSec -> Change.BETTER
+    else -> Change.WORSE
 }
 
 /** Время самого бега. У серий без отдыха: по нему видно, стали ли быстрее отрезки. */

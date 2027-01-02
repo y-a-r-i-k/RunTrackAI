@@ -89,7 +89,7 @@ fun trainingStatistics(
     return TrainingStatistics(weeks, totals, previous, trend(previous, totals))
 }
 
-private fun trend(previous: Totals, current: Totals): Trend {
+internal fun trend(previous: Totals, current: Totals): Trend {
     val before = previous.paceSec
     val now = current.paceSec
     return Trend(
