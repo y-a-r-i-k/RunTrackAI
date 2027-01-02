@@ -138,6 +138,16 @@ sealed interface AppError {
     @Serializable @SerialName("ai_unavailable")
     data object AiUnavailable : AppError
 
+    // ИИ-анализ
+
+    /** На сервере не включён ИИ. */
+    @Serializable @SerialName("analysis_not_configured")
+    data object AnalysisNotConfigured : AppError
+
+    /** Модель назвала числа, которых не было в данных, или ответила не по форме. Такой ответ не показываем. */
+    @Serializable @SerialName("analysis_unreliable")
+    data object AnalysisUnreliable : AppError
+
     // Результат по плану. example это подсказка с числами из самого плана
 
     @Serializable @SerialName("plan_distance_needed")

@@ -54,6 +54,8 @@ internal fun Strings.describe(error: AppError): String = when (error) {
     AppError.TimeAndPaceDiffer -> timeAndPaceDiffer
     AppError.AiNotUnderstood -> aiNotUnderstood
     AppError.AiUnavailable -> aiUnavailable
+    AppError.AnalysisNotConfigured -> analysis.notConfigured
+    AppError.AnalysisUnreliable -> analysis.unreliable
 
     is AppError.PlanDistanceNeeded -> "$planDistanceNeeded. ${phraseExample(error.example)}"
     is AppError.PlanTimeNeeded -> "$planTimeNeeded. ${phraseExample(error.example)}"

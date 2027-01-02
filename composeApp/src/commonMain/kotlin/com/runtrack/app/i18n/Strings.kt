@@ -26,6 +26,9 @@ internal interface Strings : ErrorStrings {
     /** Вкладка «Рейтинги». */
     val leaderboard: LeaderboardStrings
 
+    /** ИИ-анализ тренировки и недели. */
+    val analysis: AnalysisStrings
+
     // Общие кнопки
     val languageLabel: String
     val refresh: String

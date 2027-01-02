@@ -7,17 +7,6 @@ import com.runtrack.domain.model.Segment
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,26 +15,11 @@ import org.slf4j.LoggerFactory
 
 /**
  * Адаптер порта WorkoutParser к Ollama. Лежит в server, чтобы ядро не знало про HTTP и LLM.
- * Это заготовка: промпт и модель будем подбирать в марте.
+ * Это заготовка: промпт ещё предстоит подобрать.
  */
-class OllamaWorkoutParser(
-    private val baseUrl: String,
-    private val model: String,
-    engine: HttpClientEngine = CIO.create(),
-) : WorkoutParser {
+class OllamaWorkoutParser internal constructor(private val ollama: OllamaClient) : WorkoutParser {
 
     private val log = LoggerFactory.getLogger(OllamaWorkoutParser::class.java)
-
-    // Ollama присылает и служебные поля, они нам не нужны
-    private val json = Json { ignoreUnknownKeys = true }
-
-    private val client = HttpClient(engine) {
-        // Ответ с кодом ошибки (например, модель не скачана) превращается в исключение
-        expectSuccess = true
-        install(ContentNegotiation) { json(json) }
-        // Первый запрос долгий: Ollama загружает модель в память
-        install(HttpTimeout) { requestTimeoutMillis = 60_000 }
-    }
 
     // Язык модели не называем: она определяет его сама
     override suspend fun parse(text: String, language: Language): ParseResult =
@@ -65,35 +39,9 @@ class OllamaWorkoutParser(
         }
 
     private suspend fun askModel(text: String): ModelReply {
-        val response = client.post("$baseUrl/api/chat") {
-            contentType(ContentType.Application.Json)
-            setBody(
-                ChatRequest(
-                    model = model,
-                    messages = listOf(ChatMessage("system", SYSTEM_PROMPT), ChatMessage("user", text)),
-                    format = replySchema,
-                    stream = false,
-                ),
-            )
-        }.body<ChatResponse>()
-        return json.decodeFromString(response.message.content)
+        val content = ollama.ask(listOf(ChatMessage("system", SYSTEM_PROMPT), ChatMessage("user", text)), replySchema)
+        return ollama.decode(content, ModelReply.serializer())
     }
-
-    @Serializable
-    private data class ChatRequest(
-        val model: String,
-        val messages: List<ChatMessage>,
-        val format: JsonObject,
-        // Без значения по умолчанию: такие поля kotlinx.serialization не пишет в JSON,
-        // а Ollama без stream = false пришлёт ответ по кусочкам
-        val stream: Boolean,
-    )
-
-    @Serializable
-    private data class ChatMessage(val role: String, val content: String)
-
-    @Serializable
-    private data class ChatResponse(val message: ChatMessage)
 
     /** То, что просим у модели. Итоговых сумм здесь нет намеренно: их считает код. */
     @Serializable
@@ -113,7 +61,6 @@ timeSecMin и timeSecMax - время одного отрезка в секун�
 feeling: самочувствие от 1 до 5 или null, если о нём не сказано.
 """
 
-        // JSON Schema: Ollama не даст модели ответить в другом формате
         val replySchema: JsonObject = Json.decodeFromString(
             """
             {

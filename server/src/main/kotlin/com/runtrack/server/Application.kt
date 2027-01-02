@@ -1,9 +1,12 @@
 package com.runtrack.server
 
 import com.runtrack.domain.ai.WorkoutParser
+import com.runtrack.domain.analysis.TrainingAnalyst
 import com.runtrack.domain.gpx.TrackFormat
 import com.runtrack.domain.route.RoutePlanner
+import com.runtrack.server.ai.createTrainingAnalyst
 import com.runtrack.server.ai.createWorkoutParser
+import com.runtrack.server.analysis.analysisRoutes
 import com.runtrack.server.auth.AuthService
 import com.runtrack.server.auth.authRoutes
 import com.runtrack.server.auth.configureAuth
@@ -44,9 +47,13 @@ fun main() {
 
     val planner = createRoutePlanner(System.getenv())
     val moderators = moderatorEmails(System.getenv())
+    val analyst = createTrainingAnalyst(System.getenv())
 
     embeddedServer(Netty, port = port) {
-        module(parser, storage, webOrigin, importFormats = importFormats, moderators = moderators, planner = planner)
+        module(
+            parser, storage, webOrigin,
+            importFormats = importFormats, moderators = moderators, planner = planner, analyst = analyst,
+        )
     }.start(wait = true)
 }
 
@@ -64,6 +71,8 @@ fun Application.module(
     /** null, если ключа нет: остальное приложение должно работать и без маршрутов. */
     planner: RoutePlanner? = null,
     places: PlaceFinder = CatalogPlaceFinder(),
+    /** null, если ИИ не включён: кнопок анализа тогда просто нет. */
+    analyst: TrainingAnalyst? = null,
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
@@ -94,6 +103,7 @@ fun Application.module(
             workoutRoutes(parser, storage.workouts, importFormats, RunRecorder(storage.leaderboard, places))
             templateRoutes(storage.templates)
             plannerRoutes(planner)
+            analysisRoutes(analyst, storage.workouts)
             goalRoutes(storage.goals)
             weekPlanRoutes(storage.weekPlans)
         }
