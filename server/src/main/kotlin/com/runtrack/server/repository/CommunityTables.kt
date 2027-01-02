@@ -31,6 +31,9 @@ internal object PostsTable : Table("community_posts") {
     val cityId = integer("city_id").nullable()
     val groupId = (long("group_id") references GroupsTable.id).nullable()
 
+    // Заполнен только у сообщений чата. У них, в отличие от тем, нет заголовка
+    val chatCityId = integer("chat_city_id").nullable()
+
     override val primaryKey = PrimaryKey(id)
 }
 

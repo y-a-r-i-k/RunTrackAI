@@ -32,6 +32,7 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.routing.routing
+import io.ktor.server.sse.SSE
 
 // Единственное место, где выбираются конкретные реализации. Остальной код видит только интерфейсы.
 fun main() {
@@ -69,6 +70,8 @@ fun Application.module(
     install(CORS) {
         allowOrigins { it == webOrigin }
         allowHeader(HttpHeaders.ContentType)
+        // Его добавляет Ktor-клиент, когда подключается к чату
+        allowHeader(HttpHeaders.CacheControl)
         // GET и POST разрешены и так, а изменение и удаление нужно разрешить явно
         allowMethod(HttpMethod.Put)
         allowMethod(HttpMethod.Delete)
@@ -76,6 +79,7 @@ fun Application.module(
         allowCredentials = true
     }
     install(ContentNegotiation) { json() }
+    install(SSE)
     configureErrorHandling()
     configureSecurityHeaders()
     configureAuth(authService)

@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.rate.limit)
     implementation(libs.ktor.server.body.limit)
+    // Живой чат: сервер сам сообщает открытому приложению о новых сообщениях
+    implementation(libs.ktor.server.sse)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.logback.classic)
 

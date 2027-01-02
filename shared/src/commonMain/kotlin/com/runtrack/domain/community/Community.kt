@@ -36,8 +36,13 @@ data class Topic(
     val group: GroupName? = null,
 )
 
+/** Комментарий к теме или сообщение в чате города: для читателя это одно и то же. */
 @Serializable
 data class Comment(val id: Long, val text: String, val author: String, val createdAt: Instant)
+
+/** Чат города в списке чатов. Отдельно чаты не создают: он есть у каждого города, где кто-то написал. */
+@Serializable
+data class CityChat(val city: City, val last: Comment)
 
 /** Часть длинного списка. [hasMore] говорит, есть ли записи старше последней из [items]. */
 @Serializable
@@ -59,6 +64,7 @@ data class NewTopic(val title: String, val text: String, val cityId: Int? = null
     }
 }
 
+/** Тело запроса на новый комментарий или сообщение чата. */
 @Serializable
 data class NewComment(val text: String) {
     init {
@@ -83,11 +89,11 @@ enum class ReportReason { SPAM, INSULT, DANGER, OTHER }
 @Serializable
 data class NewReport(val reason: ReportReason)
 
-/** Тема или комментарий, на которые пожаловались. Кто жаловался, не показываем даже модератору. */
+/** Тема, комментарий или сообщение чата, на которые пожаловались. Кто жаловался, не показываем даже модератору. */
 @Serializable
 data class ReportedPost(
     val id: Long,
-    /** null, если это комментарий. */
+    /** null, если это комментарий или сообщение чата. */
     val title: String?,
     val text: String,
     val author: String,

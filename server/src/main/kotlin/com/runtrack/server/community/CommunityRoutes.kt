@@ -32,9 +32,9 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import kotlin.time.Duration.Companion.minutes
 
-private const val PAGE_SIZE = 30
+internal const val PAGE_SIZE = 30
 private const val MAX_REPORTED = 100
-private const val MAX_CITIES = 20
+internal const val MAX_CITIES = 20
 internal val WRITE_LIMIT = RateLimitName("community")
 
 /** Не больше 10 тем, комментариев и жалоб в минуту от одного человека: спам-программе этого мало, живому хватит. */
@@ -42,6 +42,11 @@ fun RateLimitConfig.limitCommunityWriting() {
     register(WRITE_LIMIT) {
         rateLimiter(limit = 10, refillPeriod = 1.minutes)
         // По человеку, а не по адресу: за одним Wi-Fi могут сидеть несколько бегунов
+        requestKey { call -> call.userId() }
+    }
+    // В чате пишут короче и чаще, чем на форуме
+    register(CHAT_LIMIT) {
+        rateLimiter(limit = 30, refillPeriod = 1.minutes)
         requestKey { call -> call.userId() }
     }
 }
@@ -60,10 +65,12 @@ fun Route.communityRoutes(
     moderators: Set<String>,
     cities: CityCatalog = CityCatalog.bundled,
 ) {
+    val signals = ChatSignals()
     route("/community") {
         profileRoutes(repository, moderators, cities)
         readingRoutes(repository, cities)
         rateLimit(WRITE_LIMIT) { writingRoutes(repository, cities) }
+        chatRoutes(repository, cities, signals)
         blockRoutes(repository)
         followRoutes(repository)
         groupRoutes(repository, groups, moderators)
@@ -71,10 +78,14 @@ fun Route.communityRoutes(
 
         delete("/posts/{id}") {
             val id = call.pathId()
+            // Узнаём до удаления: потом спросить будет не о чем
+            val chatCity = repository.findChatCity(id)
             // Своё удаляем, чужое скрывает модератор, а в группе и её основатель. Остальным отвечаем так же, как о несуществующем
             val isDone = repository.deleteOwn(call.userId(), id) ||
                 repository.hideInOwnGroup(call.userId(), id) ||
                 (call.isModerator(moderators) && repository.hide(id))
+            // Запись должна исчезнуть и у тех, у кого чат сейчас открыт
+            if (isDone && chatCity != null) signals.markChanged(chatCity)
             call.respondDone(isDone, AppError.PostNotFound)
         }
     }
@@ -224,7 +235,7 @@ internal suspend fun ApplicationCall.mayWrite(repository: CommunityRepository): 
 /** Город можно и не указывать, но указанный должен быть в списке. */
 private fun CityCatalog.knows(cityId: Int?): Boolean = cityId == null || find(cityId) != null
 
-private suspend fun ApplicationCall.respondUnknownCity() =
+internal suspend fun ApplicationCall.respondUnknownCity() =
     respond(HttpStatusCode.UnprocessableEntity, ErrorResponse(AppError.CityNotFound))
 
 private fun ApplicationCall.topicFilter(): TopicFilter {
@@ -245,7 +256,7 @@ internal fun ApplicationCall.nickname(): String =
     parameters["nickname"]?.takeIf(NicknameRules::isValid) ?: throw BadRequestException("Неверный ник")
 
 /** null, если нужна первая страница. */
-private fun ApplicationCall.pageStart(): Long? =
+internal fun ApplicationCall.pageStart(): Long? =
     request.queryParameters["before"]?.let { it.toLongOrNull() ?: throw BadRequestException("Неверный before") }
 
 internal suspend fun ApplicationCall.respondDone(isDone: Boolean, otherwise: AppError) =
