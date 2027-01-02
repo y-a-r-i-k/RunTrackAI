@@ -29,7 +29,7 @@ class OllamaWorkoutParserTest {
             )
         }
 
-        val result = OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 28-29", Language.RUSSIAN)
+        val result = OllamaWorkoutParser(OllamaClient("http://ollama", "test", engine)).parse("6x200 по 28-29", Language.RUSSIAN)
 
         assertEquals(1200, assertIs<ParseResult.Success>(result).workout.distanceMeters)
     }
@@ -43,20 +43,20 @@ class OllamaWorkoutParserTest {
             )
         }
 
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("бегал", Language.RUSSIAN))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser(OllamaClient("http://ollama", "test", engine)).parse("бегал", Language.RUSSIAN))
     }
 
     @Test
     fun returnsFailureWhenOllamaAnswersWithError() = runBlocking<Unit> {
         val engine = MockEngine { respond("model not found", HttpStatusCode.NotFound) }
 
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://ollama", "test", engine).parse("6x200 по 29", Language.RUSSIAN))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser(OllamaClient("http://ollama", "test", engine)).parse("6x200 по 29", Language.RUSSIAN))
     }
 
     @Test
     fun returnsFailureWhenOllamaIsDown() = runBlocking<Unit> {
         // Порт 1 никто не слушает, поэтому соединение сразу отклоняется
-        assertIs<ParseResult.Failure>(OllamaWorkoutParser("http://localhost:1", "test").parse("6x200 по 29", Language.RUSSIAN))
+        assertIs<ParseResult.Failure>(OllamaWorkoutParser(OllamaClient("http://localhost:1", "test")).parse("6x200 по 29", Language.RUSSIAN))
     }
 
     /** Ollama кладёт JSON модели внутрь ответа строкой, поэтому кавычки экранированы. */
