@@ -15,6 +15,7 @@ internal class UkrainianStrings(override val unit: DistanceUnit) : Strings {
     override val community = UkrainianCommunityStrings
     override val leaderboard = UkrainianLeaderboardStrings
     override val analysis = UkrainianAnalysisStrings
+    override val profile = UkrainianProfileStrings
 
     override val languageLabel = "Мова"
     override val refresh = "Оновити"

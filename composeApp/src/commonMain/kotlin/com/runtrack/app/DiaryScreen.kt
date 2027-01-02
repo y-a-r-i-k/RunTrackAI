@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +42,9 @@ import com.runtrack.diary.DiaryState
 import com.runtrack.diary.WorkoutForm
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.paceSec
+import com.runtrack.domain.profile.BodyProfile
+import com.runtrack.domain.profile.kilocalories
+import com.runtrack.domain.profile.steps
 import com.runtrack.i18n.formatDate
 import com.runtrack.i18n.formatRoundedDistance
 
@@ -51,6 +55,7 @@ internal class WorkoutActions(
     val onDraftChange: (WorkoutForm) -> Unit,
     val onSave: () -> Unit,
     val onDiscard: () -> Unit,
+    val onFillProfile: () -> Unit,
 )
 
 /**
@@ -69,6 +74,8 @@ internal fun DiaryScreen(
     onRefresh: () -> Unit,
     onExport: () -> Unit,
     actions: WorkoutActions,
+    /** null, пока не загрузился: тогда шагов и калорий просто не видно. */
+    profile: BodyProfile?,
     /** ИИ-анализ под открытой тренировкой. */
     analysis: @Composable (Workout) -> Unit,
 ) {
@@ -83,7 +90,7 @@ internal fun DiaryScreen(
             // Без заголовка: тип и дата крупно написаны в самой карточке
             topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(onClose) }) },
         ) { innerPadding ->
-            WorkoutDetails(opened, state, actions, analysis, Modifier.padding(innerPadding), showError = true)
+            WorkoutDetails(opened, state, actions, profile, analysis, Modifier.padding(innerPadding), showError = true)
         }
         return
     }
@@ -115,7 +122,7 @@ internal fun DiaryScreen(
             val shown = opened ?: state.workouts.firstOrNull()
             Row(Modifier.padding(innerPadding)) {
                 WorkoutList(state, listState, selectedId = shown?.id, onOpen, Modifier.width(340.dp))
-                if (shown != null) WorkoutDetails(shown, state, actions, analysis, Modifier.weight(1f), showError = false)
+                if (shown != null) WorkoutDetails(shown, state, actions, profile, analysis, Modifier.weight(1f), showError = false)
             }
         } else {
             WorkoutList(state, listState, selectedId = null, onOpen, Modifier.padding(innerPadding))
@@ -186,6 +193,7 @@ private fun WorkoutDetails(
     workout: Workout,
     state: DiaryState,
     actions: WorkoutActions,
+    profile: BodyProfile?,
     analysis: @Composable (Workout) -> Unit,
     modifier: Modifier,
     showError: Boolean,
@@ -202,7 +210,7 @@ private fun WorkoutDetails(
             if (form != null) {
                 DraftCard(form, state.isBusy, actions.onDraftChange, actions.onSave, actions.onDiscard)
             } else {
-                WorkoutCard(workout, state.isBusy, onEdit = { actions.onEdit(workout) }, onDelete = { actions.onDelete(workout) })
+                WorkoutCard(workout, state.isBusy, profile, actions)
                 analysis(workout)
             }
         }
@@ -210,8 +218,10 @@ private fun WorkoutDetails(
 }
 
 @Composable
-private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun WorkoutCard(workout: Workout, isBusy: Boolean, profile: BodyProfile?, actions: WorkoutActions) {
     var askBeforeDelete by remember { mutableStateOf(false) }
+    val steps = profile?.let(workout::steps)
+    val kilocalories = profile?.let(workout::kilocalories)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -223,12 +233,17 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
                 Metric(strings.distanceLabel(), strings.language.formatRoundedDistance(workout.distanceMeters.toLong(), strings.unit))
                 Metric(strings.time, formatDuration(workout.durationSec))
                 Metric(strings.paceLabel(), formatPace(workout.paceSec(strings.unit)))
+                if (steps != null) Metric(strings.profile.steps, formatEstimate(steps.toLong()))
+                if (kilocalories != null) Metric("${strings.profile.calories}, ${strings.profile.kilocalories}", formatEstimate(kilocalories.toLong()))
+            }
+            if (profile != null && steps == null && kilocalories == null) {
+                TextButton(onClick = actions.onFillProfile) { Text(strings.profile.fillIn) }
             }
             workout.segments.forEach { Text(strings.describe(it)) }
             PlanComparisonView(workout)
             workout.feeling?.let { Text(strings.feelingLine(it)) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, enabled = !isBusy) { Text(strings.edit) }
+                OutlinedButton(onClick = { actions.onEdit(workout) }, enabled = !isBusy) { Text(strings.edit) }
                 OutlinedButton(onClick = { askBeforeDelete = true }, enabled = !isBusy) { Text(strings.delete) }
             }
         }
@@ -238,7 +253,7 @@ private fun WorkoutCard(workout: Workout, isBusy: Boolean, onEdit: () -> Unit, o
             title = strings.deleteWorkoutQuestion,
             text = "${strings.workoutType(workout.type)}, ${strings.language.formatDate(workout.date)}. ${strings.workoutCannotBeRestored}",
             confirm = strings.delete,
-            onConfirm = { askBeforeDelete = false; onDelete() },
+            onConfirm = { askBeforeDelete = false; actions.onDelete(workout) },
             onDismiss = { askBeforeDelete = false },
         )
     }

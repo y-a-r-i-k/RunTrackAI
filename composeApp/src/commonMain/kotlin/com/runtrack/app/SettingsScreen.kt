@@ -62,6 +62,8 @@ internal fun SettingsScreen(
     onUnitChange: (DistanceUnit) -> Unit,
     onLanguageChange: (Language) -> Unit,
     onSignOut: () -> Unit,
+    /** Личный кабинет. Хранится на сервере, а не на устройстве, поэтому карточка живёт отдельно от остальных. */
+    profile: @Composable () -> Unit,
     /** null на широком экране: там возвращает меню слева. */
     onClose: (() -> Unit)?,
 ) {
@@ -71,6 +73,7 @@ internal fun SettingsScreen(
             Modifier.padding(innerPadding).readableWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            profile()
             SettingsCard(strings.theme) {
                 Choice(ThemeMode.entries, appearance.theme, { strings.themeTitle(it) }) { onAppearanceChange(appearance.copy(theme = it)) }
             }
@@ -92,7 +95,7 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -102,7 +105,7 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
 }
 
 @Composable
-private fun <T> Choice(options: List<T>, selected: T, title: @Composable (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> Choice(options: List<T>, selected: T, title: @Composable (T) -> String, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             FilterChip(selected = option == selected, onClick = { onSelect(option) }, label = { Text(title(option)) })

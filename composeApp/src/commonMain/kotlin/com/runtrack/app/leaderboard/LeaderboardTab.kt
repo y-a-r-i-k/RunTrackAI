@@ -46,7 +46,6 @@ import com.runtrack.app.formatDuration
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.app.recordTitle
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardMetric
@@ -55,6 +54,7 @@ import com.runtrack.domain.leaderboard.LeaderboardProfile
 import com.runtrack.domain.leaderboard.LeaderboardRow
 import com.runtrack.domain.place.City
 import com.runtrack.domain.place.District
+import com.runtrack.domain.profile.Gender
 import com.runtrack.i18n.formatDate
 import com.runtrack.leaderboard.LeaderboardController
 import com.runtrack.leaderboard.LeaderboardState
@@ -88,8 +88,8 @@ internal fun rememberLeaderboardTab(
         // Таблица выше, чем условия участия: сначала интересно посмотреть, а потом решать
         state.profile?.let { profile ->
             item {
-                ParticipationCard(profile, state.isBusy, onChooseNickname) { isParticipant, gender ->
-                    scope.launch { controller.setParticipation(isParticipant, gender) }
+                ParticipationCard(profile, state.isBusy, onChooseNickname) { isParticipant ->
+                    scope.launch { controller.setParticipation(isParticipant) }
                 }
             }
         }
@@ -271,7 +271,7 @@ private fun ParticipationCard(
     profile: LeaderboardProfile,
     isBusy: Boolean,
     onChooseNickname: () -> Unit,
-    onChange: (isParticipant: Boolean, gender: Gender?) -> Unit,
+    onChange: (isParticipant: Boolean) -> Unit,
 ) {
     val words = strings.leaderboard
     Card(Modifier.fillMaxWidth()) {
@@ -283,7 +283,7 @@ private fun ParticipationCard(
             }
             Row(
                 // Переключается вся строка: попасть в неё пальцем легче, а программа для незрячих прочитает её целиком
-                Modifier.fillMaxWidth().toggleable(profile.isParticipant, enabled = !isBusy, role = Role.Switch) { onChange(it, profile.gender) },
+                Modifier.fillMaxWidth().toggleable(profile.isParticipant, enabled = !isBusy, role = Role.Switch, onValueChange = onChange),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -291,16 +291,8 @@ private fun ParticipationCard(
                 Switch(profile.isParticipant, onCheckedChange = null)
             }
             Text(words.participateHint, style = MaterialTheme.typography.bodySmall)
+            Text(words.genderHint, style = MaterialTheme.typography.bodySmall)
             if (profile.isExcluded) Text(words.youAreExcluded, color = MaterialTheme.colorScheme.error)
-            if (profile.isParticipant) {
-                Text(words.gender, style = MaterialTheme.typography.titleSmall)
-                ChipRow {
-                    (listOf(null) + Gender.entries).forEach { gender ->
-                        Chip(words.genderTitle(gender), gender == profile.gender, isBusy) { onChange(true, gender) }
-                    }
-                }
-                Text(words.genderHint, style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }

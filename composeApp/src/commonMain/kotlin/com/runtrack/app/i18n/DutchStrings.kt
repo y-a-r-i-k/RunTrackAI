@@ -15,6 +15,7 @@ internal class DutchStrings(override val unit: DistanceUnit) : Strings {
     override val community = DutchCommunityStrings
     override val leaderboard = DutchLeaderboardStrings
     override val analysis = DutchAnalysisStrings
+    override val profile = DutchProfileStrings
 
     override val languageLabel = "Taal"
     override val refresh = "Vernieuwen"

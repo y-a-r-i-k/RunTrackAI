@@ -2,7 +2,6 @@ package com.runtrack.leaderboard
 
 import com.runtrack.community.CityPicker
 import com.runtrack.diary.GatewayResult
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.Leaderboard
 import com.runtrack.domain.leaderboard.LeaderboardFilter
 import com.runtrack.domain.leaderboard.LeaderboardModeration
@@ -53,8 +52,8 @@ class LeaderboardController(private val gateway: LeaderboardGateway, private val
         loadBoard()
     }
 
-    suspend fun setParticipation(isParticipant: Boolean, gender: Gender?) = whenIdle {
-        gateway.saveParticipation(NewParticipation(isParticipant, gender)).onSuccess { profile ->
+    suspend fun setParticipation(isParticipant: Boolean) = whenIdle {
+        gateway.saveParticipation(NewParticipation(isParticipant)).onSuccess { profile ->
             _state.update { it.copy(profile = profile) }
             loadBoard()
         }

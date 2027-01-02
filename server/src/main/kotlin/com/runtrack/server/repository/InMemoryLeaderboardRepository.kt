@@ -1,7 +1,6 @@
 package com.runtrack.server.repository
 
 import com.runtrack.domain.community.NicknameRules
-import com.runtrack.domain.leaderboard.Gender
 import com.runtrack.domain.leaderboard.ReportedRunner
 import com.runtrack.domain.place.City
 import com.runtrack.domain.place.District
@@ -19,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 class InMemoryLeaderboardRepository(
     private val workouts: WorkoutRepository,
     private val community: CommunityRepository,
+    private val bodies: BodyRepository,
     private val cities: CityCatalog = CityCatalog.bundled,
     private val districts: DistrictCatalog = DistrictCatalog.bundled,
 ) : LeaderboardRepository {
@@ -36,7 +36,7 @@ class InMemoryLeaderboardRepository(
 
     override suspend fun findRuns(query: RunQuery): Map<String, List<RankedRun>> = mutex.withLock {
         visibleRuns()
-            .filterKeys { query.gender == null || members[it]?.gender == query.gender }
+            .filterKeys { query.gender == null || bodies.find(it).gender == query.gender }
             .mapValues { (_, runs) ->
                 runs.filter { (query.place == null || it.place.matches(query.place)) && (query.dates == null || it.date in query.dates) }
             }
@@ -64,9 +64,9 @@ class InMemoryLeaderboardRepository(
 
     override suspend fun findMember(user: UserId): LeaderboardMember? = mutex.withLock { members[user] }
 
-    override suspend fun saveMember(user: UserId, isParticipant: Boolean, gender: Gender?): Boolean = mutex.withLock {
+    override suspend fun saveMember(user: UserId, isParticipant: Boolean): Boolean = mutex.withLock {
         if (community.findRunner(user) == null) return@withLock false
-        members[user] = LeaderboardMember(isParticipant, gender, isExcluded = members[user]?.isExcluded ?: false)
+        members[user] = LeaderboardMember(isParticipant, isExcluded = members[user]?.isExcluded ?: false)
         true
     }
 

@@ -2,6 +2,7 @@ package com.runtrack.domain.leaderboard
 
 import com.runtrack.domain.place.City
 import com.runtrack.domain.place.District
+import com.runtrack.domain.profile.Gender
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -30,9 +31,6 @@ enum class LeaderboardMetric {
         const val MIN_RUNS_A_WEEK = 2
     }
 }
-
-@Serializable
-enum class Gender { MALE, FEMALE }
 
 /** Чьи результаты показать. */
 data class LeaderboardFilter(
@@ -77,8 +75,6 @@ data class LeaderboardProfile(
     /** Выбирают в «Сообществе». Без него участвовать нельзя: другим нечего показать. */
     val nickname: String? = null,
     val isParticipant: Boolean = false,
-    /** Указывать не обязательно. Без него бегун есть только в общей таблице. */
-    val gender: Gender? = null,
     /** Модератор убрал из рейтингов. */
     val isExcluded: Boolean = false,
     val isModerator: Boolean = false,
@@ -87,7 +83,7 @@ data class LeaderboardProfile(
 )
 
 @Serializable
-data class NewParticipation(val isParticipant: Boolean, val gender: Gender? = null)
+data class NewParticipation(val isParticipant: Boolean)
 
 @Serializable
 data class ReportedRunner(val nickname: String, val reportCount: Int)

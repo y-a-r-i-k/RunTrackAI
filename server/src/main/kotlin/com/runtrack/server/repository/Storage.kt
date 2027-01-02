@@ -13,10 +13,12 @@ class Storage(
     val goals: GoalRepository,
     val weekPlans: WeekPlanRepository,
     val leaderboard: LeaderboardRepository,
+    val bodies: BodyRepository,
 )
 
 fun inMemoryStorage(community: InMemoryCommunityRepository = InMemoryCommunityRepository()): Storage {
     val workouts = InMemoryWorkoutRepository()
+    val bodies = InMemoryBodyRepository()
     return Storage(
         workouts = workouts,
         accounts = InMemoryAccountRepository(),
@@ -26,7 +28,8 @@ fun inMemoryStorage(community: InMemoryCommunityRepository = InMemoryCommunityRe
         templates = InMemoryTemplateRepository(),
         goals = InMemoryGoalRepository(),
         weekPlans = InMemoryWeekPlanRepository(),
-        leaderboard = InMemoryLeaderboardRepository(workouts, community),
+        leaderboard = InMemoryLeaderboardRepository(workouts, community, bodies),
+        bodies = bodies,
     )
 }
 
@@ -54,5 +57,6 @@ fun createStorage(env: Map<String, String>): Storage {
         goals = PostgresGoalRepository(database),
         weekPlans = PostgresWeekPlanRepository(database),
         leaderboard = PostgresLeaderboardRepository(database),
+        bodies = PostgresBodyRepository(database),
     )
 }

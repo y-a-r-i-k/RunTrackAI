@@ -1,6 +1,6 @@
 package com.runtrack.app.i18n
 
-import com.runtrack.domain.leaderboard.Gender
+import com.runtrack.domain.profile.Gender
 
 internal object EnglishLeaderboardStrings : LeaderboardStrings {
     override val title = "Leaderboards"
@@ -29,13 +29,8 @@ internal object EnglishLeaderboardStrings : LeaderboardStrings {
     override val nicknameNeeded = "You need a nickname to take part. Choose it in Community."
     override val chooseNickname = "Choose a nickname"
     override val youAreExcluded = "A moderator removed you from the leaderboards"
-    override val gender = "Gender"
-    override fun genderTitle(gender: Gender?) = when (gender) {
-        null -> "Not set"
-        Gender.MALE -> "Male"
-        Gender.FEMALE -> "Female"
-    }
-    override val genderHint = "Optional. If you set it, you also appear under Men or Women."
+    override val genderHint =
+        "The gender in your profile also counts in leaderboards: if you take part, you also appear under Men or Women."
     override fun reportQuestion(nickname: String) = "Report $nickname?"
     override val reportHint = "If the result looks like an error or a car ride, a moderator will check it."
     override val reports = "Reported results"
