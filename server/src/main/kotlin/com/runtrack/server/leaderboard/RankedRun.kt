@@ -20,7 +20,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Пробежка, как её увидел сервер в файле. Координат нет: для рейтинга хватает города. */
+/** Пробежка, как её увидел сервер в файле. Координат нет: для рейтинга хватает города и района. */
 data class RankedRun(
     /** Он же id тренировки в дневнике. */
     val id: String,

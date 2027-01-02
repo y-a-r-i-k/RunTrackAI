@@ -62,6 +62,10 @@ class PostgresLeaderboardRepositoryTest : PostgresTest() {
 }
 
 private val kazan = RunPlace(cityId = 551487, isOutside = false)
+
+/** Вахитовский и Советский районы Казани. */
+private val center = kazan.copy(districtId = 2133462)
+private val soviet = kazan.copy(districtId = 2133467)
 private val today = LocalDate(2026, 12, 20)
 
 private fun run(id: String, place: RunPlace? = kazan, date: LocalDate = today) = RankedRun(
@@ -127,6 +131,19 @@ private suspend fun checkRuns(storage: Storage, anna: UserId, boris: UserId) {
     assertEquals(setOf("Анна"), board.findRuns(RunQuery(gender = Gender.FEMALE)).keys)
     assertEquals(emptySet(), board.findRuns(RunQuery(gender = Gender.MALE)).keys, "пол Бориса неизвестен")
     assertEquals(listOf(kazan.cityId), board.findActiveCities(limit = 5).map { it.id })
+
+    assertEquals(emptyList(), board.findActiveDistricts(kazan.cityId), "у этих пробежек района нет")
+
+    board.saveRun(anna, run("center", center))
+    board.saveRun(boris, run("soviet", soviet))
+    storage.workouts.save(anna, workout("center"))
+    storage.workouts.save(boris, workout("soviet"))
+    assertEquals(listOf(run("center", center)), board.findRuns(RunQuery(center))["Анна"])
+    assertEquals(setOf("Анна"), board.findRuns(RunQuery(center)).keys)
+    assertEquals(setOf("city", "center"), board.runIds("Анна", RunQuery(kazan)), "город включает свои районы")
+    assertEquals(setOf(center.districtId, soviet.districtId), board.findActiveDistricts(kazan.cityId).map { it.id }.toSet())
+    assertEquals(emptyList(), board.findActiveDistricts(cityId = 524901))
+    storage.workouts.delete(anna, "center")
 
     storage.workouts.delete(anna, "city")
     assertEquals(setOf("forest", "nowhere"), board.runIds("Анна"))

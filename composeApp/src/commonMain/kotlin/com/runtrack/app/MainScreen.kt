@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -28,11 +29,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 
@@ -71,12 +78,34 @@ internal fun MainScreen(
     onRecord: () -> Unit,
     content: @Composable (isWide: Boolean) -> Unit,
 ) {
+    val storage = rememberSettingsStorage()
+    var chosenMenuWidth by remember { mutableStateOf(storage.loadMenuWidth()) }
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints {
             if (maxWidth >= wideScreen) {
+                val window = maxWidth
+                val menuWidth = fitMenuWidth(chosenMenuWidth, window)
                 Row {
-                    SideMenu(selected, onSelect, onRecord)
-                    VerticalDivider()
+                    // Край меню немного заходит на соседний экран, поэтому меню лежит выше него
+                    Box(Modifier.zIndex(1f)) {
+                        Row {
+                            SideMenu(menuWidth, selected, onSelect, onRecord)
+                            VerticalDivider()
+                        }
+                        // Когда менять ширину некуда, курсор со стрелками только обманывал бы
+                        if (maxMenuWidth(window) > minMenuWidth) {
+                            MenuEdge(
+                                onStart = { chosenMenuWidth = menuWidth },
+                                // Здесь не ограничиваем: если увести курсор за предел и вернуть, край снова окажется под ним
+                                onDrag = { chosenMenuWidth += it },
+                                onStop = {
+                                    chosenMenuWidth = fitMenuWidth(chosenMenuWidth, window)
+                                    storage.saveMenuWidth(chosenMenuWidth)
+                                },
+                                modifier = Modifier.align(Alignment.CenterEnd).offset(x = 6.dp),
+                            )
+                        }
+                    }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = 1200.dp)) { content(true) }
                     }
@@ -95,10 +124,10 @@ internal fun MainScreen(
 }
 
 @Composable
-private fun SideMenu(selected: Section?, onSelect: (Section) -> Unit, onRecord: () -> Unit) {
+private fun SideMenu(width: Dp, selected: Section?, onSelect: (Section) -> Unit, onRecord: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
-            Modifier.fillMaxHeight().safeDrawingPadding().width(256.dp).padding(12.dp),
+            Modifier.fillMaxHeight().safeDrawingPadding().width(width).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("RunTrack AI", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)

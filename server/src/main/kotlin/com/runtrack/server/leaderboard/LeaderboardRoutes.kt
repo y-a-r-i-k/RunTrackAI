@@ -50,7 +50,8 @@ fun Route.leaderboardRoutes(
                 dates = if (metric == LeaderboardMetric.WEEK_DISTANCE) weekOf(today) else null,
             )
             val myNickname = community.findRunner(call.userId())?.nickname
-            call.respond(leaderboard(metric, repository.findRuns(query), today, myNickname))
+            val board = leaderboard(metric, repository.findRuns(query), today, myNickname)
+            call.respond(board.copy(districts = query.place?.let { repository.findActiveDistricts(it.cityId) }.orEmpty()))
         }
 
         get("/cities") {
@@ -125,6 +126,7 @@ private fun ApplicationCall.place(): RunPlace? {
     return RunPlace(
         cityId = cityId.toIntOrNull() ?: throw BadRequestException("Неверный city"),
         isOutside = request.queryParameters["outside"] == "true",
+        districtId = request.queryParameters["district"]?.let { it.toIntOrNull() ?: throw BadRequestException("Неверный district") },
     )
 }
 
