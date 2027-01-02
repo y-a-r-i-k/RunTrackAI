@@ -57,7 +57,7 @@ class DiaryController(
         val plan = _state.value.plan
         val result = if (plan == null) gateway.parse(_state.value.text, language()) else parseResult(_state.value.text, plan)
         when (result) {
-            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false, language(), unit())) }
+            is ParseResult.Success -> _state.update { it.copy(draft = WorkoutForm(result.workout, isSaved = false, language(), unit(), aiNote = result.aiNote)) }
             is ParseResult.Failure -> _state.update { it.copy(error = result.reason) }
         }
     }
@@ -71,7 +71,7 @@ class DiaryController(
                 ParseResult.Failure(AppError.PhraseTooLong)
             } else when (val result = gateway.parse(phrase.text, language())) {
                 is ParseResult.Success -> result.workout.withPlan(plan, phrase.hasRest)
-                    ?.let { ParseResult.Success(it) }
+                    ?.let { result.copy(workout = it) }
                     ?: ParseResult.Failure(AppError.PlanSeriesNeeded(plan.phraseExample()))
                 is ParseResult.Failure -> result
             }
