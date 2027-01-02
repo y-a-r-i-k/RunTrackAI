@@ -2,13 +2,16 @@ package com.runtrack.app
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -18,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.strings
@@ -96,7 +100,11 @@ private fun PhraseCard(state: DiaryState, onTextChange: (String) -> Unit, onPars
                 label = { Text(strings.howWasRun) },
                 supportingText = { Text(state.plan?.let { strings.phraseExample(it.phraseExample()) } ?: strings.phraseExamplesText()) },
             )
-            Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text(strings.parse) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onParse, enabled = !state.isBusy && state.text.isNotBlank()) { Text(strings.parse) }
+                // ИИ отвечает не сразу
+                if (state.isBusy) CircularProgressIndicator(Modifier.size(24.dp))
+            }
         }
     }
 }

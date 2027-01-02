@@ -1,6 +1,8 @@
 package com.runtrack.diary
 
+import com.runtrack.domain.ai.AiNote
 import com.runtrack.domain.ai.FakeWorkoutParser
+import com.runtrack.domain.ai.ParseResult
 import com.runtrack.domain.ai.WorkoutParser
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.ImportedRun
@@ -17,6 +19,7 @@ import com.runtrack.error.AppError
 import com.runtrack.i18n.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -47,6 +50,20 @@ class DiaryControllerTest {
 
         assertNull(controller.state.value.draft)
         assertNotNull(controller.state.value.error)
+    }
+
+    @Test
+    fun draftRemembersThatAiReadThePhrase() = runTest {
+        val note = AiNote(unusedNumbers = listOf("150"))
+        val server = object : WorkoutGateway by gateway {
+            override suspend fun parse(text: String, language: Language) =
+                assertIs<ParseResult.Success>(gateway.parse(text, language)).copy(aiNote = note)
+        }
+        val controller = DiaryController(server, language = { Language.RUSSIAN }, unit = { DistanceUnit.KILOMETERS })
+        controller.onTextChange("6x200 по 29")
+        controller.parse()
+
+        assertEquals(note, controller.state.value.draft?.aiNote)
     }
 
     @Test

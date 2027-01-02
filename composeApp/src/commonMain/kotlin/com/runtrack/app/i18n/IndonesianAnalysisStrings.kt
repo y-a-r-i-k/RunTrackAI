@@ -11,4 +11,6 @@ internal object IndonesianAnalysisStrings : AnalysisStrings {
         "Ditulis oleh AI berdasarkan angka di buku harian Anda. Aplikasi yang menghitung angkanya, tetapi AI bisa keliru dalam kata-katanya."
     override val notConfigured = "Analisis AI tidak diaktifkan di server"
     override val unreliable = "AI salah menyebut angka, jadi jawabannya tidak ditampilkan. Coba lagi"
+    override val phraseReadByAi = "AI membaca kalimat ini. Periksa angka dan tanggalnya."
+    override fun unusedNumbers(numbers: String) = "Tidak disertakan: $numbers"
 }

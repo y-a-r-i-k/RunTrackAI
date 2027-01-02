@@ -17,4 +17,10 @@ internal interface AnalysisStrings {
     // Ошибки
     val notConfigured: String
     val unreliable: String
+
+    // Разбор фразы
+    val phraseReadByAi: String
+
+    /** Числа из фразы, которых нет в тренировке, например пульс. */
+    fun unusedNumbers(numbers: String): String
 }

@@ -1,5 +1,6 @@
 package com.runtrack.diary
 
+import com.runtrack.domain.ai.AiNote
 import com.runtrack.domain.model.DistanceUnit
 import com.runtrack.domain.model.WORKOUT_DURATION_SEC
 import com.runtrack.domain.model.Workout
@@ -29,6 +30,8 @@ data class WorkoutForm(
     val date: String = language.formatDate(source.date),
     val distance: String = source.distanceText(language, unit),
     val duration: String = formatClock(source.durationSec),
+    /** null, если черновик составил не ИИ. */
+    val aiNote: AiNote? = null,
 ) {
     /** У серий дистанцию и время считает код по отрезкам. Правка вручную разошлась бы с ними. */
     val hasFixedTotals: Boolean get() = source.segments.isNotEmpty()
