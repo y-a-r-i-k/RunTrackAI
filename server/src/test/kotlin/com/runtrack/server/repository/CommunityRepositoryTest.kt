@@ -81,6 +81,7 @@ private suspend fun checkCommunityRepository(
     checkNicknames(community, anna, boris, vera)
     checkPosts(community, anna, boris)
     checkCities(community, anna, boris)
+    checkChats(community, anna, boris)
     checkBlocks(community, anna, boris)
     checkFollows(community, anna, boris)
     checkGroups(community, groups, anna, boris, vera)
@@ -304,6 +305,45 @@ private suspend fun checkGroups(
     assertTrue(groups.deleteGroup(anna, open.id))
     assertNull(community.findComments(anna, last.id, before = null, limit = 10))
     community.unfollow(boris, "Anna")
+}
+
+private suspend fun checkChats(community: CommunityRepository, anna: UserId, boris: UserId) {
+    val moscow = 524901
+    val kazan = 551487
+    val topics = community.findTopics(anna, TopicFilter.All, before = null, limit = 100)
+    assertEquals(emptyList(), community.findChats(anna, limit = 10))
+    assertEquals(Page(emptyList(), hasMore = false), community.findMessages(anna, moscow, before = null, limit = 10))
+
+    val first = community.addMessage(anna, moscow, NewComment("Кто завтра в Лужники?"))
+    val inKazan = community.addMessage(boris, kazan, NewComment("Привет, Казань"))
+    val second = community.addMessage(boris, moscow, NewComment("Я"))
+    assertEquals(Page(listOf(second, first), hasMore = false), community.findMessages(anna, moscow, before = null, limit = 10))
+    assertEquals(Page(listOf(second), hasMore = true), community.findMessages(anna, moscow, before = null, limit = 1))
+    assertEquals(Page(listOf(first), hasMore = false), community.findMessages(anna, moscow, before = second.id, limit = 1))
+    assertEquals(listOf(moscow to second, kazan to inKazan), community.findChats(anna, limit = 10).map { it.city.id to it.last })
+    assertEquals(listOf(moscow), community.findChats(anna, limit = 1).map { it.city.id })
+    assertEquals(moscow, community.findChatCity(first.id))
+
+    assertEquals(topics, community.findTopics(anna, TopicFilter.All, before = null, limit = 100), "сообщения чата не темы")
+    assertNull(community.findComments(anna, first.id, before = null, limit = 10), "и открыть их как тему нельзя")
+    assertNull(community.addComment(anna, first.id, NewComment("Ответ")))
+
+    assertTrue(community.block(anna, "Boris"))
+    assertEquals(listOf(first), community.findMessages(anna, moscow, before = null, limit = 10).items)
+    assertEquals(listOf(first), community.findChats(anna, limit = 10).map { it.last })
+    community.unblock(anna, "Boris")
+
+    assertTrue(community.report(anna, second.id, ReportReason.SPAM))
+    assertEquals(listOf(second.id), community.findReported(limit = 10).map { it.id })
+    assertTrue(community.hide(second.id))
+    assertFalse(community.deleteOwn(boris, second.id), "скрытое модератором автор не стирает")
+    assertFalse(community.deleteOwn(boris, first.id), "чужое сообщение не удалить")
+    assertEquals(listOf(first), community.findMessages(boris, moscow, before = null, limit = 10).items)
+
+    assertTrue(community.deleteOwn(anna, first.id))
+    assertTrue(community.deleteOwn(boris, inKazan.id))
+    assertNull(community.findChatCity(first.id))
+    assertEquals(emptyList(), community.findChats(anna, limit = 10))
 }
 
 private suspend fun checkModeration(community: CommunityRepository, anna: UserId, boris: UserId, vera: UserId) {

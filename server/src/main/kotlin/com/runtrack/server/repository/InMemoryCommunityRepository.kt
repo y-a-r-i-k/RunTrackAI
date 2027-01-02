@@ -1,5 +1,6 @@
 package com.runtrack.server.repository
 
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.Group
 import com.runtrack.domain.community.GroupMembers
@@ -65,7 +66,7 @@ class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.
     override suspend fun findTopics(viewer: UserId, filter: TopicFilter, before: Long?, limit: Int): Page<Topic> = mutex.withLock {
         val visible = posts.filter { it.isVisibleTo(viewer) }
         val topics = visible.filter { topic ->
-            topic.topicId == null && when (filter) {
+            topic.title != null && when (filter) {
                 TopicFilter.All -> true
                 TopicFilter.Followed -> (viewer to topic.author) in follows
                 is TopicFilter.InCity -> topic.cityId == filter.id
@@ -94,6 +95,25 @@ class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.
     override suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment? = mutex.withLock {
         if (isOpenTopic(author, topicId)) add(author, topicId, title = null, text = comment.text).toComment() else null
     }
+
+    override suspend fun findChats(viewer: UserId, limit: Int): List<CityChat> = mutex.withLock {
+        posts.filter { it.chatCityId != null && it.isVisibleTo(viewer) }
+            .sortedByDescending { it.id }
+            .distinctBy { it.chatCityId }
+            .take(limit)
+            .mapNotNull { last -> last.chatCityId?.let(cities::find)?.let { CityChat(it, last.toComment()) } }
+    }
+
+    override suspend fun findMessages(viewer: UserId, cityId: Int, before: Long?, limit: Int): Page<Comment> = mutex.withLock {
+        val page = posts.filter { it.chatCityId == cityId && it.isVisibleTo(viewer) }.pageBefore(before, limit)
+        Page(page.items.map { it.toComment() }, page.hasMore)
+    }
+
+    override suspend fun addMessage(author: UserId, cityId: Int, message: NewComment): Comment = mutex.withLock {
+        add(author, topicId = null, title = null, text = message.text, chatCityId = cityId).toComment()
+    }
+
+    override suspend fun findChatCity(postId: Long): Int? = mutex.withLock { posts.find { it.id == postId }?.chatCityId }
 
     override suspend fun deleteOwn(author: UserId, postId: Long): Boolean = mutex.withLock {
         if (posts.none { it.id == postId && it.author == author && !it.isHidden }) return@withLock false
@@ -289,7 +309,7 @@ class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.
         !isHidden && (viewer to author) !in blocks && (groupId == null || isMember(viewer, groupId))
 
     private fun isOpenTopic(viewer: UserId, id: Long): Boolean =
-        posts.any { it.id == id && it.topicId == null && !it.isHidden && (it.groupId == null || isMember(viewer, it.groupId)) }
+        posts.any { it.id == id && it.title != null && !it.isHidden && (it.groupId == null || isMember(viewer, it.groupId)) }
 
     private fun add(
         author: UserId,
@@ -298,8 +318,9 @@ class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.
         text: String,
         cityId: Int? = null,
         groupId: Long? = null,
+        chatCityId: Int? = null,
     ): Post =
-        Post(++lastId, topicId, author, title, text, nowInMillis(), cityId, groupId).also { posts += it }
+        Post(++lastId, topicId, author, title, text, nowInMillis(), cityId, groupId, chatCityId).also { posts += it }
 
     private fun List<Post>.pageBefore(before: Long?, limit: Int): Page<Post> {
         val older = filter { before == null || it.id < before }.sortedByDescending { it.id }
@@ -324,6 +345,7 @@ class InMemoryCommunityRepository(private val cities: CityCatalog = CityCatalog.
         val createdAt: Instant,
         val cityId: Int?,
         val groupId: Long?,
+        val chatCityId: Int?,
         val isHidden: Boolean = false,
     )
 

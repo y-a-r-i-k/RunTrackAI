@@ -1,5 +1,6 @@
 package com.runtrack.server.repository
 
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.GroupName
 import com.runtrack.domain.community.NewComment
@@ -29,6 +30,7 @@ import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.notInSubQuery
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
@@ -93,7 +95,7 @@ class PostgresCommunityRepository(
 
     override suspend fun findTopics(viewer: UserId, filter: TopicFilter, before: Long?, limit: Int): Page<Topic> = database.query {
         val visible = visibleTo(viewer)
-        val topics = PostsTable.topicId.isNull() and visible
+        val topics = PostsTable.title.isNotNull() and visible
         val condition = when (filter) {
             TopicFilter.All -> topics
             TopicFilter.Followed -> topics and (PostsTable.authorId inSubQuery followedBy(viewer))
@@ -127,6 +129,33 @@ class PostgresCommunityRepository(
     override suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment? = database.query {
         if (!isOpenTopic(author, topicId)) return@query null
         findPost(insertPost(author, topicId, title = null, text = comment.text)).toComment()
+    }
+
+    override suspend fun findChats(viewer: UserId, limit: Int): List<CityChat> = database.query {
+        val lastId = PostsTable.id.max()
+        val lastIds = PostsTable.select(lastId)
+            .where { PostsTable.chatCityId.isNotNull() and visibleTo(viewer) }
+            .groupBy(PostsTable.chatCityId)
+            .orderBy(lastId, SortOrder.DESC)
+            .limit(limit)
+            .mapNotNull { it[lastId] }
+        postsWithAuthors.selectAll()
+            .where { PostsTable.id inList lastIds }
+            .orderBy(PostsTable.id, SortOrder.DESC)
+            .mapNotNull { row -> findCity(row[PostsTable.chatCityId])?.let { CityChat(it, row.toComment()) } }
+    }
+
+    override suspend fun findMessages(viewer: UserId, cityId: Int, before: Long?, limit: Int): Page<Comment> = database.query {
+        val page = findPage((PostsTable.chatCityId eq cityId) and visibleTo(viewer), before, limit)
+        Page(page.items.map { it.toComment() }, page.hasMore)
+    }
+
+    override suspend fun addMessage(author: UserId, cityId: Int, message: NewComment): Comment = database.query {
+        findPost(insertPost(author, topicId = null, title = null, text = message.text, chatCityId = cityId)).toComment()
+    }
+
+    override suspend fun findChatCity(postId: Long): Int? = database.query {
+        PostsTable.select(PostsTable.chatCityId).where { PostsTable.id eq postId }.singleOrNull()?.get(PostsTable.chatCityId)
     }
 
     // Комментарии темы база удалит сама: у topic_id стоит ON DELETE CASCADE.
@@ -294,7 +323,7 @@ class PostgresCommunityRepository(
     /** Тему скрытого бегуна открыть можно: её могли открыть до блокировки. Тему чужой группы нельзя никогда. */
     private fun isOpenTopic(viewer: UserId, id: Long): Boolean = !PostsTable.selectAll()
         .where {
-            (PostsTable.id eq id) and PostsTable.topicId.isNull() and (PostsTable.isHidden eq false) and
+            (PostsTable.id eq id) and PostsTable.title.isNotNull() and (PostsTable.isHidden eq false) and
                 (PostsTable.groupId.isNull() or (PostsTable.groupId inSubQuery groupsOf(viewer)))
         }
         .empty()
@@ -306,6 +335,7 @@ class PostgresCommunityRepository(
         text: String,
         cityId: Int? = null,
         groupId: Long? = null,
+        chatCityId: Int? = null,
     ): Long = PostsTable.insert {
         it[PostsTable.topicId] = topicId
         it[authorId] = author.value
@@ -313,6 +343,7 @@ class PostgresCommunityRepository(
         it[PostsTable.text] = text
         it[PostsTable.cityId] = cityId
         it[PostsTable.groupId] = groupId
+        it[PostsTable.chatCityId] = chatCityId
         it[createdAt] = nowInMillis().toJavaInstant().atOffset(ZoneOffset.UTC)
     }[PostsTable.id]
 

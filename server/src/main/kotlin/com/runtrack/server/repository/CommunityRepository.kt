@@ -1,5 +1,6 @@
 package com.runtrack.server.repository
 
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NewTopic
@@ -38,6 +39,16 @@ interface CommunityRepository {
 
     /** null, если такой темы нет, она скрыта или в чужой группе. */
     suspend fun addComment(author: UserId, topicId: Long, comment: NewComment): Comment?
+
+    /** Чаты, где есть видимые сообщения. Первым идёт тот, где писали последним. */
+    suspend fun findChats(viewer: UserId, limit: Int): List<CityChat>
+
+    /** Сообщения чата старше [before], сначала новые. */
+    suspend fun findMessages(viewer: UserId, cityId: Int, before: Long?, limit: Int): Page<Comment>
+    suspend fun addMessage(author: UserId, cityId: Int, message: NewComment): Comment
+
+    /** В чате какого города эта запись. null, если это не сообщение чата. */
+    suspend fun findChatCity(postId: Long): Int?
 
     /** Удаляет запись совсем, а тему вместе с комментариями. false, если это не запись [author]. */
     suspend fun deleteOwn(author: UserId, postId: Long): Boolean

@@ -6,6 +6,7 @@ import com.runtrack.server.auth.PasswordHasher
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.inMemoryStorage
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -31,7 +32,11 @@ fun serverTest(
 }
 
 /** Клиент, который хранит cookie, как браузер. У каждого пользователя в тесте свой. */
-fun ApplicationTestBuilder.browser(): HttpClient = createClient { install(HttpCookies) }
+fun ApplicationTestBuilder.browser(): HttpClient {
+    // Общее хранилище, как на Android: иначе копия клиента внутри Ktor...Gateway осталась бы без входа
+    val cookies = AcceptAllCookiesStorage()
+    return createClient { install(HttpCookies) { storage = cookies } }
+}
 
 suspend fun ApplicationTestBuilder.signedInBrowser(email: String = "runner@example.com"): HttpClient =
     browser().also {
