@@ -20,6 +20,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
+import io.ktor.server.plugins.ratelimit.RateLimitConfig
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -28,6 +31,7 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -37,6 +41,16 @@ data class HealthResponse(val status: String)
 
 fun Route.healthRoutes() {
     get("/health") { call.respond(HealthResponse("ok")) }
+}
+
+private val PARSE_LIMIT = RateLimitName("parse")
+
+/** Непонятую фразу разбирает ИИ, а видеокарта на сервере одна. */
+fun RateLimitConfig.limitParsing() {
+    register(PARSE_LIMIT) {
+        rateLimiter(limit = 20, refillPeriod = 1.minutes)
+        requestKey { call -> call.userId() }
+    }
 }
 
 /** Подключается внутри authenticate { }: каждый работает только со своими тренировками. */
@@ -69,15 +83,17 @@ fun Route.workoutRoutes(
         }
 
         // Только разбирает, но не сохраняет: бегун сначала проверяет, верно ли его поняли
-        post("/parse") {
-            val request = call.receive<ParseRequest>()
-            val result = parser.parse(request.text, request.language)
-            val status = when (result) {
-                is ParseResult.Success -> HttpStatusCode.OK
-                is ParseResult.Failure -> HttpStatusCode.UnprocessableEntity
+        rateLimit(PARSE_LIMIT) {
+            post("/parse") {
+                val request = call.receive<ParseRequest>()
+                val result = parser.parse(request.text, request.language)
+                val status = when (result) {
+                    is ParseResult.Success -> HttpStatusCode.OK
+                    is ParseResult.Failure -> HttpStatusCode.UnprocessableEntity
+                }
+                // Тип указан явно, чтобы в JSON попало поле type (success или failure)
+                call.respond<ParseResult>(status, result)
             }
-            // Тип указан явно, чтобы в JSON попало поле type (success или failure)
-            call.respond<ParseResult>(status, result)
         }
 
         importRoute(importFormats, recorder)

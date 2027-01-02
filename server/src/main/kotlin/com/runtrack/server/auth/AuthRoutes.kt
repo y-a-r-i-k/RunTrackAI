@@ -4,6 +4,7 @@ import com.runtrack.auth.Account
 import com.runtrack.error.AppError
 import com.runtrack.network.ErrorResponse
 import com.runtrack.server.analysis.limitAnalysis
+import com.runtrack.server.limitParsing
 import com.runtrack.server.community.limitCommunityWriting
 import com.runtrack.server.routes.ROUTES_LIMIT
 import io.ktor.http.Cookie
@@ -54,6 +55,7 @@ fun Application.configureAuth(service: AuthService) {
         }
         limitCommunityWriting()
         limitAnalysis()
+        limitParsing()
     }
 }
 
