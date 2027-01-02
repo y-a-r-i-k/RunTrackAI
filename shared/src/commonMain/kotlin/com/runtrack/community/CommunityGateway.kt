@@ -12,7 +12,7 @@ import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
 
 /** Порт к серверу для раздела «Сообщество». */
-interface CommunityGateway : GroupGateway {
+interface CommunityGateway : GroupGateway, ChatGateway {
     suspend fun loadProfile(): GatewayResult<CommunityProfile>
 
     /** Первый ник заодно означает согласие с правилами. */
@@ -36,7 +36,7 @@ interface CommunityGateway : GroupGateway {
     suspend fun addTopic(topic: NewTopic): GatewayResult<Topic>
     suspend fun addComment(topicId: Long, comment: NewComment): GatewayResult<Comment>
 
-    /** Удаляет свою тему или комментарий, а модератор так скрывает чужие. */
+    /** Удаляет свою тему, комментарий или сообщение чата, а модератор так скрывает чужие. */
     suspend fun deletePost(id: Long): GatewayResult<Unit>
     suspend fun report(postId: Long, reason: ReportReason): GatewayResult<Unit>
 

@@ -25,6 +25,7 @@ internal object AppIcons {
     val Previous = lineIcon("Previous", "M15 5l-7 7l7 7")
     val Next = lineIcon("Next", "M9 5l7 7l-7 7")
     val More = lineIcon("More", "M12 5h.01M12 12h.01M12 19h.01")
+    val Send = lineIcon("Send", "M4 12l16-8l-6 16l-3-6.5zM11 13.5l9-9.5")
     val Back = lineIcon("Back", "M20 12h-15M11 6l-6 6l6 6")
 }
 

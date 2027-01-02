@@ -9,9 +9,13 @@ import com.runtrack.domain.community.ReportReason
 import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 
 /** Логика «Сообщества». Как и остальные контроллеры, не знает ни о Compose, ни о HTTP. */
@@ -146,6 +150,85 @@ class CommunityController(private val gateway: CommunityGateway) {
         gateway.removeMember(group.id, nickname).onSuccess { loadOpenPage() }
     }
 
+    // Чаты городов
+
+    /** Вкладка с чатами. Из открытого чата тоже возвращает сюда. */
+    suspend fun openChats() = openPage(CommunityPage.Chats())
+
+    suspend fun openChat(city: City) = openPage(CommunityPage.Chat(city))
+
+    /**
+     * Держит открытый чат свежим: по каждому сигналу сервера перечитывает последние сообщения, а при обрыве подключается снова.
+     * Сама не заканчивается, её отменяет экран, когда чат закрывают. Идёт мимо [whenIdle]: новые сообщения не должны ждать кнопок.
+     */
+    suspend fun followChat(city: City) {
+        var pause = FIRST_RETRY
+        while (true) {
+            gateway.chatSignals(city.id)
+                .takeWhile { loadLatestMessages(city) }
+                .collect { pause = FIRST_RETRY }
+            updateChat(city) { it.copy(isOffline = true) }
+            delay(pause)
+            // Ждём всё дольше: если сервер упал, тысячи приложений не должны стучаться в него каждую секунду
+            pause = (pause * 2).coerceAtMost(LAST_RETRY)
+        }
+    }
+
+    /** Черновик можно править и во время отправки: следующее сообщение часто начинают сразу. */
+    fun changeMessage(text: String) =
+        _state.update { state -> state.updatePage<CommunityPage.Chat> { it.withDraft(text) }.copy(error = null) }
+
+    suspend fun sendMessage() = whenIdle {
+        val chat = _state.value.page as? CommunityPage.Chat ?: return@whenIdle
+        val text = chat.draft.trim()
+        if (text.isEmpty()) return@whenIdle
+        updateChat(chat.city) { it.copy(draft = "") }
+        when (val sent = gateway.addMessage(chat.city.id, NewComment(text))) {
+            // Сигнал о своём же сообщении мог прийти раньше ответа, тогда оно уже на экране
+            is GatewayResult.Success -> updateChat(chat.city) { page ->
+                if (page.messages.any { it.id == sent.value.id }) page else page.copy(messages = page.messages + sent.value)
+            }
+            is GatewayResult.Failure -> {
+                // Возвращаем текст в поле, перед тем, что успели набрать после него
+                updateChat(chat.city) { it.withDraft(if (it.draft.isBlank()) text else "$text\n${it.draft}") }
+                _state.update { it.copy(error = sent.reason) }
+            }
+        }
+    }
+
+    suspend fun loadEarlierMessages() = whenIdle {
+        val chat = _state.value.page as? CommunityPage.Chat ?: return@whenIdle
+        val first = chat.messages.firstOrNull() ?: return@whenIdle
+        gateway.loadMessages(chat.city.id, before = first.id).onSuccess { page ->
+            updateChat(chat.city) {
+                // Если за это время список начался с другого сообщения, ответ к нему уже не подходит
+                if (it.messages.firstOrNull()?.id != first.id) return@updateChat it
+                it.copy(messages = page.items.reversed() + it.messages, hasEarlier = page.hasMore)
+            }
+        }
+    }
+
+    suspend fun deleteMessage(id: Long) = whenIdle {
+        val city = (_state.value.page as? CommunityPage.Chat)?.city ?: return@whenIdle
+        gateway.deletePost(id).onSuccess {
+            updateChat(city) { chat -> chat.copy(messages = chat.messages.filterNot { it.id == id }) }
+        }
+    }
+
+    /** false, если сервер не ответил. */
+    private suspend fun loadLatestMessages(city: City): Boolean {
+        val loaded = gateway.loadMessages(city.id, before = null)
+        if (loaded !is GatewayResult.Success) return false
+        updateChat(city) { it.withLatest(loaded.value).copy(isOffline = false) }
+        // Связь вернулась, сообщение о её потере больше не правда
+        _state.update { if (it.error == AppError.NoConnection) it.copy(error = null) else it }
+        return true
+    }
+
+    /** Меняет чат, если открыт всё ещё он. */
+    private fun updateChat(city: City, change: (CommunityPage.Chat) -> CommunityPage.Chat) =
+        _state.update { state -> state.updatePage<CommunityPage.Chat> { if (it.city.id == city.id) change(it) else it } }
+
     // Подписки
 
     suspend fun setFollowed(nickname: String, isFollowed: Boolean) = whenIdle {
@@ -180,6 +263,7 @@ class CommunityController(private val gateway: CommunityGateway) {
         closeCityPicker()
         when (_state.value.page) {
             CommunityPage.Topics -> show(if (city == null) Feed.All else Feed.InCity(city))
+            is CommunityPage.Chats -> city?.let { openChat(it) }
             is CommunityPage.TopicEditor -> changeTopic { it.copy(city = city) }
             is CommunityPage.Profile -> whenIdle {
                 gateway.saveHomeCity(city?.id).onSuccess { profile -> _state.update { it.copy(profile = profile) } }
@@ -296,7 +380,10 @@ class CommunityController(private val gateway: CommunityGateway) {
                     // Сервер вместе с этим снимает и подписку
                     followed = state.followed - nickname,
                     page = if (topicAuthor == nickname) CommunityPage.Topics else state.page,
-                )
+                ).updatePage<CommunityPage.Chat> { chat ->
+                    // Перечитается только последняя страница чата, поэтому пролистанное чистим сами
+                    chat.copy(messages = chat.messages.filterNot { it.author == nickname })
+                }
             }
             loadOpenPage()
         }
@@ -351,6 +438,12 @@ class CommunityController(private val gateway: CommunityGateway) {
                     state.updateDiscussion(page.topic.id) { it.copy(comments = loaded.items.reversed(), hasEarlier = loaded.hasMore) }
                 }
             }
+            is CommunityPage.Chats -> gateway.loadChats().onSuccess { chats ->
+                _state.update { state -> state.updatePage<CommunityPage.Chats> { it.copy(items = chats) } }
+            }
+            is CommunityPage.Chat -> gateway.loadMessages(page.city.id, before = null).onSuccess { loaded ->
+                updateChat(page.city) { it.withLatest(loaded) }
+            }
             is CommunityPage.TopicEditor, is CommunityPage.GroupEditor -> Unit
             is CommunityPage.Profile -> gateway.loadBlocked().onSuccess { blocked ->
                 _state.update { state -> state.updatePage<CommunityPage.Profile> { it.copy(blocked = blocked) } }
@@ -402,6 +495,9 @@ class CommunityController(private val gateway: CommunityGateway) {
         }
     }
 }
+
+private val FIRST_RETRY = 1.seconds
+private val LAST_RETRY = 30.seconds
 
 /** Меняет страницу, если она всё ещё открыта: пока сервер отвечал, бегун мог уйти на другую. */
 private inline fun <reified P : CommunityPage> CommunityState.updatePage(change: (P) -> P): CommunityState =

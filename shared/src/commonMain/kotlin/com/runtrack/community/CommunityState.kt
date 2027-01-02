@@ -1,5 +1,6 @@
 package com.runtrack.community
 
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
 import com.runtrack.domain.community.Group
@@ -8,6 +9,7 @@ import com.runtrack.domain.community.ModerationBoard
 import com.runtrack.domain.community.NewComment
 import com.runtrack.domain.community.NewGroup
 import com.runtrack.domain.community.NewTopic
+import com.runtrack.domain.community.Page
 import com.runtrack.domain.community.Topic
 import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
@@ -55,6 +57,39 @@ sealed interface CommunityPage {
     data object Topics : CommunityPage
 
     data object Groups : CommunityPage
+
+    /** Чаты городов, где уже что-то написали. */
+    data class Chats(val items: List<CityChat> = emptyList()) : CommunityPage
+
+    /** Открытый чат города. Сообщения идут от старых к новым. */
+    data class Chat(
+        val city: City,
+        val messages: List<Comment> = emptyList(),
+        val hasEarlier: Boolean = false,
+        val draft: String = "",
+        /** Связь пропала, новые сообщения сами не появятся. */
+        val isOffline: Boolean = false,
+    ) : CommunityPage {
+        fun withDraft(text: String) = copy(draft = text.cleanText(NewComment.MAX_TEXT_LENGTH))
+
+        /**
+         * Накладывает на показанное свежую страницу с сервера: в ней и новые сообщения, и отсутствие удалённых.
+         * То, что бегун успел пролистать выше неё, остаётся.
+         */
+        fun withLatest(page: Page<Comment>): Chat {
+            val latest = page.items.reversed()
+            val first = latest.firstOrNull() ?: return copy(messages = emptyList(), hasEarlier = false)
+            val older = messages.takeWhile { it.id < first.id }
+            // Пока связи не было, могло накопиться больше страницы. Тогда между старым и новым дыра, и старое убираем:
+            // его можно подгрузить снова, а пропуск посередине бегун бы не заметил
+            val hasGap = older.size == messages.size
+            return if (hasGap || !page.hasMore) {
+                copy(messages = latest, hasEarlier = page.hasMore)
+            } else {
+                copy(messages = older + latest, hasEarlier = older.isEmpty() || hasEarlier)
+            }
+        }
+    }
 
     /** Комментарии идут от старых к новым, как в переписке. */
     data class Discussion(

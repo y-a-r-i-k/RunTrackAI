@@ -39,6 +39,13 @@ internal interface CommunityStrings {
     val yourCityHint: String
     val noTopicsInCity: String
 
+    // Чаты городов
+    val chats: String
+    val noMessages: String
+    val yourMessage: String
+    val deleteMessageQuestion: String
+    val reconnecting: String
+
     // Подписки и группы
     val topics: String
     val groups: String

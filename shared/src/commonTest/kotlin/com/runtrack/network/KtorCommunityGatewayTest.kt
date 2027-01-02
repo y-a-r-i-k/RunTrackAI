@@ -19,6 +19,7 @@ import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 class KtorCommunityGatewayTest {
@@ -73,6 +74,23 @@ class KtorCommunityGatewayTest {
     fun showsServerReason() = runTest {
         val gateway = gateway(HttpStatusCode.Forbidden, """{"error":{"type":"writing_banned"}}""")
         assertEquals(GatewayResult.Failure(AppError.WritingBanned), gateway.addComment(1, NewComment("Привет")))
+    }
+
+    @Test
+    fun readsChatsOfCity() = runTest {
+        val gateway = gateway(HttpStatusCode.OK, """{"items":[],"hasMore":false}""")
+        gateway.loadMessages(524901, before = null)
+        gateway.loadMessages(524901, before = 7)
+        gateway.addMessage(524901, NewComment("Привет"))
+
+        assertSent("GET /community/chats/524901/messages", "GET /community/chats/524901/messages?before=7",
+            "POST /community/chats/524901/messages")
+    }
+
+    @Test
+    fun brokenConnectionJustEndsSignals() = runTest {
+        // Вместо потока событий пришла ошибка: экран должен подключиться снова, а не упасть
+        assertEquals(emptyList(), gateway(HttpStatusCode.InternalServerError, "").chatSignals(524901).toList())
     }
 
     private fun assertSent(vararg expected: String) =

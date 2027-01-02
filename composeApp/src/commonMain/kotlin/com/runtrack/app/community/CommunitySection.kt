@@ -86,19 +86,29 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
             onQueryChange = controller::changeCityQuery,
             onSearch = controller::findCities,
             onChoose = choose,
-            // В списке тем для этого есть кнопка «Все темы»
-            onNoCity = if (state.page == CommunityPage.Topics) null else ({ choose(null) }),
+            // В списке тем для этого есть кнопка «Все темы», а чата без города не бывает
+            onNoCity = if (state.page == CommunityPage.Topics || state.page is CommunityPage.Chats) null else ({ choose(null) }),
             onClose = controller::closeCityPicker,
         )
     }
     val tabs = @Composable {
-        CommunityTabs(isGroups = state.page == CommunityPage.Groups) { isGroups ->
-            if (!state.isBusy) scope.launch { if (isGroups) controller.openGroups() else controller.openTopics() }
+        CommunityTabs(state.page) { tab ->
+            if (!state.isBusy) {
+                scope.launch {
+                    when (tab) {
+                        CommunityTab.TOPICS -> controller.openTopics()
+                        CommunityTab.CHATS -> controller.openChats()
+                        CommunityTab.GROUPS -> controller.openGroups()
+                    }
+                }
+            }
         }
     }
     when (val page = state.page) {
         CommunityPage.Topics -> TopicList(state, isWide, listState, tabs, controller, scope)
         CommunityPage.Groups -> GroupListScreen(state, isWide, tabs, controller, scope)
+        is CommunityPage.Chats -> ChatListScreen(page, state, tabs, controller, scope)
+        is CommunityPage.Chat -> ChatScreen(page, state, controller, scope)
         is CommunityPage.GroupEditor -> GroupEditorScreen(page, state, controller, scope)
         is CommunityPage.Members -> GroupMembersScreen(page, state.group, state, controller, scope)
         is CommunityPage.Discussion -> DiscussionScreen(page, state, controller, scope)
@@ -108,11 +118,25 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
     }
 }
 
+private enum class CommunityTab { TOPICS, CHATS, GROUPS }
+
 @Composable
-private fun CommunityTabs(isGroups: Boolean, onSelect: (isGroups: Boolean) -> Unit) {
-    PrimaryScrollableTabRow(selectedTabIndex = if (isGroups) 1 else 0, edgePadding = 0.dp) {
-        Tab(selected = !isGroups, onClick = { onSelect(false) }, text = { Text(strings.community.topics) })
-        Tab(selected = isGroups, onClick = { onSelect(true) }, text = { Text(strings.community.groups) })
+private fun CommunityTabs(page: CommunityPage, onSelect: (CommunityTab) -> Unit) {
+    val words = strings.community
+    val selected = when (page) {
+        is CommunityPage.Chats -> CommunityTab.CHATS
+        CommunityPage.Groups -> CommunityTab.GROUPS
+        else -> CommunityTab.TOPICS
+    }
+    PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 0.dp) {
+        CommunityTab.entries.forEach { tab ->
+            val title = when (tab) {
+                CommunityTab.TOPICS -> words.topics
+                CommunityTab.CHATS -> words.chats
+                CommunityTab.GROUPS -> words.groups
+            }
+            Tab(selected = tab == selected, onClick = { onSelect(tab) }, text = { Text(title) })
+        }
     }
 }
 

@@ -3,6 +3,7 @@ package com.runtrack.network
 import com.runtrack.community.CommunityGateway
 import com.runtrack.community.Feed
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
 import com.runtrack.domain.community.Group
@@ -21,6 +22,8 @@ import com.runtrack.domain.place.City
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -29,12 +32,25 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.timeout
 
 /** Адаптер порта CommunityGateway: ходит в REST API нашего сервера. */
 class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityGateway {
 
     private val url = "$baseUrl/community"
-    private val client = httpClient.config { install(ContentNegotiation) { json() } }
+    private val client = httpClient.config {
+        install(ContentNegotiation) { json() }
+        // Server-Sent Events: ответ, который сервер дописывает по мере событий
+        install(SSE)
+    }
 
     override suspend fun loadProfile(): GatewayResult<CommunityProfile> = send { client.get("$url/profile") }
 
@@ -108,6 +124,34 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     override suspend fun removeMember(groupId: Long, nickname: String): GatewayResult<Unit> =
         switch("$url/groups/$groupId/members", nickname, isOn = false)
 
+    override suspend fun loadChats(): GatewayResult<List<CityChat>> = send { client.get("$url/chats") }
+
+    override suspend fun loadMessages(cityId: Int, before: Long?): GatewayResult<Page<Comment>> =
+        send { client.get("$url/chats/$cityId/messages") { parameter("before", before) } }
+
+    override suspend fun addMessage(cityId: Int, message: NewComment): GatewayResult<Comment> =
+        send { client.postJson("$url/chats/$cityId/messages", message) }
+
+    // channelFlow, а не flow: события приходят в корутине самого соединения
+    @OptIn(FlowPreview::class)
+    override fun chatSignals(cityId: Int): Flow<Unit> = channelFlow {
+        try {
+            client.sse("$url/chats/$cityId/events", showCommentEvents = true) {
+                incoming
+                    .timeout(SILENCE_LIMIT)
+                    // Тишина значит, что связи нет, хотя система об этом ещё не узнала. Заканчиваем, чтобы подключиться заново
+                    .catch { if (it !is TimeoutCancellationException) throw it }
+                    // События без данных это проверка связи, перечитывать чат из-за них незачем
+                    .collect { if (it.data != null) send(Unit) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // Throwable, а не Exception: в браузере сбой сети приходит как Error. Поток просто закончится
+        }
+        // Пока чат перечитывается, могло прийти несколько сигналов, хватит одного
+    }.conflate()
+
     override suspend fun loadModeration(): GatewayResult<ModerationBoard> = send { client.get("$url/moderation") }
 
     override suspend fun dismissReports(postId: Long): GatewayResult<Unit> =
@@ -130,5 +174,10 @@ class KtorCommunityGateway(baseUrl: String, httpClient: HttpClient) : CommunityG
     private suspend fun sendWithoutAnswer(call: suspend () -> HttpResponse): GatewayResult<Unit> = request {
         val response = call()
         if (response.status.isSuccess()) GatewayResult.Success(Unit) else response.toFailure()
+    }
+
+    private companion object {
+        /** Сервер подаёт голос раз в 30 секунд. Два пропуска подряд уже не случайность. */
+        val SILENCE_LIMIT = 75.seconds
     }
 }

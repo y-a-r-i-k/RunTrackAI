@@ -123,9 +123,9 @@ internal fun DiscussionScreen(
 /** Что спросить, прежде чем сделать. */
 private enum class PostQuestion { DELETE, REPORT, BLOCK }
 
-/** Автор, дата и меню действий. Одинаково для темы и комментария, отличается только удаление. */
+/** Автор, дата и меню действий. Одинаково для темы, комментария и сообщения чата, отличается только удаление. */
 @Composable
-private fun PostHeader(
+internal fun PostHeader(
     id: Long,
     author: String,
     createdAt: Instant,

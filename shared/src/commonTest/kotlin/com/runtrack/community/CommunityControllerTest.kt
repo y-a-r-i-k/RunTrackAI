@@ -1,6 +1,7 @@
 package com.runtrack.community
 
 import com.runtrack.diary.GatewayResult
+import com.runtrack.domain.community.CityChat
 import com.runtrack.domain.community.Comment
 import com.runtrack.domain.community.CommunityProfile
 import com.runtrack.domain.community.Group
@@ -25,13 +26,20 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 private val now = Instant.parse("2026-12-31T10:00:00Z")
 private val kazan = City(551487, "RU", "Kazan")
 private val moscow = City(524901, "RU", "Moscow")
 private val closedGroup = Group(7, "Марафонцы", "", isOpen = false, owner = "Boris", memberCount = 1, membership = Membership.NONE)
+private fun comment(id: Long, author: String = "Boris") = Comment(id, "Текст", author, now)
 
 class CommunityControllerTest {
     private val gateway = FakeGateway()
@@ -333,13 +341,170 @@ class CommunityControllerTest {
         assertEquals(CityPicker("Ka", listOf(kazan)), state.cityPicker)
     }
 
-    private fun comment(id: Long, author: String = "Boris") = Comment(id, "Текст", author, now)
-
     private fun reported(id: Long) = ReportedPost(id, "Тема", "Текст", "Boris", now, listOf(ReportReason.SPAM))
 }
 
 /** Ведёт себя как сервер, но хранит всё в списках. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CommunityChatTest {
+    private val gateway = FakeGateway()
+    private val controller = CommunityController(gateway)
+    private val state get() = controller.state.value
+    private val chat get() = assertIs<CommunityPage.Chat>(state.page)
+    private val shownIds get() = chat.messages.map { it.id }
+
+    @Test
+    fun opensChatFromListAndFromCitySearch() = runTest {
+        gateway.messages = listOf(comment(1))
+        controller.refresh()
+        controller.openChats()
+        assertEquals(listOf(moscow), assertIs<CommunityPage.Chats>(state.page).items.map { it.city })
+
+        controller.openCityPicker()
+        controller.chooseCity(kazan)
+        assertEquals(kazan, chat.city)
+        assertEquals(listOf(1L), shownIds)
+        controller.openChats()
+        assertIs<CommunityPage.Chats>(state.page)
+    }
+
+    @Test
+    fun signalBringsNewMessagesAndRemovesDeleted() = runTest {
+        gateway.messages = listOf(comment(1), comment(2))
+        controller.openChat(moscow)
+        backgroundScope.launch { controller.followChat(moscow) }
+        runCurrent()
+
+        gateway.messages = listOf(comment(2), comment(3))
+        gateway.signal()
+        runCurrent()
+        assertEquals(listOf(2L, 3L), shownIds)
+    }
+
+    @Test
+    fun reconnectsAfterLostConnection() = runTest {
+        controller.openChat(moscow)
+        backgroundScope.launch { controller.followChat(moscow) }
+        runCurrent()
+        assertFalse(chat.isOffline)
+
+        gateway.failure = GatewayResult.Failure(AppError.NoConnection)
+        gateway.disconnect()
+        runCurrent()
+        assertTrue(chat.isOffline)
+        advanceTimeBy(60_000)
+        // Ждём 1, 2, 4, 8, 16 секунд, потом по 30: за минуту выходит пять новых попыток, а не шестьдесят
+        assertEquals(6, gateway.connections)
+
+        gateway.messages = listOf(comment(1))
+        gateway.failure = null
+        advanceTimeBy(31_000)
+        assertFalse(chat.isOffline)
+        assertEquals(listOf(1L), shownIds)
+    }
+
+    @Test
+    fun keepsEarlierMessagesUnlessThereIsGap() = runTest {
+        gateway.pageSize = 2
+        gateway.messages = (1L..4L).map(::comment)
+        controller.openChat(moscow)
+        assertEquals(listOf(3L, 4L), shownIds)
+        controller.loadEarlierMessages()
+        assertEquals(listOf(1L, 2L, 3L, 4L), shownIds)
+        assertFalse(chat.hasEarlier)
+
+        gateway.messages += comment(5)
+        controller.refresh()
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), shownIds)
+        assertFalse(chat.hasEarlier)
+
+        // Пришло больше страницы: показать 5 и сразу 7 значило бы скрыть пропуск
+        gateway.messages += listOf(comment(6), comment(7), comment(8))
+        controller.refresh()
+        assertEquals(listOf(7L, 8L), shownIds)
+        assertTrue(chat.hasEarlier)
+
+        gateway.messages = emptyList()
+        controller.refresh()
+        assertEquals(emptyList(), shownIds)
+        assertFalse(chat.hasEarlier)
+    }
+
+    @Test
+    fun sendsMessageOnce() = runTest {
+        controller.openChat(moscow)
+        controller.changeMessage("  ")
+        controller.sendMessage()
+        assertEquals(emptyList(), gateway.messages)
+
+        controller.changeMessage(" Привет ")
+        controller.sendMessage()
+        assertEquals("Привет", chat.messages.single().text)
+        assertEquals("", chat.draft)
+        controller.refresh()
+        assertEquals(1, chat.messages.size)
+    }
+
+    @Test
+    fun failedMessageReturnsToField() = runTest {
+        controller.openChat(moscow)
+        controller.changeMessage("Привет")
+        gateway.failure = GatewayResult.Failure(AppError.TooManyAttempts)
+        controller.sendMessage()
+        assertEquals("Привет", chat.draft)
+        assertEquals(AppError.TooManyAttempts, state.error)
+
+        gateway.gate = CompletableDeferred()
+        val sending = launch(start = CoroutineStart.UNDISPATCHED) { controller.sendMessage() }
+        controller.changeMessage("Вдогонку")
+        gateway.gate?.complete(Unit)
+        sending.join()
+        assertEquals("Привет\nВдогонку", chat.draft)
+    }
+
+    @Test
+    fun deletedAndBlockedDisappear() = runTest {
+        gateway.pageSize = 1
+        gateway.messages = listOf(comment(1), comment(2), Comment(3, "Текст", "Vera", now))
+        controller.openChat(moscow)
+        controller.loadEarlierMessages()
+        controller.loadEarlierMessages()
+        controller.deleteMessage(2)
+        assertEquals(listOf(1L, 3L), shownIds)
+
+        controller.block("Boris")
+        assertEquals(listOf(3L), shownIds)
+    }
+}
+
 private class FakeGateway : CommunityGateway {
+    /** Один и тот же разговор в любом городе, от старых к новым. */
+    var messages = emptyList<Comment>()
+    var connections = 0
+    private var signals = Channel<Unit>()
+
+    suspend fun signal() = signals.send(Unit)
+    fun disconnect() = signals.close()
+
+    override suspend fun loadChats() = answer { messages.takeLast(1).map { CityChat(moscow, it) } }
+
+    override suspend fun loadMessages(cityId: Int, before: Long?) = answer {
+        page(messages.reversed().filter { before == null || it.id < before })
+    }
+
+    override suspend fun addMessage(cityId: Int, message: NewComment): GatewayResult<Comment> {
+        gate?.await()
+        return answer { Comment(100, message.text, "Anna", now).also { messages = messages + it } }
+    }
+
+    // Как и настоящий сервер, первый сигнал даёт сразу
+    override fun chatSignals(cityId: Int): Flow<Unit> {
+        connections++
+        signals = Channel(Channel.UNLIMITED)
+        signals.trySend(Unit)
+        return signals.consumeAsFlow()
+    }
+
     var profile = CommunityProfile("Anna")
     var topics = listOf(3L, 2L, 1L).map { Topic(it, "Тема $it", "Текст", "Boris", now) }
     var comments = emptyList<Comment>()
@@ -391,6 +556,7 @@ private class FakeGateway : CommunityGateway {
 
     override suspend fun deletePost(id: Long) = answer {
         topics = topics.filterNot { it.id == id }
+        messages = messages.filterNot { it.id == id }
         board = board.copy(reported = board.reported.filterNot { it.id == id })
     }
 
