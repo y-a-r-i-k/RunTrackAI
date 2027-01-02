@@ -11,4 +11,6 @@ internal object PolishAnalysisStrings : AnalysisStrings {
         "Tekst napisała AI na podstawie liczb z dziennika. Liczby oblicza aplikacja, ale AI może się pomylić w słowach."
     override val notConfigured = "Analiza AI nie jest włączona na serwerze"
     override val unreliable = "AI pomyliła liczby, dlatego nie pokazujemy odpowiedzi. Spróbuj ponownie"
+    override val phraseReadByAi = "To zdanie odczytała AI. Sprawdź liczby i datę."
+    override fun unusedNumbers(numbers: String) = "Nie uwzględniono: $numbers"
 }

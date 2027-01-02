@@ -11,4 +11,6 @@ internal object DutchAnalysisStrings : AnalysisStrings {
         "Geschreven door AI op basis van de cijfers in je dagboek. De app berekent de cijfers, maar de AI kan zich in de tekst vergissen."
     override val notConfigured = "AI-analyse staat op de server niet aan"
     override val unreliable = "De AI had de cijfers fout, daarom tonen we het antwoord niet. Probeer het opnieuw"
+    override val phraseReadByAi = "De AI heeft deze zin gelezen. Controleer de getallen en de datum."
+    override fun unusedNumbers(numbers: String) = "Niet meegenomen: $numbers"
 }

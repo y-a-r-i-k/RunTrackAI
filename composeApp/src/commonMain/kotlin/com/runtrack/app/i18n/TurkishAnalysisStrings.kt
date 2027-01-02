@@ -11,4 +11,6 @@ internal object TurkishAnalysisStrings : AnalysisStrings {
         "Bu metni, günlüğünüzdeki sayılara göre yapay zekâ yazdı. Sayıları uygulama hesaplar, ancak yapay zekâ anlatımda yanılabilir."
     override val notConfigured = "Yapay zekâ analizi sunucuda etkin değil"
     override val unreliable = "Yapay zekâ sayıları yanlış yazdı, bu yüzden yanıt gösterilmiyor. Tekrar deneyin"
+    override val phraseReadByAi = "Bu cümleyi yapay zekâ çözümledi. Sayıları ve tarihi kontrol edin."
+    override fun unusedNumbers(numbers: String) = "Dahil edilmedi: $numbers"
 }

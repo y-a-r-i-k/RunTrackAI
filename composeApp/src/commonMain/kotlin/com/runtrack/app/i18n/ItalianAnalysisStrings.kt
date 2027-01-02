@@ -11,4 +11,6 @@ internal object ItalianAnalysisStrings : AnalysisStrings {
         "Testo scritto dall’IA in base ai numeri del tuo diario. I numeri li calcola l’app, ma l’IA può sbagliare le parole."
     override val notConfigured = "L’analisi con IA non è attiva sul server"
     override val unreliable = "L’IA ha sbagliato i numeri, quindi la risposta non viene mostrata. Riprova"
+    override val phraseReadByAi = "L’IA ha interpretato questa frase. Controlla i numeri e la data."
+    override fun unusedNumbers(numbers: String) = "Non incluso: $numbers"
 }

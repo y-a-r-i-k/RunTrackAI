@@ -11,4 +11,6 @@ internal object UkrainianAnalysisStrings : AnalysisStrings {
         "Текст написав ШІ за цифрами з вашого щоденника. Самі цифри рахує застосунок, але в словах ШІ може помилитися."
     override val notConfigured = "ШІ-аналіз на сервері не ввімкнено"
     override val unreliable = "ШІ помилився в цифрах, тому відповідь не показано. Спробуйте ще раз"
+    override val phraseReadByAi = "Фразу розібрав ШІ. Звірте числа й дату."
+    override fun unusedNumbers(numbers: String) = "Не ввійшло: $numbers"
 }

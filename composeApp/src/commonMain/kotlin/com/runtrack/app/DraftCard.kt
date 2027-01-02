@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.runtrack.app.i18n.Strings
 import com.runtrack.app.i18n.strings
 import com.runtrack.diary.WorkoutForm
+import com.runtrack.domain.ai.AiNote
 import com.runtrack.domain.model.Workout
 import com.runtrack.domain.model.WorkoutType
 import com.runtrack.domain.model.paceSec
@@ -41,6 +42,7 @@ internal fun DraftCard(
                 if (form.isSaved) strings.editWorkout else strings.checkDraft,
                 style = MaterialTheme.typography.titleMedium,
             )
+            form.aiNote?.let { AiNoteView(it) }
             if (form.hasFixedTotals) {
                 form.source.segments.forEach { Text(strings.describe(it)) }
                 Text(strings.totals(form.source))
@@ -68,6 +70,14 @@ internal fun DraftCard(
                 TextButton(onClick = onDiscard, enabled = !isBusy) { Text(strings.cancel) }
             }
         }
+    }
+}
+
+@Composable
+private fun AiNoteView(note: AiNote) {
+    Column {
+        Text(strings.analysis.phraseReadByAi, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (note.unusedNumbers.isNotEmpty()) Text(strings.analysis.unusedNumbers(note.unusedNumbers.joinToString()))
     }
 }
 
