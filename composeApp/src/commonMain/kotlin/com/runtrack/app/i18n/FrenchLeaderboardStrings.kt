@@ -8,6 +8,7 @@ internal object FrenchLeaderboardStrings : LeaderboardStrings {
     override val streak = "Semaines d'affilée"
     override fun weeksInRow(count: Int) = "$count sem."
     override val allCities = "Toutes les villes"
+    override val allDistricts = "Tous les quartiers"
     override val inCity = "En ville"
     override val outside = "Hors de la ville"
     override val everyone = "Tous"
@@ -23,7 +24,7 @@ internal object FrenchLeaderboardStrings : LeaderboardStrings {
             "5 et 10 km sont la meilleure portion d'une course. Une semaine compte à partir de 2 courses."
     override val participate = "Participer aux classements"
     override val participateHint =
-        "Les autres verront votre pseudo, la ville de vos courses, la distance, les temps et les dates de vos " +
+        "Les autres verront votre pseudo, la ville et le quartier de vos courses, la distance, les temps et les dates de vos " +
             "records. Dans une petite ville, cela peut suffire à vous reconnaître. Si vous désactivez l'option, vous " +
             "disparaissez aussitôt des tableaux."
     override val nicknameNeeded = "Il faut un pseudo pour participer. Il se choisit dans la Communauté."

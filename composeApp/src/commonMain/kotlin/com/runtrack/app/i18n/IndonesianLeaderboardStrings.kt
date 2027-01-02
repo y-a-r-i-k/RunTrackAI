@@ -8,6 +8,7 @@ internal object IndonesianLeaderboardStrings : LeaderboardStrings {
     override val streak = "Minggu beruntun"
     override fun weeksInRow(count: Int) = "$count mgg"
     override val allCities = "Semua kota"
+    override val allDistricts = "Semua distrik"
     override val inCity = "Di dalam kota"
     override val outside = "Di luar kota"
     override val everyone = "Semua"
@@ -23,7 +24,7 @@ internal object IndonesianLeaderboardStrings : LeaderboardStrings {
             "adalah bagian terbaik dalam satu lari. Satu minggu dihitung jika ada minimal 2 lari."
     override val participate = "Ikut peringkat"
     override val participateHint =
-        "Orang lain akan melihat nama panggilan, kota lari, jarak, waktu, dan tanggal rekor Anda. Di kota kecil, Anda " +
+        "Orang lain akan melihat nama panggilan, kota dan distrik lari, jarak, waktu, dan tanggal rekor Anda. Di kota kecil, Anda " +
             "bisa dikenali dari situ. Jika dimatikan, Anda langsung hilang dari tabel."
     override val nicknameNeeded = "Untuk ikut, Anda perlu nama panggilan. Pilih di Komunitas."
     override val chooseNickname = "Pilih nama panggilan"

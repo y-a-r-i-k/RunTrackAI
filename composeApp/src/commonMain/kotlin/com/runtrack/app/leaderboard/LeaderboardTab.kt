@@ -2,17 +2,23 @@ package com.runtrack.app.leaderboard
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -31,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.runtrack.app.AppIcons
 import com.runtrack.app.ConfirmDialog
 import com.runtrack.app.community.CityPickerDialog
 import com.runtrack.app.community.ErrorText
@@ -47,6 +54,7 @@ import com.runtrack.domain.leaderboard.LeaderboardModeration
 import com.runtrack.domain.leaderboard.LeaderboardProfile
 import com.runtrack.domain.leaderboard.LeaderboardRow
 import com.runtrack.domain.place.City
+import com.runtrack.domain.place.District
 import com.runtrack.i18n.formatDate
 import com.runtrack.leaderboard.LeaderboardController
 import com.runtrack.leaderboard.LeaderboardState
@@ -89,6 +97,8 @@ internal fun rememberLeaderboardTab(
             item { ModerationCard(moderation, state.isBusy, controller, scope) }
         }
         item { Text(strings.leaderboard.rules, style = MaterialTheme.typography.bodySmall) }
+        // Указать источник границ требует лицензия OpenStreetMap
+        if (state.districts.isNotEmpty()) item { Text("© OpenStreetMap contributors", style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -157,12 +167,39 @@ private fun Filters(state: LeaderboardState, controller: LeaderboardController, 
         }
         if (filter.city != null) ChipRow {
             Chip(words.inCity, !filter.isOutside, state.isBusy) { change { it.copy(isOutside = false) } }
-            Chip(words.outside, filter.isOutside, state.isBusy) { change { it.copy(isOutside = true) } }
+            Chip(words.outside, filter.isOutside, state.isBusy) { change { it.copy(district = null, isOutside = true) } }
+            if (!filter.isOutside && state.districts.isNotEmpty()) {
+                DistrictChip(filter.district, state.districts, state.isBusy) { district -> change { it.copy(district = district) } }
+            }
         }
         ChipRow {
             Chip(words.everyone, filter.gender == null, state.isBusy) { change { it.copy(gender = null) } }
             Gender.entries.forEach { gender ->
                 Chip(words.onlyGender(gender), gender == filter.gender, state.isBusy) { change { it.copy(gender = gender) } }
+            }
+        }
+    }
+}
+
+/** Список, а не отдельные кнопки: в Москве больше сотни районов. */
+@Composable
+private fun DistrictChip(selected: District?, districts: List<District>, isBusy: Boolean, onChoose: (District?) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    val words = strings.leaderboard
+    val language = strings.language
+    Box {
+        FilterChip(
+            selected = selected != null,
+            onClick = { if (!isBusy) isOpen = true },
+            label = { Text(selected?.nameIn(language) ?: words.allDistricts) },
+            trailingIcon = { Icon(AppIcons.Expand, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        DropdownMenu(isOpen, onDismissRequest = { isOpen = false }) {
+            (listOf(null) + districts.sortedBy { it.nameIn(language) }).forEach { district ->
+                DropdownMenuItem(text = { Text(district?.nameIn(language) ?: words.allDistricts) }, onClick = {
+                    isOpen = false
+                    onChoose(district)
+                })
             }
         }
     }
