@@ -92,16 +92,19 @@ internal fun MainScreen(
                             SideMenu(menuWidth, selected, onSelect, onRecord)
                             VerticalDivider()
                         }
-                        MenuEdge(
-                            onStart = { chosenMenuWidth = menuWidth },
-                            // Здесь не ограничиваем: если увести курсор за предел и вернуть, край снова окажется под ним
-                            onDrag = { chosenMenuWidth += it },
-                            onStop = {
-                                chosenMenuWidth = fitMenuWidth(chosenMenuWidth, window)
-                                storage.saveMenuWidth(chosenMenuWidth)
-                            },
-                            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 6.dp),
-                        )
+                        // Когда менять ширину некуда, курсор со стрелками только обманывал бы
+                        if (maxMenuWidth(window) > minMenuWidth) {
+                            MenuEdge(
+                                onStart = { chosenMenuWidth = menuWidth },
+                                // Здесь не ограничиваем: если увести курсор за предел и вернуть, край снова окажется под ним
+                                onDrag = { chosenMenuWidth += it },
+                                onStop = {
+                                    chosenMenuWidth = fitMenuWidth(chosenMenuWidth, window)
+                                    storage.saveMenuWidth(chosenMenuWidth)
+                                },
+                                modifier = Modifier.align(Alignment.CenterEnd).offset(x = 6.dp),
+                            )
+                        }
                     }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = 1200.dp)) { content(true) }

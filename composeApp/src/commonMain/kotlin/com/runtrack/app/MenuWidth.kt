@@ -21,32 +21,33 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import kotlin.math.roundToInt
 
 internal val defaultMenuWidth = 256.dp
 
 /** Уже этого самые длинные названия разделов перестают помещаться в одну строку. */
 internal val minMenuWidth = 220.dp
-internal val maxMenuWidth = 400.dp
 
-/** Столько места всегда остаётся экрану справа, иначе широким меню можно раздавить две колонки. */
-private val minContentWidth = 600.dp
+/**
+ * Меню занимает не больше пятой части окна, чтобы главным оставался экран справа.
+ * В окне уже 1100 dp пятая часть меньше минимума, там ширина не меняется.
+ */
+internal fun maxMenuWidth(window: Dp): Dp = (window / 5).coerceAtLeast(minMenuWidth)
 
 /**
  * Ширина, которую меню займёт на самом деле. Выбранная может не подойти:
  * её выбрали в большом окне, а потом окно уменьшили.
  */
-internal fun fitMenuWidth(chosen: Dp, window: Dp): Dp =
-    chosen.coerceIn(minMenuWidth, min(maxMenuWidth, window - minContentWidth).coerceAtLeast(minMenuWidth))
+internal fun fitMenuWidth(chosen: Dp, window: Dp): Dp = chosen.coerceIn(minMenuWidth, maxMenuWidth(window))
 
 private const val MENU_WIDTH = "menu_width"
 
 /** Непонятное сохранённое значение заменяем обычным, как и остальные настройки. */
 internal fun SettingsStorage.loadMenuWidth(): Dp =
-    load(MENU_WIDTH)?.toIntOrNull()?.dp?.takeIf { it in minMenuWidth..maxMenuWidth } ?: defaultMenuWidth
+    load(MENU_WIDTH)?.toIntOrNull()?.dp?.takeIf { it >= minMenuWidth } ?: defaultMenuWidth
 
 internal fun SettingsStorage.saveMenuWidth(width: Dp) = save(MENU_WIDTH, width.value.roundToInt().toString())
 

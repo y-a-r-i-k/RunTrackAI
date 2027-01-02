@@ -11,15 +11,15 @@ class MenuWidthTest {
         val window = 1600.dp
         assertEquals(300.dp, fitMenuWidth(300.dp, window))
         assertEquals(minMenuWidth, fitMenuWidth((-50).dp, window))
-        assertEquals(maxMenuWidth, fitMenuWidth(5000.dp, window))
+        assertEquals(320.dp, fitMenuWidth(5000.dp, window))
     }
 
     @Test
-    fun `в небольшом окне меню оставляет место экрану`() {
-        assertEquals(300.dp, fitMenuWidth(maxMenuWidth, window = 900.dp))
-        assertEquals(defaultMenuWidth, fitMenuWidth(defaultMenuWidth, window = 900.dp))
-        // Окно уже, чем рассчитано: меню остаётся читаемым, а приложение не падает
-        assertEquals(minMenuWidth, fitMenuWidth(maxMenuWidth, window = 500.dp))
+    fun `предел это пятая часть окна, но не меньше минимума`() {
+        assertEquals(384.dp, maxMenuWidth(window = 1920.dp))
+        assertEquals(512.dp, maxMenuWidth(window = 2560.dp))
+        assertEquals(minMenuWidth, maxMenuWidth(window = 1100.dp))
+        assertEquals(minMenuWidth, maxMenuWidth(window = 900.dp))
     }
 
     @Test
@@ -33,7 +33,7 @@ class MenuWidthTest {
     @Test
     fun `испорченная ширина заменяется обычной`() {
         val storage = MemoryStorage()
-        for (width in listOf("", "широко", "-1", "0", "100000", "NaN")) {
+        for (width in listOf("", "широко", "-1", "0", "219", "NaN")) {
             storage.save("menu_width", width)
             assertEquals(defaultMenuWidth, storage.loadMenuWidth(), width)
         }
