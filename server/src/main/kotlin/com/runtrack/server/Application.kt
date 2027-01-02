@@ -11,6 +11,10 @@ import com.runtrack.server.community.communityRoutes
 import com.runtrack.server.community.moderatorEmails
 import com.runtrack.server.goals.goalRoutes
 import com.runtrack.server.gpx.importFormats
+import com.runtrack.server.leaderboard.RunRecorder
+import com.runtrack.server.leaderboard.leaderboardRoutes
+import com.runtrack.server.place.CatalogPlaceFinder
+import com.runtrack.server.place.PlaceFinder
 import com.runtrack.server.repository.Storage
 import com.runtrack.server.repository.createStorage
 import com.runtrack.server.routes.createRoutePlanner
@@ -58,6 +62,7 @@ fun Application.module(
     moderators: Set<String> = emptySet(),
     /** null, если ключа нет: остальное приложение должно работать и без маршрутов. */
     planner: RoutePlanner? = null,
+    places: PlaceFinder = CatalogPlaceFinder(),
 ) {
     // Страница и API живут на разных портах, и без явного разрешения браузер не отдаст ей ответ.
     // Разрешаем один адрес, а не всех: чужие сайты не должны ходить в API от имени пользователя
@@ -81,7 +86,8 @@ fun Application.module(
         // Всё, что внутри, доступно только после входа
         authenticate {
             communityRoutes(storage.community, storage.groups, moderators)
-            workoutRoutes(parser, storage.workouts, importFormats)
+            leaderboardRoutes(storage.leaderboard, storage.community, moderators)
+            workoutRoutes(parser, storage.workouts, importFormats, RunRecorder(storage.leaderboard, places))
             templateRoutes(storage.templates)
             plannerRoutes(planner)
             goalRoutes(storage.goals)

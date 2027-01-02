@@ -12,18 +12,23 @@ class Storage(
     val templates: TemplateRepository,
     val goals: GoalRepository,
     val weekPlans: WeekPlanRepository,
+    val leaderboard: LeaderboardRepository,
 )
 
-fun inMemoryStorage(community: InMemoryCommunityRepository = InMemoryCommunityRepository()) = Storage(
-    workouts = InMemoryWorkoutRepository(),
-    accounts = InMemoryAccountRepository(),
-    community = community,
-    // Тот же объект: чтобы показать тему, нужно знать участников группы
-    groups = community,
-    templates = InMemoryTemplateRepository(),
-    goals = InMemoryGoalRepository(),
-    weekPlans = InMemoryWeekPlanRepository(),
-)
+fun inMemoryStorage(community: InMemoryCommunityRepository = InMemoryCommunityRepository()): Storage {
+    val workouts = InMemoryWorkoutRepository()
+    return Storage(
+        workouts = workouts,
+        accounts = InMemoryAccountRepository(),
+        community = community,
+        // Тот же объект: чтобы показать тему, нужно знать участников группы
+        groups = community,
+        templates = InMemoryTemplateRepository(),
+        goals = InMemoryGoalRepository(),
+        weekPlans = InMemoryWeekPlanRepository(),
+        leaderboard = InMemoryLeaderboardRepository(workouts, community),
+    )
+}
 
 /** Выбирает хранилище: если задана переменная окружения DATABASE_URL, то PostgreSQL, иначе память. */
 fun createStorage(env: Map<String, String>): Storage {
@@ -48,5 +53,6 @@ fun createStorage(env: Map<String, String>): Storage {
         templates = PostgresTemplateRepository(database),
         goals = PostgresGoalRepository(database),
         weekPlans = PostgresWeekPlanRepository(database),
+        leaderboard = PostgresLeaderboardRepository(database),
     )
 }

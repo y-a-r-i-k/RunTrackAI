@@ -1,5 +1,6 @@
 package com.runtrack.server.place
 
+import com.runtrack.domain.model.GeoPoint
 import com.runtrack.domain.place.City
 import com.runtrack.i18n.Language
 import java.text.Normalizer
@@ -16,10 +17,14 @@ private val SEPARATORS = Regex("[^\\p{L}\\p{N}]+")
 class CityCatalog(lines: Sequence<String>) {
 
     // Порядок строк важен: в файле города идут от больших к маленьким
-    private val entries: List<Entry> = readCities(lines).map { Entry(it, searchNames(it)) }
+    private val rows: List<CityRow> = readCities(lines)
+    private val entries: List<Entry> = rows.map { Entry(it.city, searchNames(it.city)) }
     private val byId: Map<Int, City> = entries.associate { it.city.id to it.city }
 
     val size: Int get() = entries.size
+
+    /** Где город и насколько он большой. Клиенту это не нужно, поэтому в City этих полей нет. */
+    val centers: List<CityCenter> get() = rows.map { it.center }
 
     fun find(id: Int): City? = byId[id]
 
@@ -46,18 +51,24 @@ class CityCatalog(lines: Sequence<String>) {
     }
 }
 
-private fun readCities(lines: Sequence<String>): List<City> {
+class CityCenter(val cityId: Int, val country: String, val position: GeoPoint, val population: Int)
+
+private class CityRow(val city: City, val center: CityCenter)
+
+private fun readCities(lines: Sequence<String>): List<CityRow> {
     val centerIds = mutableMapOf<Int, Int>()
-    val cities = lines.filterNot { it.startsWith("#") }.map { line ->
-        // Координаты и число жителей в файле нужны будущему лидерборду, «Сообществу» хватает названий
+    val rows = lines.filterNot { it.startsWith("#") }.map { line ->
         val columns = line.split("\t")
-        val (id, country) = columns
+        val (id, country, latitude, longitude, population) = columns
         val (center, name, translations) = columns.drop(5)
         center.toIntOrNull()?.let { centerIds[id.toInt()] = it }
-        City(id.toInt(), country, name, readNames(translations))
+        CityRow(
+            City(id.toInt(), country, name, readNames(translations)),
+            CityCenter(id.toInt(), country, GeoPoint(latitude.toDouble(), longitude.toDouble()), population.toInt()),
+        )
     }.toList()
-    val byId = cities.associateBy { it.id }
-    return cities.map { it.copy(regionCenter = byId[centerIds[it.id]]) }
+    val byId = rows.associate { it.city.id to it.city }
+    return rows.map { CityRow(it.city.copy(regionCenter = byId[centerIds[it.city.id]]), it.center) }
 }
 
 /** «ru=Казань;de=Kasan». */

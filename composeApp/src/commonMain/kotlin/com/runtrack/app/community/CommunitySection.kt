@@ -53,6 +53,7 @@ import com.runtrack.community.CommunityState
 import com.runtrack.community.Feed
 import com.runtrack.domain.community.NicknameRules
 import com.runtrack.domain.community.Topic
+import com.runtrack.domain.place.City
 import com.runtrack.error.AppError
 import com.runtrack.i18n.formatDate
 import kotlin.time.Instant
@@ -76,7 +77,20 @@ internal fun CommunitySection(controller: CommunityController, isWide: Boolean) 
         Welcome(state, onRefresh = { scope.launch { controller.refresh() } }) { scope.launch { controller.saveNickname(it) } }
         return
     }
-    state.cityPicker?.let { CityPickerDialog(it, state, controller, scope) }
+    state.cityPicker?.let { picker ->
+        val choose: (City?) -> Unit = { scope.launch { controller.chooseCity(it) } }
+        CityPickerDialog(
+            picker = picker,
+            home = state.profile?.city,
+            error = state.error,
+            onQueryChange = controller::changeCityQuery,
+            onSearch = controller::findCities,
+            onChoose = choose,
+            // В списке тем для этого есть кнопка «Все темы»
+            onNoCity = if (state.page == CommunityPage.Topics) null else ({ choose(null) }),
+            onClose = controller::closeCityPicker,
+        )
+    }
     val tabs = @Composable {
         CommunityTabs(isGroups = state.page == CommunityPage.Groups) { isGroups ->
             if (!state.isBusy) scope.launch { if (isGroups) controller.openGroups() else controller.openTopics() }

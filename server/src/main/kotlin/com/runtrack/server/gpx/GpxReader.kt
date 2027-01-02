@@ -1,6 +1,5 @@
 package com.runtrack.server.gpx
 
-import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.TrackPoint
 import com.runtrack.domain.gpx.TrackSegment
 import com.runtrack.domain.gpx.summarizeTrack
@@ -18,13 +17,14 @@ import kotlin.time.Instant
  * по содержимому. PNG или .exe, переименованный в .gpx, не пройдёт, потому что это не XML.
  * Сам файл нигде не сохраняется, из него берутся только числа.
  */
-fun importGpx(bytes: ByteArray): GpxImportResult =
+fun importGpx(bytes: ByteArray): TrackFile =
     try {
-        summarizeTrack(readSegments(bytes))
+        val segments = readSegments(bytes)
+        TrackFile(summarizeTrack(segments), segments)
     } catch (e: InvalidGpxException) {
-        GpxImportResult.Failure(e.reason)
+        TrackFile.failed(e.reason)
     } catch (_: XMLStreamException) {
-        GpxImportResult.Failure(AppError.NotGpx)
+        TrackFile.failed(AppError.NotGpx)
     }
 
 private val GPX_NAMESPACES = setOf("http://www.topografix.com/GPX/1/1", "http://www.topografix.com/GPX/1/0")
@@ -32,7 +32,7 @@ private val GPX_NAMESPACES = setOf("http://www.topografix.com/GPX/1/1", "http://
 /** В настоящем GPX вложенность не больше десятка. Предел защищает от файла из миллиона вложенных тегов. */
 private const val MAX_DEPTH = 32
 
-/** Не выходит за пределы этого файла: наружу уходит GpxImportResult. */
+/** Не выходит за пределы этого файла: наружу уходит TrackFile. */
 private class InvalidGpxException(val reason: AppError) : Exception(reason.toString())
 
 /**

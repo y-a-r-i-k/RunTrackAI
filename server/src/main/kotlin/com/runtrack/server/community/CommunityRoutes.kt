@@ -199,7 +199,8 @@ private fun Route.moderationRoutes(repository: CommunityRepository, moderators: 
 
 internal fun ApplicationCall.isModerator(moderators: Set<String>): Boolean = currentUser().email in moderators
 
-private suspend fun ApplicationCall.onlyModerator(moderators: Set<String>, action: suspend () -> Unit) {
+/** Права модератора общие у «Сообщества» и рейтингов. */
+internal suspend fun ApplicationCall.onlyModerator(moderators: Set<String>, action: suspend () -> Unit) {
     if (isModerator(moderators)) action() else respondForbidden(AppError.ModeratorOnly)
 }
 

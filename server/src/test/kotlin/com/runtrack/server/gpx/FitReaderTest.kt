@@ -2,6 +2,7 @@ package com.runtrack.server.gpx
 
 import com.runtrack.domain.gpx.GpxImportResult
 import com.runtrack.domain.gpx.ImportedRun
+import com.runtrack.domain.model.GeoPoint
 import com.runtrack.error.AppError
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,23 +24,41 @@ class FitReaderTest {
         // В записи есть десятиминутная пауза, во время она не входит
         val expected = GpxImportResult.Success(ImportedRun(start, distanceMeters = 1002, durationSec = 300))
 
-        assertEquals(expected, importFit(fitFile("run.fit")))
-        assertEquals(expected, importFit(fitFile("treadmill.fit")))
-        assertEquals(GpxImportResult.Failure(AppError.NotRunning), importFit(fitFile("cycling.fit")))
+        assertEquals(expected, importFit(fitFile("run.fit")).result)
+        assertEquals(expected, importFit(fitFile("treadmill.fit")).result)
+        assertEquals(GpxImportResult.Failure(AppError.NotRunning), importFit(fitFile("cycling.fit")).result)
     }
 
     @Test
     fun readsEveryVariantOfTheFormat() {
         val expected = GpxImportResult.Success(ImportedRun(start, distanceMeters = 10_000, durationSec = 3000))
 
-        assertEquals(expected, importFit(fit()))
-        assertEquals(expected, importFit(fit(headerSize = 12)))
-        assertEquals(expected, importFit(fit(order = ByteOrder.BIG_ENDIAN)))
+        assertEquals(expected, importFit(fit()).result)
+        assertEquals(expected, importFit(fit(headerSize = 12)).result)
+        assertEquals(expected, importFit(fit(order = ByteOrder.BIG_ENDIAN)).result)
         // Короткий заголовок: старший бит и номер описания 1 в битах 5 и 6
-        assertEquals(expected, importFit(fit(sessionHeader = 0x80 or (1 shl 5) or 7)))
+        assertEquals(expected, importFit(fit(sessionHeader = 0x80 or (1 shl 5) or 7)).result)
         // Часть приложений вид спорта не указывает
-        assertEquals(expected, importFit(fit(sport = 0)))
-        assertEquals(expected, importFit(fit(sport = 0xFF)))
+        assertEquals(expected, importFit(fit(sport = 0)).result)
+        assertEquals(expected, importFit(fit(sport = 0xFF)).result)
+    }
+
+    @Test
+    fun readsPointsForLeaderboard() {
+        val points = importFit(fit(withPoints = true)).segments.flatMap { it.points }
+
+        assertEquals(listOf(0, 20, 40).map { start + it.seconds }, points.map { it.time })
+        points.forEach { assertEquals(GeoPoint(45.0, -45.0), it.position) }
+        assertEquals(points, importFit(fit(withPoints = true, order = ByteOrder.BIG_ENDIAN)).segments.flatMap { it.points })
+        assertTrue(importFit(fitFile("treadmill.fit")).segments.all { it.points.isEmpty() })
+    }
+
+    /** Точки из файла официальной библиотеки: их длина должна сойтись с итогом, который записали часы. */
+    @Test
+    fun pointsAgreeWithTotalsOfWatch() {
+        val track = importFit(fitFile("run.fit")).segments
+
+        assertEquals(1002.0, track.sumOf { it.distanceMeters }, absoluteTolerance = 20.0)
     }
 
     @Test
@@ -82,17 +101,17 @@ class FitReaderTest {
         )
 
         (signatures + others).forEach { (name, bytes) ->
-            assertEquals(GpxImportResult.Failure(AppError.NotFit), importFit(bytes), name)
+            assertEquals(GpxImportResult.Failure(AppError.NotFit), importFit(bytes).result, name)
         }
     }
 
     @Test
     fun cutOrChangedFileIsRejected() {
         val original = fitFile("run.fit")
-        original.indices.forEach { assertIs<GpxImportResult.Failure>(importFit(original.copyOf(it)), "Обрезан до $it") }
+        original.indices.forEach { assertIs<GpxImportResult.Failure>(importFit(original.copyOf(it)).result, "Обрезан до $it") }
         original.indices.forEach { index ->
             val damaged = original.copyOf().also { it[index] = (it[index] + 1).toByte() }
-            assertIs<GpxImportResult.Failure>(importFit(damaged), "Изменён байт $index")
+            assertIs<GpxImportResult.Failure>(importFit(damaged).result, "Изменён байт $index")
         }
     }
 
@@ -119,14 +138,14 @@ class FitReaderTest {
         val zeroFields = byteArrayOf(0x40, 0, 0, 20, 0, 0xFF.toByte()) + ByteArray(255 * 3) + ByteArray(10_000_000)
 
         val elapsed = measureTime {
-            assertIs<GpxImportResult.Failure>(importFit(fitOf(empty)))
-            assertIs<GpxImportResult.Failure>(importFit(fitOf(zeroFields)))
+            assertIs<GpxImportResult.Failure>(importFit(fitOf(empty)).result)
+            assertIs<GpxImportResult.Failure>(importFit(fitOf(zeroFields)).result)
         }
         assertTrue(elapsed < 5.seconds, "Разбор занял $elapsed")
     }
 
     private fun assertReason(expected: AppError, file: ByteArray) =
-        assertEquals(GpxImportResult.Failure(expected), importFit(file))
+        assertEquals(GpxImportResult.Failure(expected), importFit(file).result)
 }
 
 internal fun fitFile(name: String): ByteArray =
@@ -143,6 +162,7 @@ private fun fit(
     startTime: Int = 1_166_688_000, // 2026-12-20T08:00:00Z в секундах от 1989-12-31
     distanceCm: Int = 1_000_000,
     timerMs: Int = 3_000_000,
+    withPoints: Boolean = false,
 ): ByteArray {
     val data = ByteBuffer.allocate(1_000).order(order)
     fun define(local: Int, message: Int, vararg fields: Int) {
@@ -156,6 +176,18 @@ private fun fit(
     define(1, 18, 2, 4, 0x86, 5, 1, 0x00, 8, 4, 0x86, 9, 4, 0x86)
     repeat(sessions) {
         data.put(sessionHeader.toByte()).putInt(startTime).put(sport.toByte()).putInt(timerMs).putInt(distanceCm)
+    }
+    if (withPoints) {
+        // 0x85 это int32. 45 градусов это восьмая часть круга, то есть 2 в степени 29
+        define(2, 20, 253, 4, 0x86, 0, 4, 0x85, 1, 4, 0x85)
+        data.put(2).putInt(startTime).putInt(1 shl 29).putInt(-(1 shl 29))
+        // Спутники потеряны: вместо координат «нет данных»
+        data.put(2).putInt(startTime + 10).putInt(Int.MAX_VALUE).putInt(Int.MAX_VALUE)
+        // Короткие заголовки: время только в младших пяти битах, во второй раз они прошли полный круг
+        define(3, 20, 0, 4, 0x85, 1, 4, 0x85)
+        listOf(20, 40).forEach { seconds ->
+            data.put((0x80 or (3 shl 5) or (startTime + seconds and 0x1F)).toByte()).putInt(1 shl 29).putInt(-(1 shl 29))
+        }
     }
     return fitOf(data.array().copyOf(data.position()), headerSize)
 }

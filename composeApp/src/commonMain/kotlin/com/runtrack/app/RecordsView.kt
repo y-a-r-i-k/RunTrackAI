@@ -62,7 +62,7 @@ private fun Strings.lines(records: PersonalRecords): List<RecordLine> = buildLis
 }
 
 /** «5,0 км» или «5,0 км (3,1 ми)»: забеги и в милях называют «пять километров». */
-private fun Strings.recordTitle(meters: Int): String {
+internal fun Strings.recordTitle(meters: Int): String {
     val kilometers = formatDistance(meters.toLong(), DistanceUnit.KILOMETERS)
     return if (unit == DistanceUnit.KILOMETERS) kilometers else "$kilometers (${formatDistance(meters)})"
 }

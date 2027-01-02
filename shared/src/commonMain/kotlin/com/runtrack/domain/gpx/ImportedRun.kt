@@ -17,7 +17,16 @@ import kotlinx.serialization.Serializable
 
 /** Итоги пробежки из файла. Ещё не тренировка: бегун должен их проверить и выбрать тип. */
 @Serializable
-data class ImportedRun(val startedAt: Instant, val distanceMeters: Int, val durationSec: Int)
+data class ImportedRun(
+    val startedAt: Instant,
+    val distanceMeters: Int,
+    val durationSec: Int,
+    /**
+     * Под каким id сохранить тренировку, чтобы она попала в рейтинг: сервер уже записал под ним свои итоги.
+     * null, если в записи нет GPS.
+     */
+    val workoutId: String? = null,
+)
 
 /** Результат импорта. Неподходящий файл это обычная ситуация, поэтому значение, а не исключение. */
 @Serializable
@@ -84,7 +93,7 @@ fun summarizeTotals(
  * иначе попала бы на вчера. Поэтому тренировку собирает клиент, он знает пояс бегуна.
  */
 fun ImportedRun.toWorkout(timeZone: TimeZone, type: WorkoutType = WorkoutType.EASY): Workout = Workout(
-    id = Uuid.random().toString(),
+    id = workoutId ?: Uuid.random().toString(),
     date = startedAt.toLocalDateTime(timeZone).date,
     type = type,
     distanceMeters = distanceMeters,

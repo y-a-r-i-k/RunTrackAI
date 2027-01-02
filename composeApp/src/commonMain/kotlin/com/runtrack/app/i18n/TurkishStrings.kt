@@ -13,6 +13,7 @@ import com.runtrack.i18n.Language
 internal class TurkishStrings(override val unit: DistanceUnit) : Strings {
     override val language = Language.TURKISH
     override val community = TurkishCommunityStrings
+    override val leaderboard = TurkishLeaderboardStrings
 
     override val languageLabel = "Dil"
     override val refresh = "Yenile"

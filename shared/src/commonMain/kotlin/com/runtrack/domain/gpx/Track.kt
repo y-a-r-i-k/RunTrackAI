@@ -33,7 +33,7 @@ private const val EARTH_RADIUS_METERS = 6_371_000.0
  * Расстояние между точками в метрах по формуле гаверсинусов: Земля считается шаром.
  * Погрешность до 0,5 %, что меньше обычной погрешности самого GPS.
  */
-internal fun distanceBetween(from: GeoPoint, to: GeoPoint): Double {
+fun distanceBetween(from: GeoPoint, to: GeoPoint): Double {
     val halfLatitudeDelta = (to.latitude - from.latitude).toRadians() / 2
     val halfLongitudeDelta = (to.longitude - from.longitude).toRadians() / 2
     val a = sin(halfLatitudeDelta).pow(2) +

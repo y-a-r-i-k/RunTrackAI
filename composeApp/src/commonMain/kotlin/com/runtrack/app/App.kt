@@ -20,6 +20,7 @@ import com.runtrack.app.export.rememberExport
 import com.runtrack.app.i18n.LocalStrings
 import com.runtrack.app.i18n.strings
 import com.runtrack.app.i18n.stringsFor
+import com.runtrack.app.leaderboard.rememberLeaderboardTab
 import com.runtrack.auth.Account
 import com.runtrack.auth.AuthController
 import com.runtrack.auth.AuthState
@@ -32,9 +33,11 @@ import com.runtrack.error.AppError
 import com.runtrack.goals.GoalsController
 import com.runtrack.i18n.Language
 import com.runtrack.integration.SourceImportController
+import com.runtrack.leaderboard.LeaderboardController
 import com.runtrack.network.KtorAuthGateway
 import com.runtrack.network.KtorCommunityGateway
 import com.runtrack.network.KtorGoalGateway
+import com.runtrack.network.KtorLeaderboardGateway
 import com.runtrack.network.KtorRouteGateway
 import com.runtrack.network.KtorTemplateGateway
 import com.runtrack.network.KtorWeekPlanGateway
@@ -143,6 +146,7 @@ private fun SignedInContent(
     val routes = remember(client) { RoutesController(KtorRouteGateway(serverUrl, client), language = { currentLanguage }) }
     val goals = remember(client) { GoalsController(KtorGoalGateway(serverUrl, client)) }
     val goalsState by goals.state.collectAsState()
+    val leaderboard = remember(client) { LeaderboardController(KtorLeaderboardGateway(serverUrl, client), today = ::today) }
     var period by rememberSaveable { mutableStateOf(StatisticsPeriod.QUARTER) }
     var statisticsView by rememberSaveable { mutableStateOf(StatisticsView.TOTALS) }
     val weekPlan = remember(client) { WeekPlanController(KtorWeekPlanGateway(serverUrl, client), today = ::today) }
@@ -259,6 +263,11 @@ private fun SignedInContent(
                     onRemove = { period, onDone -> scope.launch { if (goals.delete(period)) onDone() } },
                     onDismissError = goals::dismissError,
                 ),
+                leaderboard = rememberLeaderboardTab(
+                    controller = leaderboard,
+                    isOpen = statisticsView == StatisticsView.LEADERBOARD,
+                    onChooseNickname = { section = Section.COMMUNITY },
+                ),
                 onOpenWorkout = {
                     openedWorkoutId = it.id
                     section = Section.DIARY
@@ -266,6 +275,7 @@ private fun SignedInContent(
                 onRefresh = {
                     scope.launch { controller.refresh() }
                     scope.launch { goals.refresh() }
+                    if (statisticsView == StatisticsView.LEADERBOARD) scope.launch { leaderboard.refresh() }
                 },
             )
             Section.TEMPLATES -> TemplatesSection(
