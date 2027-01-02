@@ -62,7 +62,7 @@ private fun contrast(first: Color, second: Color): Float {
     return (light + 0.05f) / (dark + 0.05f)
 }
 
-private class MemoryStorage : SettingsStorage {
+internal class MemoryStorage : SettingsStorage {
     private val values = mutableMapOf<String, String>()
     override fun load(key: String): String? = values[key]
     override fun save(key: String, value: String) {
